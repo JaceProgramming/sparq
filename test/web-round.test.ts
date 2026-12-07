@@ -1,0 +1,282 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { defaultConfig } from "../src/harness/config.ts";
+import { SparSession } from "../src/harness/engine.ts";
+import { check } from "../src/harness/guards.ts";
+import { createLedger } from "../src/harness/reducer.ts";
+import { turnKind } from "../src/harness/reducer.ts";
+import type { Exchange, Ledger } from "../src/harness/types.ts";
+import { MIN_TURNS, MOTIONS, TURN_CHOICES, motionProblem } from "../web/lib/motions.ts";
+import { type Phase, type RoundEvent, type RoundView, SILENT_TURNS_BEFORE_PAUSE, initialView, transition } from "../web/lib/round-machine.ts";
+import { StandInBrain, StandInFailure, read, standInPlan } from "../web/lib/standin-brain.ts";
+
+/** Play events from a view. Returns the last view and every effect on the way. */
+function play(view: RoundView, events: RoundEvent[]) {
+  const effects: unknown[] = [];
+  for (const event of events) {
+    const step = transition(view, event);
+    view = step.view;
+    if (step.effect) effects.push(step.effect);
+  }
+  return { view, effects };
+}
+
+const LINE: RoundEvent = { type: "line_ready", line: "What is your evidence?", closed: false };
+const textTurn = () => play(initialView("text"), [{ type: "start" }, LINE, { type: "line_spoken" }]).view;
+const voiceTurn = () => play(initialView("voice"), [{ type: "start" }, LINE, { type: "line_spoken" }]).view;
+
+test("a text round: start opens the session, the line arrives, and it is the learner's turn", () => {
+  const { view, effects } = play(initialView("text"), [{ type: "start" }]);
+  assert.equal(view.phase, "thinking", "text has nothing to connect, so the round waits for its first line");
+  assert.deepEqual(effects, [{ type: "open" }]);
+  const spoken = play(view, [LINE]).view;
+  assert.equal(spoken.phase, "examiner_speaking");
+  assert.equal(spoken.line, "What is your evidence?");
+  assert.equal(play(spoken, [{ type: "line_spoken" }]).view.phase, "listening");
+});
+
+test("a voice round connects first", () => {
+  const { view, effects } = play(initialView("voice"), [{ type: "start" }]);
+  assert.equal(view.phase, "connecting");
+  assert.deepEqual(effects, [{ type: "open" }]);
+  assert.equal(play(view, [LINE]).view.phase, "examiner_speaking");
+});
+
+test("Done sends the learner's words as one turn and the screen waits", () => {
+  const { view, effects } = play(textTurn(), [{ type: "tap_done", text: "  Because fewer ideas are shared.  " }]);
+  assert.equal(view.phase, "thinking");
+  assert.equal(view.held, "Because fewer ideas are shared.");
+  assert.deepEqual(effects, [{ type: "respond", text: "Because fewer ideas are shared." }]);
+});
+
+test("Done on an empty answer does nothing: a stray Enter does not spend a turn", () => {
+  const before = textTurn();
+  const { view, effects } = play(before, [{ type: "tap_done", text: "   " }]);
+  assert.deepEqual(view, before);
+  assert.deepEqual(effects, []);
+});
+
+test("Stuck sends a turn with no words, whatever is in the field", () => {
+  const { view, effects } = play(textTurn(), [{ type: "tap_stuck" }]);
+  assert.equal(view.phase, "thinking");
+  assert.deepEqual(effects, [{ type: "respond", text: "" }]);
+});
+
+test("a failed turn keeps the learner's words, and Send again sends the same words", () => {
+  const failed = play(textTurn(), [{ type: "tap_done", text: "My answer." }, { type: "turn_failed" }]).view;
+  assert.equal(failed.phase, "turn_failed");
+  assert.equal(failed.held, "My answer.");
+  const { view, effects } = play(failed, [{ type: "tap_send_again" }]);
+  assert.equal(view.phase, "thinking");
+  assert.deepEqual(effects, [{ type: "respond", text: "My answer." }]);
+  assert.equal(play(view, [LINE]).view.held, null, "once the line is back nothing is waiting");
+});
+
+test("an error a second try does not get past stops the round, and the report can be opened from there", () => {
+  const stopped = play(textTurn(), [{ type: "tap_done", text: "My answer." }, { type: "give_up" }]).view;
+  assert.equal(stopped.phase, "error");
+  assert.equal(play(stopped, [{ type: "tap_send_again" }]).view.phase, "error", "there is nothing to send again");
+  assert.equal(play(stopped, [{ type: "tap_open_report" }]).view.phase, "report");
+});
+
+test("the closing line holds the screen until the learner opens the report", () => {
+  const closing = play(textTurn(), [{ type: "tap_done", text: "My position." }, { type: "line_ready", line: "That is time. We stop here.", closed: true }]).view;
+  assert.equal(closing.phase, "closing");
+  assert.ok(closing.closed);
+  for (const event of [{ type: "line_spoken" }, { type: "tap_done", text: "More." }, { type: "tap_stuck" }] as RoundEvent[]) {
+    assert.equal(play(closing, [event]).view.phase, "closing", `${event.type} does nothing after the closing line`);
+  }
+  assert.equal(play(closing, [{ type: "tap_open_report" }]).view.phase, "report");
+});
+
+test("End round goes to the report from any live state, and not from before the round or after it", () => {
+  const live: Phase[] = ["connecting", "examiner_speaking", "listening", "learner_speaking", "thinking", "turn_failed", "paused", "reconnecting", "mic_blocked"];
+  for (const phase of live) assert.equal(transition({ ...textTurn(), phase }, { type: "tap_end" }).view.phase, "report", phase);
+  for (const phase of ["idle", "report"] as Phase[]) assert.equal(transition({ ...textTurn(), phase }, { type: "tap_end" }).view.phase, phase, phase);
+});
+
+test("pause holds the round where it was, and a line that arrives meanwhile is shown on resume", () => {
+  const paused = play(textTurn(), [{ type: "tap_pause" }]).view;
+  assert.equal(paused.phase, "paused");
+  assert.equal(paused.pausedBy, "learner");
+  assert.equal(play(paused, [{ type: "tap_done", text: "typed while paused" }]).view.phase, "paused");
+  assert.equal(play(paused, [{ type: "tap_resume" }]).view.phase, "listening");
+
+  const midTurn = play(textTurn(), [{ type: "tap_done", text: "My answer." }, { type: "tap_pause" }, { type: "line_ready", line: "Next question?", closed: false }]).view;
+  assert.equal(midTurn.phase, "paused");
+  const resumed = play(midTurn, [{ type: "tap_resume" }]).view;
+  assert.equal(resumed.phase, "examiner_speaking");
+  assert.equal(resumed.line, "Next question?");
+
+  const failedMeanwhile = play(textTurn(), [{ type: "tap_done", text: "My answer." }, { type: "tap_pause" }, { type: "turn_failed" }, { type: "tap_resume" }]).view;
+  assert.equal(failedMeanwhile.phase, "turn_failed");
+  assert.equal(failedMeanwhile.held, "My answer.");
+});
+
+test("in a voice round silence is taken as stuck twice, and the third silence pauses the round instead", () => {
+  let view = voiceTurn();
+  const sent: unknown[] = [];
+  for (let i = 0; i < SILENT_TURNS_BEFORE_PAUSE; i++) {
+    const step = play(view, [{ type: "silence_timeout" }]);
+    sent.push(...step.effects);
+    view = play(step.view, [LINE, { type: "line_spoken" }]).view;
+  }
+  assert.deepEqual(sent, [
+    { type: "respond", text: "" },
+    { type: "respond", text: "" },
+  ]);
+  const third = play(view, [{ type: "silence_timeout" }]);
+  assert.equal(third.view.phase, "paused");
+  assert.equal(third.view.pausedBy, "silence");
+  assert.deepEqual(third.effects, [], "no third empty turn goes out");
+  const resumed = play(third.view, [{ type: "tap_resume" }]).view;
+  assert.equal(resumed.phase, "listening");
+  assert.equal(resumed.silentRun, 0);
+});
+
+test("Stuck and speech do not count toward the silence pause, and text has no silence clock", () => {
+  let view = voiceTurn();
+  for (let i = 0; i < 4; i++) view = play(view, [{ type: "tap_stuck" }, LINE, { type: "line_spoken" }]).view;
+  assert.equal(view.silentRun, 0, "the learner chose those empty turns");
+  view = play(view, [{ type: "silence_timeout" }, LINE, { type: "line_spoken" }, { type: "speech_start" }]).view;
+  assert.equal(view.phase, "learner_speaking");
+  assert.equal(view.silentRun, 0, "speaking ends a run of silence");
+  assert.deepEqual(play(textTurn(), [{ type: "silence_timeout" }]).effects, []);
+});
+
+test("speaking over the examiner stops the voice and keeps the question; text cannot barge in", () => {
+  const speaking = play(initialView("voice"), [{ type: "start" }, LINE]).view;
+  const { view, effects } = play(speaking, [{ type: "barge_in" }]);
+  assert.equal(view.phase, "learner_speaking");
+  assert.equal(view.line, "What is your evidence?");
+  assert.deepEqual(effects, [{ type: "stop_voice" }]);
+  const text = play(initialView("text"), [{ type: "start" }, LINE]).view;
+  assert.equal(play(text, [{ type: "barge_in" }]).view.phase, "examiner_speaking");
+});
+
+test("a lost connection holds a voice round and gives it back where it was", () => {
+  const lost = play(voiceTurn(), [{ type: "speech_start" }, { type: "connection_lost" }]).view;
+  assert.equal(lost.phase, "reconnecting");
+  assert.equal(play(lost, [{ type: "connection_back" }]).view.phase, "learner_speaking");
+  assert.equal(play(textTurn(), [{ type: "connection_lost" }]).view.phase, "listening", "a text round has no voice connection to lose");
+});
+
+test("a blocked microphone, a lost connection and a silence pause can all switch to text and keep the round", () => {
+  const blocked = play(voiceTurn(), [{ type: "mic_denied" }]).view;
+  assert.equal(blocked.phase, "mic_blocked");
+  const text = play(blocked, [{ type: "switch_to_text" }]).view;
+  assert.equal(text.input, "text");
+  assert.equal(text.phase, "listening");
+  assert.equal(text.line, "What is your evidence?", "the question is still the one on screen");
+
+  const beforeFirstLine = play(initialView("voice"), [{ type: "start" }, { type: "mic_denied" }, { type: "switch_to_text" }]).view;
+  assert.equal(beforeFirstLine.phase, "thinking", "the opening line is still on its way");
+  assert.equal(play(beforeFirstLine, [LINE]).view.phase, "examiner_speaking");
+
+  const paused = play(voiceTurn(), [{ type: "silence_timeout" }, LINE, { type: "line_spoken" }, { type: "silence_timeout" }, LINE, { type: "line_spoken" }, { type: "silence_timeout" }]).view;
+  assert.equal(play(paused, [{ type: "switch_to_text" }]).view.phase, "listening");
+});
+
+test("events that do not belong to a state leave it as it is", () => {
+  const idle = initialView("text");
+  for (const event of [{ type: "tap_done", text: "x" }, { type: "tap_stuck" }, LINE, { type: "tap_pause" }, { type: "tap_send_again" }, { type: "tap_open_report" }] as RoundEvent[]) {
+    assert.deepEqual(transition(idle, event), { view: idle, effect: null }, event.type);
+  }
+  const thinking = play(textTurn(), [{ type: "tap_done", text: "My answer." }]).view;
+  assert.deepEqual(play(thinking, [{ type: "tap_done", text: "again" }, { type: "tap_stuck" }]).effects, [], "one turn at a time");
+  const report = play(textTurn(), [{ type: "tap_end" }]).view;
+  assert.equal(play(report, [LINE]).view.line, "What is your evidence?", "a line that arrives after the round ended changes nothing");
+});
+
+// ── The stand-in brain ───────────────────────────────────────────────────────
+
+const ledger = (over: Partial<Ledger> = {}): Ledger => ({ ...createLedger("Remote work makes teams less creative."), ...over });
+const seen = (userText: string, l: Ledger = ledger(), recent: Exchange[] = []) => read({ ledger: l, userText, recent });
+const withClaim = ledger({ thesis: "Remote teams share fewer ideas.", thesisHistory: [{ turn: 1, text: "Remote teams share fewer ideas.", from: "learner" }], state: "ASSUMPTION_DRILL" });
+
+test("the stand-in reads a first full sentence as the claim, and a few words as no claim yet", () => {
+  const first = seen("I think remote teams share fewer new ideas. That is my view.");
+  assert.equal(first.stance, "states");
+  assert.equal(first.thesis, "I think remote teams share fewer new ideas.");
+  assert.equal(seen("Not sure yet").stance, "none");
+  assert.equal(seen("It depends.").thesis, null);
+});
+
+test("the stand-in's word rules: stuck, asking for a view, changing the subject, saying the same again", () => {
+  assert.equal(turnKind(seen("I don't know."), "ASSUMPTION_DRILL"), "stuck");
+  assert.equal(turnKind(seen("What do you think about it?", withClaim), "ASSUMPTION_DRILL"), "asked_back");
+  assert.equal(turnKind(seen("Anyway, the real question is about offices.", withClaim), "ASSUMPTION_DRILL"), "evaded");
+  const again = seen("Remote teams share fewer ideas!", withClaim, [{ speaker: "learner", text: "remote teams share fewer ideas" }]);
+  assert.equal(turnKind(again, "ASSUMPTION_DRILL"), "repeated");
+});
+
+test("where the word rules see nothing, the stand-in takes the turn as an answer", () => {
+  for (const text of ["It costs less to run.", "People talk less when they are at home, so fewer plans change.", "No."]) {
+    assert.equal(turnKind(seen(text, withClaim), "ASSUMPTION_DRILL"), "answered", text);
+  }
+});
+
+test("the stand-in sees a number or a named source as specific evidence, and a definition as a definition", () => {
+  assert.equal(seen("A 2021 study found fewer links between groups.", withClaim).support, "concrete");
+  assert.equal(seen("In my team we stopped talking.", withClaim).support, "anecdote");
+  assert.equal(seen("It just is.", withClaim).support, "none");
+  const asked = ledger({ ...withClaim, lastMove: { kind: "probe_definition", term: "creative" } });
+  assert.deepEqual(seen("I mean ideas that change the product.", asked).resolved_terms, [{ term: "creative", meaning: "I mean ideas that change the product." }]);
+  assert.deepEqual(seen("Remote work is less creative and less efficient for most teams.").vague_terms, ["creative", "efficient"]);
+});
+
+test("the dev panel's reading overrides the word rules once", async () => {
+  const plan = standInPlan();
+  plan.delayMs = 0;
+  plan.reading = "not_an_answer";
+  const brain = new StandInBrain(plan, 25);
+  const input = { ledger: withClaim, userText: "It costs less to run.", recent: [] };
+  assert.equal((await brain.observe(input)).observation.addresses_question, "no");
+  assert.equal(plan.reading, "auto");
+  assert.equal((await brain.observe(input)).observation.addresses_question, "yes");
+  assert.ok(read({ ...input, ledger: ledger({ ...withClaim, claims: [{ id: "c1", text: "x", turn: 1 }] }) }, "conflicts").contradiction);
+});
+
+test("a whole round runs on the stand-in, and every line it speaks passes the guards", async () => {
+  const plan = standInPlan();
+  plan.delayMs = 0;
+  const cfg = defaultConfig({ maxTurns: 6, resilient: true });
+  const session = new SparSession(new StandInBrain(plan, cfg.maxWords), cfg, MOTIONS[0] ?? "");
+  session.open();
+  const turns = ["I think remote teams are less creative because they talk less.", "", "I don't know.", "By creative I mean new product ideas.", "A 2021 study of 60,000 staff showed it.", "My position is the same as before."];
+  for (const said of turns) await session.respond(said);
+  assert.ok(session.done);
+  for (const entry of session.log) assert.deepEqual(check(entry.final, entry.move, cfg.maxWords).violations, [], entry.final);
+});
+
+test("a dropped turn leaves the session as it was and goes through when sent again; unavailable does not", async () => {
+  const plan = standInPlan();
+  plan.delayMs = 0;
+  const cfg = defaultConfig({ resilient: true });
+  const session = new SparSession(new StandInBrain(plan, cfg.maxWords), cfg, MOTIONS[0] ?? "");
+  session.open();
+  plan.failOnce = true;
+  await assert.rejects(session.respond("I think it hurts new teams most."), (error) => error instanceof StandInFailure && error.retryable);
+  assert.equal(session.log.length, 1, "the failed turn changed nothing");
+  await session.respond("I think it hurts new teams most.");
+  assert.equal(session.ledger.counters.turn, 1);
+  plan.unavailable = true;
+  await assert.rejects(session.respond(""), (error) => error instanceof StandInFailure && !error.retryable, "a silent turn fails too");
+  assert.equal(session.ledger.counters.turn, 1);
+});
+
+// ── Setup ────────────────────────────────────────────────────────────────────
+
+test("a motion is one statement with no question mark", () => {
+  for (const motion of MOTIONS) assert.equal(motionProblem(motion), null, motion);
+  assert.equal(motionProblem("   "), "empty");
+  assert.equal(motionProblem("Is remote work good?"), "question");
+  assert.equal(motionProblem("Remote work is good. Discuss"), "many");
+  assert.equal(motionProblem("Schools should start at 10 a.m. for teenagers"), "many", "known limit: an abbreviation with full stops reads as two sentences");
+  assert.equal(motionProblem("Tax sugar"), null);
+});
+
+test("the round lengths on offer include the harness default and none is below the floor", () => {
+  assert.ok(TURN_CHOICES.includes(defaultConfig().maxTurns));
+  assert.ok(TURN_CHOICES.every((turns) => turns >= MIN_TURNS));
+});

@@ -16,3 +16,8 @@ trajectory/
 
 # macOS
 .DS_Store
+
+# web build output
+web/.next/
+web/next-env.d.ts
+*.tsbuildinfo

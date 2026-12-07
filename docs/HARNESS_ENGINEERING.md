@@ -52,7 +52,7 @@
 | `.claude/rules/prompts.md` | 프롬프트가 있는 세 파일과 관측 스키마 | 역할의 경계, 쓰는 법, 고친 뒤 보고할 것 |
 | `.claude/rules/eval.md` | `eval/` | 대본이 정답지, 정책 표의 독립, 승인 |
 | `.claude/rules/tests.md` | `test/`, `scripts/` | 테스트를 약하게 만들지 않는다, 허용 목록은 규칙이다 |
-| `.claude/rules/ui.md` | `design-system/`, 이후 `web/` | 토큰만 쓴다, 칭찬하지 않는다, 렌더해서 본다 |
+| `.claude/rules/ui.md` | `design-system/`, `web/` | 토큰만 쓴다, 칭찬하지 않는다, 렌더해서 본다 |
 | `.claude/rules/docs.md` | `docs/`와 지침 파일 | 한 사실은 한 곳에, 지금의 사실, 측정과 추정의 구분 |
 
 ### 스킬
@@ -177,9 +177,10 @@ here-document와 here-string은 누가 읽느냐에 따라 다르게 본다.
 
 ### 턴을 끝낼 때: `.claude/hooks/stop-check.mjs`
 
-1. 검사가 읽는 것들(`src`, `eval`, `test`, `scripts`, `docs`, `design-system`, `.claude`, 지도와
+1. 검사가 읽는 것들(`src`, `eval`, `test`, `scripts`, `docs`, `design-system`, `web`, `.claude`, 지도와
    설정 파일. 스크립트의 `WATCHED`)의 경로, 크기, 수정 시각으로 지문을 만든다. 훅 자신의 기록과
-   평가 실행이 남기는 결과는 뺀다. 흐름의 설정(`_state.json`)은 넣는다.
+   평가 실행이 남기는 결과, Next가 `web/` 안에 쓰는 것(빌드 결과, 설치된 패키지, 생성된 타입 파일)은
+   뺀다. 흐름의 설정(`_state.json`)은 넣는다.
 2. 지문이 마지막으로 통과한 때와 같으면 끝낸다. 아무것도 바뀌지 않은 턴은 검사를 돌리지 않는다.
 3. 다르면 `npm run check`를 돌린다. 통과하면 지문을 적어 두고 끝낸다.
 4. 실패하면 턴을 끝내지 않고 출력의 마지막 40줄과 함께 에이전트를 되돌려 보낸다.

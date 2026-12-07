@@ -19,7 +19,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | `prompts.md` | `src/harness/prompts.ts`, `src/harness/observation.ts`, `eval/judge.ts`, `eval/sim-user.ts` |
 | `eval.md` | `eval/` |
 | `tests.md` | `test/`, `scripts/` |
-| `ui.md` | `design-system/`, 이후 `web/` |
+| `ui.md` | `design-system/`, `web/` |
 | `docs.md` | `docs/`, `AGENTS.md`, `CLAUDE.md`, `.claude/`의 지침 파일 |
 
 ### 스킬

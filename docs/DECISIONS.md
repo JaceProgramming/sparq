@@ -126,6 +126,9 @@
 - 조건: 디자인 토큰(`design-system/tokens.css`)을 그대로 쓰고, API 키가 브라우저에 내려가지 않는다.
 - 결과: 화면은 `web/`에 자체 `package.json`을 가진 npm 워크스페이스로 둔다. 루트는 빌드 없이 돌고
   런타임 의존성 둘을 유지한다(D-009). Tailwind의 색, 글자 크기, 간격은 토큰의 값으로만 채운다.
+- 들어온 의존성(에이전트가 구현하며 골랐다): `next`, `react`, `react-dom`, `tailwindcss`와
+  `@tailwindcss/postcss`, 글자체를 직접 싣기 위한 `@fontsource/atkinson-hyperlegible-next`와
+  `@fontsource/atkinson-hyperlegible-mono`. 구성 요소 라이브러리와 상태 관리 라이브러리는 넣지 않았다.
 - 하지 않은 것: 배포. 올리는 일은 밖으로 나가는 행동이므로 소유자가 그때 따로 정한다.
 
 ## D-012 디자인 방향 "교실이 아니라 계기"

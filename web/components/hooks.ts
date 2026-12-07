@@ -1,0 +1,24 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+import { type StoredRound, getRounds, noRounds, subscribeRounds } from "../lib/rounds.ts";
+import { type Settings, getSettings, serverSettings, subscribeSettings } from "../lib/settings.ts";
+
+/** The rounds finished in this tab, oldest first. */
+export function useRounds(): readonly StoredRound[] {
+  return useSyncExternalStore(subscribeRounds, getRounds, noRounds);
+}
+
+export function useSettings(): Settings {
+  return useSyncExternalStore(subscribeSettings, getSettings, serverSettings);
+}
+
+const never = () => () => {};
+/** False on the server and during hydration, true after: for what only the browser knows. */
+export function useInBrowser(): boolean {
+  return useSyncExternalStore(
+    never,
+    () => true,
+    () => false,
+  );
+}

@@ -1,0 +1,246 @@
+import type { TurnLog } from "../../src/harness/engine.ts";
+import { fallbackLine } from "../../src/harness/guards.ts";
+import type { SessionRecord } from "../../src/harness/record.ts";
+import { type MarkKind, speechMarks } from "../../src/harness/stats.ts";
+import type { Move, TurnKind, WeakPoint } from "../../src/harness/types.ts";
+import { NO_WORDS, NOT_READ, TAKEN_AS, closedLabel, moveLabel, weakLabel } from "./copy.ts";
+
+/**
+ * What the report screen draws, worked out from one session record with no
+ * model. Two sources stay apart all the way down: `said` and `segments` are the
+ * learner's words from the transcript, everything else that is prose is the
+ * ledger's reading of them.
+ */
+
+/** A stretch of a learner turn. `mark` is set where a word list flagged it. */
+export interface Segment {
+  text: string;
+  mark: MarkKind | null;
+}
+
+export interface LearnerLine {
+  /** True when the turn had no words. Then there are no segments. */
+  silent: boolean;
+  segments: Segment[];
+  /** How the turn was taken, or null when it was taken as an answer. */
+  taken: string | null;
+}
+
+/** One turn of the record: the examiner's line that opens it and the learner's reply. */
+export interface RecordTurn {
+  /** The learner turn this line opens. Null for a line that opens none (the closing line). */
+  turn: number | null;
+  examiner: { label: string; text: string };
+  /** Null when the round ended before the learner replied to this line. */
+  learner: LearnerLine | null;
+}
+
+export type ClaimNote =
+  /** The round ended before any claim was noted. */
+  | { kind: "none" }
+  /** The learner never committed, so the motion stood in. It is not shown as their claim. */
+  | { kind: "motion"; motion: string }
+  | { kind: "stated"; history: { turn: number; text: string }[] };
+
+export interface OpenItem {
+  kind: WeakPoint["kind"];
+  label: string;
+  turn: number;
+  /** The learner's words on that turn, from the transcript. Null when there were none. */
+  said: Segment[] | null;
+  /** The examiner's question that went unanswered. Only for that kind. */
+  question: string | null;
+  /** Set on an item the learner closed later. */
+  closed: string | null;
+}
+
+export interface SideBySide {
+  turn: number;
+  /** The earlier claim, as the ledger has it. */
+  earlier: string;
+  why: string;
+  /** What the learner said on the turn the two were set side by side, from the transcript. */
+  later: Segment[] | null;
+}
+
+export interface Tally {
+  label: string;
+  total: number;
+  phrases: [phrase: string, count: number][];
+}
+
+export interface ReportModel {
+  motion: string;
+  startedAt: string;
+  input: SessionRecord["input"];
+  /** Learner turns taken. */
+  turns: number;
+  maxTurns: number;
+  /** Set when the learner left before the closing line: the turn they were on. */
+  stoppedAtTurn: number | null;
+  record: RecordTurn[];
+  /** True when any learner line carries a flagged phrase, so the legend has something to explain. */
+  hasMarks: boolean;
+  claim: ClaimNote;
+  definitions: { term: string; meaning: string; turn: number }[];
+  open: OpenItem[];
+  closedLater: OpenItem[];
+  sideBySide: SideBySide[];
+  counts: {
+    words: number;
+    wordsPerTurn: number;
+    silentTurns: number;
+    flaggedPer100: number;
+    tallies: Tally[];
+  };
+  /** How the turns were taken, kinds with no turns left out. */
+  distribution: { label: string; count: number }[];
+  /** The one open item to work on, and the fixed question that asks for it again. */
+  next: { item: OpenItem; question: string } | null;
+}
+
+/** Cut a learner turn into flagged and plain stretches. */
+export function segments(text: string): Segment[] {
+  const out: Segment[] = [];
+  let at = 0;
+  for (const mark of speechMarks(text)) {
+    if (mark.start > at) out.push({ text: text.slice(at, mark.start), mark: null });
+    out.push({ text: text.slice(mark.start, mark.end), mark: mark.kind });
+    at = mark.end;
+  }
+  if (at < text.length) out.push({ text: text.slice(at), mark: null });
+  return out;
+}
+
+function taken(entry: TurnLog): string | null {
+  if (entry.silent) return NO_WORDS;
+  // A turn the observer could not read is logged as answered. It was not read.
+  if (entry.observerFailed) return NOT_READ;
+  if (entry.kind === null || entry.kind === "answered") return null;
+  return TAKEN_AS[entry.kind];
+}
+
+function learnerLine(entry: TurnLog): LearnerLine {
+  const silent = entry.silent || entry.userText === null;
+  return { silent, segments: silent || entry.userText === null ? [] : segments(entry.userText), taken: taken(entry) };
+}
+
+/** The learner's words on a turn, or null when the turn is missing or had none. */
+function saidOn(log: TurnLog[], turn: number): Segment[] | null {
+  const entry = log.find((e) => e.turn === turn);
+  if (!entry || entry.silent || entry.userText === null) return null;
+  return segments(entry.userText);
+}
+
+function claimNote(record: SessionRecord): ClaimNote {
+  const history = record.ledger.thesisHistory;
+  const stated = history.filter((h) => h.from === "learner").map(({ turn, text }) => ({ turn, text }));
+  if (stated.length > 0) return { kind: "stated", history: stated };
+  if (history.some((h) => h.from === "motion")) return { kind: "motion", motion: record.motion };
+  return { kind: "none" };
+}
+
+/** The fixed question for the move that asks for what was left open. The screen writes no question of its own. */
+function askAgain(point: WeakPoint, record: SessionRecord): string {
+  const line = (move: Move) => fallbackLine(move, record.motion, record.settings.maxWords);
+  switch (point.kind) {
+    case "no_claim":
+      return line({ kind: "lock_claim", attempt: 1 });
+    case "undefined_term":
+      return line({ kind: "probe_definition", term: point.term ?? "" });
+    case "no_support":
+    case "restated":
+      return line({ kind: "drill_assumption", attempt: 1 });
+    case "unanswered":
+      return point.question ?? line({ kind: "request_synthesis", final: false });
+  }
+}
+
+const DISTRIBUTION: TurnKind[] = ["answered", "evaded", "asked_back", "stuck", "repeated"];
+
+export function buildReport(record: SessionRecord): ReportModel {
+  const { log, ledger, stats, settings } = record;
+
+  const rows: RecordTurn[] = log.map((asked, index) => {
+    const reply = log[index + 1];
+    return {
+      turn: asked.move.kind === "close" ? null : asked.turn + 1,
+      examiner: { label: moveLabel(asked.move), text: asked.final },
+      learner: reply ? learnerLine(reply) : null,
+    };
+  });
+
+  const item = (point: WeakPoint): OpenItem => ({
+    kind: point.kind,
+    label: weakLabel(point),
+    turn: point.turn,
+    said: saidOn(log, point.turn),
+    question: point.kind === "unanswered" ? point.question : null,
+    closed: closedLabel(point),
+  });
+  const stillOpen = ledger.weakPoints.filter((p) => p.resolvedTurn === null);
+  const open = stillOpen.map(item);
+  const closedLater = ledger.weakPoints.filter((p) => p.resolvedTurn !== null).map(item);
+
+  const learnerTurns = log.filter((e) => e.turn > 0);
+  const read = learnerTurns.filter((e) => !e.observerFailed);
+  const distribution = DISTRIBUTION.map((kind) => ({ label: TAKEN_AS[kind], count: read.filter((e) => e.kind === kind).length }));
+  distribution.push({ label: NOT_READ, count: learnerTurns.length - read.length });
+
+  const tally = (label: string, phrases: [string, number][]): Tally => ({
+    label,
+    total: phrases.reduce((sum, [, count]) => sum + count, 0),
+    phrases,
+  });
+
+  // The rule for now: the open item recorded last. docs/UX_GUIDE.md, section 15.
+  const last = stillOpen.at(-1);
+
+  return {
+    motion: record.motion,
+    startedAt: record.startedAt,
+    input: record.input,
+    turns: ledger.counters.turn,
+    maxTurns: settings.maxTurns,
+    stoppedAtTurn: record.ended === "stopped" ? Math.min(ledger.counters.turn + 1, settings.maxTurns) : null,
+    record: rows,
+    hasMarks: rows.some((row) => row.learner?.segments.some((s) => s.mark !== null)),
+    claim: claimNote(record),
+    definitions: ledger.definitions.map(({ term, meaning, turn }) => ({ term, meaning, turn })),
+    open,
+    closedLater,
+    sideBySide: ledger.contradictions
+      .filter((c) => c.raised)
+      .map((c) => ({ turn: c.turn, earlier: c.earlier, why: c.why, later: saidOn(log, c.turn) })),
+    counts: {
+      words: stats.words,
+      wordsPerTurn: stats.wordsPerTurn,
+      silentTurns: stats.silentTurns,
+      flaggedPer100: stats.flaggedPer100,
+      tallies: [tally("Filler words", stats.crutch), tally("Hedges", stats.hedge), tally("Vague words", stats.vague)],
+    },
+    distribution: distribution.filter((row) => row.count > 0),
+    next: last ? { item: item(last), question: askAgain(last, record) } : null,
+  };
+}
+
+/** One line of the history list. */
+export interface RoundSummary {
+  motion: string;
+  startedAt: string;
+  turns: number;
+  open: number;
+}
+
+export function summarize(record: SessionRecord): RoundSummary {
+  const stillOpen = record.ledger.weakPoints.filter((p) => p.resolvedTurn === null);
+  // Five stuck turns on "what do you mean by X" leave two entries on one turn, the question and the word.
+  // They are one thing left open: docs/UX_GUIDE.md, section 7.3.
+  const stuckOn = new Set(stillOpen.filter((p) => p.kind === "unanswered").map((p) => p.turn));
+  return {
+    motion: record.motion,
+    startedAt: record.startedAt,
+    turns: record.ledger.counters.turn,
+    open: stillOpen.filter((p) => !(p.kind === "undefined_term" && stuckOn.has(p.turn))).length,
+  };
+}

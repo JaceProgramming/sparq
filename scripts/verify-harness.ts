@@ -36,7 +36,7 @@ const GUIDES = [
 ];
 
 /** Directories the guides describe as planned. They may be named before they exist. */
-const PLANNED = ["web/", "src/voice/", "src/critic/", "src/store/"];
+const PLANNED = ["src/voice/", "src/critic/", "src/store/"];
 /** Files that a run produces. They may be named while absent. */
 const GENERATED = [/^\.claude\/hillclimb\/[^/]+\/(?:report\.html|[^/]+\/.*)$/, /^\.claude\/\.cache\//, /^sessions\//, /^\.claude\/settings\.local\.json$/];
 
