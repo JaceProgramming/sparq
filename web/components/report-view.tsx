@@ -1,6 +1,8 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { stoppedAt, turnsTaken } from "../lib/copy.ts";
 import type { OpenItem, ReportModel } from "../lib/report-model.ts";
+import { AgainSection } from "./again.tsx";
 import { LocalTime, Mark, Row, Said } from "./parts.tsx";
 
 /**
@@ -28,12 +30,25 @@ function Item({ item }: { item: OpenItem }) {
   );
 }
 
-export function ReportView({ report }: { report: ReportModel }) {
+export function ReportView({
+  report,
+  again = null,
+  onAgain,
+  remove,
+}: {
+  report: ReportModel;
+  /** The learner's second answer, once they have given it. */
+  again?: string | null;
+  onAgain: (text: string) => void;
+  /** The control that deletes this round, where there is one. */
+  remove?: ReactNode;
+}) {
   const sections = [
     { id: "record", label: "Record" },
     { id: "notes", label: "Notes" },
     { id: "counts", label: "Counts" },
     ...(report.next ? [{ id: "next", label: "One thing for next time" }] : []),
+    ...(report.next ? [{ id: "again", label: again === null ? "Say it again" : "Your answer again" }] : []),
   ];
   const { counts } = report;
   return (
@@ -254,6 +269,7 @@ export function ReportView({ report }: { report: ReportModel }) {
           <Row mark={<Mark speaker="examiner" />}>
             <p className="said">{report.next.question}</p>
           </Row>
+          <AgainSection turn={report.next.item.turn} first={report.next.first} again={again} onAgain={onAgain} />
         </>
       ) : null}
 
@@ -262,6 +278,7 @@ export function ReportView({ report }: { report: ReportModel }) {
           New round
         </Link>
       </Row>
+      {remove ? <Row>{remove}</Row> : null}
     </>
   );
 }

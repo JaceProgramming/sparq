@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRounds, useSettings } from "../../components/hooks.ts";
 import { LocalTime, Row } from "../../components/parts.tsx";
 import { DEV_TOOLS } from "../../lib/build.ts";
-import { leftOpenCount, noRoundsYet, turnsCount } from "../../lib/copy.ts";
+import { KEPT_HERE, leftOpenCount, noRoundsYet, turnsCount } from "../../lib/copy.ts";
 import { summarize } from "../../lib/report-model.ts";
 import type { StoredRound } from "../../lib/rounds.ts";
 import { SAMPLES } from "../../lib/samples.ts";
@@ -39,7 +39,7 @@ export default function HistoryPage() {
     <>
       <Row>
         <h1 className="part">History</h1>
-        <p className="lede">Rounds are kept in this tab only, until it is closed or reloaded.</p>
+        <p className="lede">{KEPT_HERE}</p>
       </Row>
       <Row ruled>
         {newest.length > 0 ? (

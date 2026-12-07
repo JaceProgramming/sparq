@@ -12,7 +12,7 @@ import type { StoredRound } from "./rounds.ts";
 function sample(id: string, value: unknown): StoredRound {
   if (!isSessionRecord(value)) throw new Error(`web/fixtures/${id}.json is not a session record: run node scripts/make-fixtures.ts`);
   const record: SessionRecord = value;
-  return { id: `sample-${id}`, record, unsent: null, unseen: false };
+  return { id: `sample-${id}`, record, unsent: null, unseen: false, again: null };
 }
 
 export const SAMPLES: readonly StoredRound[] = [sample("normal", normal), sample("long", long), sample("quiet", quiet)];

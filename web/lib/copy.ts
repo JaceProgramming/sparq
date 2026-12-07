@@ -129,3 +129,25 @@ export function turnsTaken(turns: number, of: number): string {
 export function leftOpenCount(count: number): string {
   return `${count} left open`;
 }
+
+export function roundsCount(count: number): string {
+  return count === 1 ? "1 round" : `${count} rounds`;
+}
+
+/** Where rounds are kept, said the same way on every screen that says it. */
+export const KEPT_HERE = "Rounds are kept in this browser only.";
+/**
+ * The browser refused a write: what happened, what is left, and (beside it) the way to keep the rounds.
+ * It is said the same way whether a round was being kept or deleted, so it names the change and not the round.
+ */
+export const NOT_SAVED = "The browser did not store your last change. What you see is in this tab only, until it is closed or reloaded.";
+
+/** The second answer ran long. The count is rough, so it is worded as a reading. */
+export function tooManySentences(limit: number, count: number): string {
+  return `${limit} sentences at most. This reads as ${count}.`;
+}
+
+/** How many of a round's turns were taken as an answer. */
+export function ofTurns(count: number, turns: number): string {
+  return `${count} of ${turns}`;
+}

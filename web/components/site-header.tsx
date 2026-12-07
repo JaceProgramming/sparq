@@ -9,6 +9,7 @@ const NAV: { href: string; label: string; under: string[] }[] = [
   { href: "/", label: "Home", under: [] },
   { href: "/round", label: "Round", under: ["/round"] },
   { href: "/history", label: "History", under: ["/history", "/report"] },
+  { href: "/progress", label: "Progress", under: ["/progress"] },
   { href: "/settings", label: "Settings", under: ["/settings"] },
 ];
 

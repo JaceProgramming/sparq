@@ -35,7 +35,7 @@ web/                화면. Next.js App Router, 자체 package.json을 가진 np
   components/       화면 조각. live-view.tsx(라이브 라운드), report-view.tsx(리포트)
   lib/              React를 모르는 로직: round-machine.ts(상태 기계), report-model.ts(리포트의 계산 구간),
                     standin-brain.ts(대역 두뇌), voice-standin.ts(음성 대역의 순수한 부분),
-                    copy.ts(코어의 이름을 화면 문구로), rounds.ts(탭의 메모리)
+                    copy.ts(코어의 이름을 화면 문구로), rounds.ts(브라우저 안의 저장)
   fixtures/         지어낸 세션 기록 셋. scripts/make-fixtures.ts가 쓴다
 docs/               내부 가이드
 ```
@@ -128,9 +128,12 @@ eval/ , test/  ─────────────────────�
 - 라운드 화면은 `Brain` 대역(`web/lib/standin-brain.ts`)으로 `SparSession`을 돌린다. 대역은 낱말 규칙으로
   턴을 읽고 하니스의 고정 문장으로 답한다. 상태 전이와 발화 규칙은 실제와 같고 비용이 없다.
   `eval/mock-brain.ts`를 쓰지 않는 것은 그것이 평가의 대본을 받아 움직이는 대역이기 때문이다.
-- 끝낸 라운드는 `web/lib/rounds.ts`가 탭의 메모리에 둔다. 도중에 떠난 라운드도 거기에 남고, 세션 기록에
-  없는 것(보냈지만 읽히지 않은 말)은 기록 옆에 따로 둔다. 브라우저 저장소에 쓰는 것은 테마와 새 라운드의
-  턴 수뿐이다(`web/lib/settings.ts`). 저장 위치는 정해지지 않았다(D-017).
+- 끝낸 라운드는 `web/lib/rounds.ts`가 브라우저의 로컬 저장소에 둔다(D-017). 도중에 떠난 라운드도 거기에 남고,
+  탭을 닫거나 새로 고칠 때 진행 중이던 라운드도 그때 남긴다. 세션 기록에 없는 것(보냈지만 읽히지 않은 말,
+  다시 말한 답)은 기록 옆에 따로 둔다. 저장된 글을 읽을 때는 세션 기록의 모양인 것만 받는다
+  (`web/lib/record-check.ts`). 브라우저가 쓰기를 거부하면 라운드는 탭의 메모리에 남고 화면이 그렇게 알린다.
+  테마와 새 라운드의 턴 수도 같은 저장소에 있다(`web/lib/settings.ts`).
+- Progress의 숫자는 `web/lib/progress-model.ts`가 저장된 기록에서 만든다. 리포트가 쓰는 숫자 그대로다.
 - 리포트의 생성 구간은 `Critic` 포트 뒤에 두고, 화면은 고정 응답으로 만든다.
 - 음성은 대역(키 입력을 발화로, 타이머를 침묵으로)으로 흉내 낸다. `web/lib/voice-standin.ts`와
   `web/app/round/voice-standin.ts`가 그것이고 개발용 빌드의 설정에서만 고를 수 있다. 실제 음성 계층이 낼
@@ -147,7 +150,7 @@ eval/ , test/  ─────────────────────�
 ```
 src/voice/     Transport 구현 (음성). D-010
 src/critic/    Critic 구현. D-018
-src/store/     Store 구현. D-017
+src/store/     Store 구현. 화면의 저장은 `web/lib/rounds.ts`에 있다(D-017). 서버 저장이 생기면 여기에 둔다
 ```
 
 ## 8. 실행 환경

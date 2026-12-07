@@ -1,7 +1,7 @@
 import type { TurnLog } from "../../src/harness/engine.ts";
 import { fallbackLine } from "../../src/harness/guards.ts";
 import type { SessionRecord } from "../../src/harness/record.ts";
-import { type MarkKind, speechMarks } from "../../src/harness/stats.ts";
+import { type MarkKind, speechMarks, speechStats } from "../../src/harness/stats.ts";
 import type { Move, TurnKind, WeakPoint } from "../../src/harness/types.ts";
 import { NO_REPLY, NO_WORDS, NOT_READ, NOT_SHOWN, SENT_NOT_READ, TAKEN_AS, closedLabel, moveLabel, turnNow, weakLabel } from "./copy.ts";
 
@@ -97,8 +97,51 @@ export interface ReportModel {
   };
   /** How the turns were taken, kinds with no turns left out. */
   distribution: { label: string; count: number }[];
-  /** The one open item to work on, and the fixed question that asks for it again. */
-  next: { item: OpenItem; question: string } | null;
+  /**
+   * The one open item to work on, the fixed question that asks for it again, and the learner's words on
+   * that turn with their counts. `first` is null when the turn had no words.
+   */
+  next: { item: OpenItem; question: string; first: Counted | null } | null;
+}
+
+/** One answer with the numbers the report counts on it. */
+export interface Counted {
+  segments: Segment[];
+  words: number;
+  flagged: number;
+  flaggedPer100: number;
+}
+
+/** Count one answer the way the report counts the round: the same word lists, the same division. */
+export function countAnswer(text: string): Counted {
+  const stats = speechStats([text]);
+  return { segments: segments(text), words: stats.words, flagged: speechMarks(text).length, flaggedPer100: stats.flaggedPer100 };
+}
+
+/** The second answer is short (docs/UX_GUIDE.md, section 8). */
+export const AGAIN_SENTENCES = 3;
+
+/** Words whose full stop does not end a sentence. Lower case, without the last stop. */
+const SHORTENED = new Set(["dr", "mr", "mrs", "ms", "prof", "st", "vs", "etc", "e.g", "i.e", "inc", "ltd", "co", "jr", "sr", "approx", "fig"]);
+
+/**
+ * How many sentences a text reads as. A full stop, question mark or exclamation mark ends one when a word
+ * with a capital follows it. A stop does not count after a shortened word ("Dr.", "e.g."), after a single
+ * letter ("U.S.", "Plan B.") or as part of a row of dots. The count is rough and leans low on purpose:
+ * turning away a three-sentence answer is the worse mistake.
+ */
+export function sentenceCount(text: string): number {
+  const trimmed = text.trim();
+  if (trimmed === "") return 0;
+  let ends = 0;
+  for (const hit of trimmed.matchAll(/(\S*?)([.!?]+)["')\]]*\s+(?=["'(]?[A-Z])/g)) {
+    const word = (hit[1] ?? "").toLowerCase().replace(/^["'(\[]+/, "");
+    const stops = hit[2] ?? "";
+    if (/^\.{2,}$/.test(stops)) continue;
+    if (stops === "." && (SHORTENED.has(word) || /(?:^|\.)[a-z]$/.test(word))) continue;
+    ends++;
+  }
+  return ends + 1;
 }
 
 /** Cut a learner turn into flagged and plain stretches. */
@@ -132,6 +175,12 @@ function saidOn(log: TurnLog[], turn: number): Segment[] | null {
   const entry = log.find((e) => e.turn === turn);
   if (!entry || entry.silent || entry.userText === null) return null;
   return segments(entry.userText);
+}
+
+function firstAnswer(log: TurnLog[], turn: number): Counted | null {
+  const entry = log.find((e) => e.turn === turn);
+  if (!entry || entry.silent || entry.userText === null || entry.userText.trim() === "") return null;
+  return countAnswer(entry.userText);
 }
 
 function claimNote(record: SessionRecord): ClaimNote {
@@ -248,7 +297,7 @@ export function buildReport(record: SessionRecord, end: RoundEnd = {}): ReportMo
       tallies: [tally("Filler words", stats.crutch), tally("Hedges", stats.hedge), tally("Vague words", stats.vague)],
     },
     distribution: distribution.filter((row) => row.count > 0),
-    next: last ? { item: item(last), question: askAgain(last, record) } : null,
+    next: last ? { item: item(last), question: askAgain(last, record), first: firstAnswer(log, last.turn) } : null,
   };
 }
 

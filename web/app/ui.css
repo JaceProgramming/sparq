@@ -456,3 +456,79 @@ fieldset:disabled .choice,
   font-family: var(--font-mono);
   font-weight: var(--weight-medium);
 }
+
+/* ── Progress ───────────────────────────────────────────────────────────── */
+
+/* One count over the rounds. The line is the text's own ink: no colour says which way is better. */
+.chart {
+  display: block;
+  width: 100%;
+  max-width: var(--chart-width);
+  height: auto;
+  overflow: visible;
+}
+.chart text {
+  fill: var(--color-text-soft);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+.chart .chart-value {
+  fill: var(--color-text);
+  font-weight: var(--weight-medium);
+}
+.chart-grid {
+  stroke: var(--color-rule);
+  stroke-width: var(--border-hair);
+}
+.chart-line {
+  fill: none;
+  stroke: var(--color-text);
+  stroke-width: var(--border-strong);
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+/* A ring of the page's own colour keeps a point apart from the line through it. */
+.chart-dot {
+  fill: var(--color-text);
+  stroke: var(--color-paper);
+  stroke-width: var(--border-strong);
+}
+.chart-hit {
+  fill: transparent;
+}
+.chart-hit:hover + .chart-dot {
+  stroke: var(--color-text);
+}
+
+/* The same numbers as a table. It scrolls sideways inside itself on a narrow screen; the page does not. */
+.tablewrap {
+  overflow-x: auto;
+}
+.tablewrap > .table {
+  max-width: var(--page-max);
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+.table th,
+.table td {
+  padding: var(--space-2) var(--space-4) var(--space-2) 0;
+  border-bottom: var(--border-hair) solid var(--color-rule);
+  text-align: left;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+.table th {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-regular);
+}
+.table .right {
+  text-align: right;
+}
+/* A cell that holds a number and nothing else is set in the counting face. */
+.table td.num {
+  font-family: var(--font-mono);
+  text-align: right;
+}

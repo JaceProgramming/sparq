@@ -61,7 +61,7 @@
 
 | 자리 | 화면 | 비고 |
 |---|---|---|
-| 내비게이션 | Home, Round, History, Settings | 리포트를 보는 동안에는 History가 지금 자리다 |
+| 내비게이션 | Home, Round, History, Progress, Settings | 리포트를 보는 동안에는 History가 지금 자리다. 화면의 제목도 같은 낱말이다 |
 | 설정의 제목과 머리말 | New round. "You defend one claim on the motion. The examiner asks one question at a time." | |
 | 모션 고르기 | Motion, Write your own motion, Your motion | |
 | 직접 쓴 모션의 조건 | One statement, without a question mark. | 입력란 아래에 늘 보인다 |
@@ -88,7 +88,7 @@
 | 숫자의 머리말 | Counted from your words in the record. Word lists do the counting, so some flagged words are not habits. | 낱말 목록이 센다는 것을 숨기지 않는다 |
 | 턴의 분포 | How your turns were taken | |
 | 리포트 머리의 한 줄 | 5 Dec 2026, 17:30. 8 of 12 turns. | 날짜는 보는 사람의 시간대로 |
-| 리포트 안의 이동 | Record, Notes, Counts, One thing for next time | 구간 이름 그대로 |
+| 리포트 안의 이동 | Record, Notes, Counts, One thing for next time, Say it again | 구간 이름 그대로. 다시 말한 뒤에는 마지막이 Your answer again이 된다. 열린 것 없이 끝난 라운드에는 뒤의 둘이 없다 |
 
 리포트의 작은 라벨. 원장에서 온 글에는 "as noted"를, 대화록에서 온 글에는 "you said"를 붙여 둘을 가른다.
 
@@ -176,10 +176,11 @@
 | 실패한 턴 다시 보내기 | Send again |
 | 텍스트로 전환 | Switch to text |
 | 리포트 열기 | Open report |
-| 다시 말하기 | Say it again |
+| 다시 말하기 (리포트의 그 구간의 제목. 누르는 것은 Done이다) | Say it again |
 | 생성 구간 다시 만들기 | Try again |
 | 테마 | Switch to dark, Switch to light |
 | 데이터 | Export my data, Delete this round, Delete all rounds |
+| 삭제를 다시 물을 때 | Keep, Delete |
 
 | 상태 | 문구 |
 |---|---|
@@ -197,6 +198,16 @@
 | 머리의 내비게이션 묶음의 이름 (화면 읽기용) | Main |
 | 검색 결과와 탭에 실리는 설명 | Defend one claim in English. The examiner asks one question at a time. |
 | History의 한 줄 | 5 Dec 2026, 17:30. 8 turns. 1 left open. |
+| Settings의 라운드 수 | 3 rounds kept. |
+| 다시 말하기의 안내 | Answer the question above once more, in 3 sentences at most. The examiner does not reply. |
+| 다시 말한 뒤의 제목과 안내 | Your answer again / The two answers, with the same counts on each. |
+| 두 답의 라벨 | In the round, turn 4 / After the round |
+| Progress의 머리말 | Counts from your rounds, oldest first. A round with no turns is left out. |
+| Progress의 세 숫자 | Words per turn / Flagged per 100 words / Turns taken as an answer, of every 100 |
+| Progress의 표 | Every round. 칸: Round, Started, Words per turn, Flagged per 100 words, Taken as an answer (7 of 8). 말이 없던 라운드의 칸은 No words |
+| Progress의 표 아래 | Word lists do the counting, so some flagged words are not habits. How a turn was taken is the examiner's reading of it. |
+| 차트의 이름 (화면 읽기용) | Words per turn, by round. The table below has every value. |
+| 표를 감싼 영역의 이름 (화면 읽기용) | Every round, as a table |
 
 `thinking`의 문구는 다음 줄이 질문인지 닫는 문장인지 모르는 채로 나온다. 그래서 "next question"이라고
 쓰지 않는다.
@@ -215,13 +226,18 @@
 | 도중에 떠난 라운드 | The round you left stopped at turn 4 of 12. Your record so far is kept. | Open report. 라운드 도중에 다른 화면으로 갔을 때 모든 화면의 위에 싣고, 그 리포트를 열거나 새 라운드를 시작하면 내린다. 다른 라운드의 리포트 위에도 뜨므로 "This round"라고 쓰지 않는다 |
 | 중단된 라운드의 리포트 머리 | This round stopped at turn 4 of 12. | |
 | 직접 쓴 모션이 조건에 맞지 않음 | Write the motion as one statement, without a question mark. | 입력란 아래의 안내가 이 문장으로 바뀌고 포커스가 입력란으로 간다 |
-| 탭에 없는 리포트를 엶 | This round is not in this tab any more. Rounds are kept in this tab only, until it is closed or reloaded. | New round |
-| 라운드가 탭에만 있다는 안내 | Rounds are kept in this tab only, until it is closed or reloaded. | History의 머리말. Settings에서는 "Nothing is sent anywhere."를 덧붙인다 |
+| 저장소에 없는 리포트를 엶 | This round is not in this browser. Rounds are kept in this browser only. | New round |
+| 라운드가 이 브라우저에만 있다는 안내 | Rounds are kept in this browser only. | History의 머리말. Settings에서는 "Nothing is sent anywhere."를 덧붙인다 |
 | 대역 시험관이라는 표시 | Stand-in examiner: it reads your turns with simple word rules and asks fixed questions. No model is called. | 설정, 라이브, Settings에 싣는다 |
 | 침묵이 막힘으로 넘어간다는 안내 | If you say nothing for 4 seconds, the examiner takes it as stuck. | |
 | 리포트 일부 실패 | Part of the report could not be made. The record below is complete. | Try again |
 | 기록 없음 | No rounds yet. In a round you defend your claim on one motion. The examiner asks one question at a time, about 12 in all. | New round |
-| 저장 실패 | This round could not be saved. Export your data now to keep it. | Export my data |
+| 저장 실패 | The browser did not store your last change. What you see is in this tab only, until it is closed or reloaded. | Export my data. 모든 화면의 위에 싣는다. 남기려던 것이 거부됐을 때도, 지운 것이 저장소에 남았을 때도 같은 문장이어서 라운드가 아니라 변경을 말한다 |
+| 라운드 하나를 지울지 다시 물음 | Delete this round? It cannot be brought back. | Keep, Delete |
+| 전부 지울지 다시 물음 | Delete all 3 rounds kept in this browser? They cannot be brought back. | Keep, Delete. 하나뿐이면 "Delete the 1 round kept in this browser? It cannot be brought back." |
+| 다시 말한 답이 세 문장을 넘게 읽힘 | 3 sentences at most. This reads as 4. | 입력란 아래에 싣는다. 세는 법이 거칠어서 읽힌 수라고 쓴다 |
+| Progress, 라운드가 하나 | One round so far. The charts start with the second. | |
+| Progress, 턴이 있는 라운드가 없음 | None of your rounds has a turn in it. | New round |
 
 "Nothing is sent anywhere"와 대역 시험관의 표시는 지금의 사실을 적은 문장이다. 실제 모델을 붙이면
 (D-026) 턴이 서버로 가므로 두 문장을 그때의 사실로 고친다.
