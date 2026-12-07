@@ -6,16 +6,17 @@ import { useSettings } from "../../components/hooks.ts";
 import { LiveView } from "../../components/live-view.tsx";
 import { Row } from "../../components/parts.tsx";
 import { DEV_TOOLS } from "../../lib/build.ts";
-import type { RoundEvent } from "../../lib/round-machine.ts";
+import type { InputMode, RoundEvent } from "../../lib/round-machine.ts";
 import { addRound, clearLeft } from "../../lib/rounds.ts";
 import { DevPanel } from "./dev-panel.tsx";
 import { Setup } from "./setup.tsx";
 import { useRound } from "./use-round.ts";
+import { useVoiceStandIn } from "./voice-standin.ts";
 
 export default function RoundPage() {
   const router = useRouter();
   const settings = useSettings();
-  const { view, facts, dispatch, start, record, phase, unsent, plan, log } = useRound();
+  const { view, facts, dispatch, start, record, phase, unsent, plan, log, silenceMs } = useRound();
   const [answer, setAnswer] = useState("");
   const saved = useRef(false);
 
@@ -41,10 +42,10 @@ export default function RoundPage() {
     [phase, record, unsent],
   );
 
-  const begin = (motion: string, turns: number) => {
+  const begin = (motion: string, turns: number, input: InputMode) => {
     // A new round is under way: the one that was walked away from is in History and is no longer pointed to.
     clearLeft();
-    start(motion, turns);
+    start(motion, turns, input);
   };
 
   const send = (event: RoundEvent) => {
@@ -56,15 +57,18 @@ export default function RoundPage() {
     if (sent) setAnswer("");
   };
 
-  if (view.phase === "idle" || !facts) return <Setup defaultTurns={settings.turns} onStart={begin} />;
+  // Development only: a voice round with no microphone. What is typed is taken as speech, into the same words a text round sends.
+  const voice = useVoiceStandIn({ view, dispatch: send, heard: answer, onHeard: setAnswer, silenceMs });
+
+  if (view.phase === "idle" || !facts) return <Setup defaultTurns={settings.turns} voiceStandIn={DEV_TOOLS} onStart={begin} />;
   if (view.phase === "report") return <Row>{null}</Row>;
 
   return (
     <>
-      <LiveView view={view} facts={facts} answer={answer} onAnswer={setAnswer} dispatch={send} standIn />
+      <LiveView view={view} facts={facts} answer={answer} onAnswer={setAnswer} dispatch={send} voice={voice} standIn />
       {DEV_TOOLS ? (
         <Row ruled>
-          <DevPanel plan={plan} log={log} />
+          <DevPanel plan={plan} log={log} view={view} dispatch={send} heard={answer} silenceMs={silenceMs} />
         </Row>
       ) : null}
     </>

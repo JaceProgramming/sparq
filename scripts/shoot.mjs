@@ -9,6 +9,8 @@
 //   ["click", "Start round"]      click the button, link or label with exactly this text ({"sel": "..."} for a selector)
 //   ["type", "textarea", "..."]   focus the element and type
 //   ["key", "Enter"]              press Enter, Tab or Escape
+//   ["keys", "Remote teams"]      press one key after another with nothing focused (the voice stand-in hears them)
+//   ["media", "prefers-reduced-motion", "reduce"]   make the page see this setting of the reader's system
 //   ["wait", 1000]
 //   ["eval", "document.activeElement.tagName", "focus"]   print a value from the page
 //   ["shot", "report-390"]        save the whole page, in parts of 1500px so each can be read ("view": the viewport only)
@@ -120,6 +122,15 @@ try {
       await send("Input.dispatchKeyEvent", { type: "keyDown", ...event });
       await send("Input.dispatchKeyEvent", { type: "keyUp", ...event });
       await sleep(300);
+    } else if (op === "media") {
+      await send("Emulation.setEmulatedMedia", { features: [{ name: a, value: b }] });
+    } else if (op === "keys") {
+      for (const char of a) {
+        await send("Input.dispatchKeyEvent", { type: "keyDown", key: char, text: char });
+        await send("Input.dispatchKeyEvent", { type: "keyUp", key: char });
+        await sleep(25);
+      }
+      await sleep(200);
     } else if (op === "eval") {
       console.log(`eval ${b ?? ""}:`, JSON.stringify(await evaluate(a)));
     } else if (op === "shot") {

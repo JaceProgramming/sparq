@@ -70,7 +70,9 @@ description: "Sparq의 화면을 만들거나 고칠 때 쓰는 절차: 라운�
 
 `web/`의 화면은 `npm run web:dev`로 띄워 두고 `scripts/shoot.mjs`로 찍는다. 단계의 목록(크기, 열기, 누르기,
 글자 넣기, 찍기)을 JSON으로 주면 Chrome을 그대로 몰아서 라운드를 처음부터 끝까지 돌려 볼 수 있다.
-단계의 모양은 그 파일의 머리말에 있다.
+단계의 모양은 그 파일의 머리말에 있다. 음성에만 있는 상태는 설정에서 음성 대역을 골라 `keys` 단계로
+말을 넣어 걷는다. 움직임 줄임은 `media` 단계로 켠다. 다른 포트로 띄우려면
+`npm run web:dev -- --port 3411`처럼 넘긴다.
 
 ```sh
 node scripts/shoot.mjs /tmp/dir/steps.json --out /tmp/dir/shots --base http://localhost:3000

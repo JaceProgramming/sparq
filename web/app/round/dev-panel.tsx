@@ -3,6 +3,7 @@
 import { useReducer } from "react";
 import type { TurnLog } from "../../../src/harness/engine.ts";
 import { TurnLogTable } from "../../components/turn-log.tsx";
+import type { RoundEvent, RoundView } from "../../lib/round-machine.ts";
 import { DEFAULT_DELAY_MS, type Reading, type StandInPlan } from "../../lib/standin-brain.ts";
 
 const READINGS: [Reading, string][] = [
@@ -22,7 +23,21 @@ const SLOW_MS = 4000;
  * fail, and see the turn log. It changes what the stand-in reports, never what
  * the harness does with the report.
  */
-export function DevPanel({ plan, log }: { plan: StandInPlan; log: TurnLog[] }) {
+export function DevPanel({
+  plan,
+  log,
+  view,
+  dispatch,
+  heard,
+  silenceMs,
+}: {
+  plan: StandInPlan;
+  log: TurnLog[];
+  view: RoundView;
+  dispatch: (event: RoundEvent) => void;
+  heard: string;
+  silenceMs: number;
+}) {
   // The plan is changed in place, by this panel and by the stand-in when it uses it up.
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const set = (change: (plan: StandInPlan) => void) => {
@@ -54,6 +69,21 @@ export function DevPanel({ plan, log }: { plan: StandInPlan; log: TurnLog[] }) {
         <input type="checkbox" checked={plan.delayMs >= SLOW_MS} onChange={(event) => set((p) => (p.delayMs = event.target.checked ? SLOW_MS : DEFAULT_DELAY_MS))} />
         <span>{`Take ${SLOW_MS / 1000} seconds over each turn`}</span>
       </label>
+      {view.input === "voice" ? (
+        <>
+          <p className="label pt-4">{`Voice stand-in. What you type is taken as speech and Enter ends the turn. ${silenceMs / 1000} seconds with no key is taken as silence.`}</p>
+          <p className="label">Heard so far</p>
+          <p className="record">{heard === "" ? "(nothing)" : heard}</p>
+          <div className="flex flex-wrap gap-3 pt-2">
+            <button className="btn" type="button" onClick={() => dispatch({ type: "mic_denied" })}>
+              Refuse the microphone
+            </button>
+            <button className="btn" type="button" onClick={() => dispatch({ type: view.phase === "reconnecting" ? "connection_back" : "connection_lost" })}>
+              {view.phase === "reconnecting" ? "Bring the connection back" : "Drop the connection"}
+            </button>
+          </div>
+        </>
+      ) : null}
       <TurnLogTable log={log} />
     </section>
   );

@@ -12,6 +12,7 @@ import { MIN_TURNS, MOTIONS, TURN_CHOICES, motionProblem } from "../web/lib/moti
 import { addRound, clearLeft, getRounds, leftRound, unsentWords } from "../web/lib/rounds.ts";
 import { type Phase, type RoundEvent, type RoundView, SILENT_TURNS_BEFORE_PAUSE, initialView, transition } from "../web/lib/round-machine.ts";
 import { StandInBrain, StandInFailure, read, standInPlan } from "../web/lib/standin-brain.ts";
+import { clockText, heardKey, speakingMs } from "../web/lib/voice-standin.ts";
 
 /** Play events from a view. Returns the last view and every effect on the way. */
 function play(view: RoundView, events: RoundEvent[]) {
@@ -268,6 +269,37 @@ test("every line the harness gives is counted, so the same words asked again are
   const failed = play(first, [{ type: "tap_done", text: "My answer." }, { type: "turn_failed" }]).view;
   assert.equal(failed.lineNo, 1, "a failed turn brings no new line");
   assert.equal(play(first, [{ type: "tap_pause" }, { type: "tap_resume" }]).view.lineNo, 1);
+});
+
+// ── The voice stand-in (development only) ───────────────────────────────────
+
+test("in the voice stand-in a typed key is speech: it starts the learner's turn, speaks over the examiner, or adds to what was heard", () => {
+  const listening = voiceTurn();
+  assert.deepEqual(heardKey(listening, "R", true, ""), { event: { type: "speech_start" }, heard: "R" });
+  const speaking = play(listening, [{ type: "speech_start" }]).view;
+  assert.deepEqual(heardKey(speaking, "e", true, "R"), { event: null, heard: "Re" });
+  assert.deepEqual(heardKey(speaking, " ", true, "Re"), { event: null, heard: "Re " });
+  assert.deepEqual(heardKey(speaking, "Backspace", true, "Re "), { event: null, heard: "Re" });
+  assert.deepEqual(heardKey(speaking, "Enter", true, "Remote teams."), { event: { type: "tap_done", text: "Remote teams." }, heard: "Remote teams." });
+
+  const examiner = play(initialView("voice"), [{ type: "start" }, LINE]).view;
+  assert.deepEqual(heardKey(examiner, "W", true, ""), { event: { type: "barge_in" }, heard: "W" });
+
+  // Nothing is heard with the microphone switched off, while a turn is being read, or in a text round.
+  assert.deepEqual(heardKey(listening, "R", false, ""), { event: null, heard: "" });
+  const thinking = play(speaking, [{ type: "tap_done", text: "Remote teams." }]).view;
+  assert.deepEqual(heardKey(thinking, "x", true, ""), { event: null, heard: "" });
+  assert.deepEqual(heardKey(thinking, "Enter", true, "x"), { event: null, heard: "x" });
+  assert.deepEqual(heardKey(textTurn(), "R", true, ""), { event: null, heard: "" });
+  assert.deepEqual(heardKey(listening, "Shift", true, ""), { event: null, heard: "" });
+});
+
+test("the voice stand-in takes longer over a longer line, and its clock counts up in minutes and seconds", () => {
+  assert.ok(speakingMs("Why?") >= 1000, "a short line stays on screen long enough to be seen as spoken");
+  assert.ok(speakingMs("What is one specific case, with a name or a number, that shows it?") > speakingMs("Why?"));
+  assert.equal(clockText(0), "0:00");
+  assert.equal(clockText(3400), "0:03");
+  assert.equal(clockText(83000), "1:23");
 });
 
 // ── Rounds kept in the tab ───────────────────────────────────────────────────

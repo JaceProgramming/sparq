@@ -34,7 +34,8 @@ web/                화면. Next.js App Router, 자체 package.json을 가진 np
   app/              페이지와 스타일. theme.css는 Tailwind의 테마를 토큰으로만 채우고, ui.css는 구성 요소의 클래스다
   components/       화면 조각. live-view.tsx(라이브 라운드), report-view.tsx(리포트)
   lib/              React를 모르는 로직: round-machine.ts(상태 기계), report-model.ts(리포트의 계산 구간),
-                    standin-brain.ts(대역 두뇌), copy.ts(코어의 이름을 화면 문구로), rounds.ts(탭의 메모리)
+                    standin-brain.ts(대역 두뇌), voice-standin.ts(음성 대역의 순수한 부분),
+                    copy.ts(코어의 이름을 화면 문구로), rounds.ts(탭의 메모리)
   fixtures/         지어낸 세션 기록 셋. scripts/make-fixtures.ts가 쓴다
 docs/               내부 가이드
 ```
@@ -126,7 +127,10 @@ eval/ , test/  ─────────────────────�
   없는 것(보냈지만 읽히지 않은 말)은 기록 옆에 따로 둔다. 브라우저 저장소에 쓰는 것은 테마와 새 라운드의
   턴 수뿐이다(`web/lib/settings.ts`). 저장 위치는 정해지지 않았다(D-017).
 - 리포트의 생성 구간은 `Critic` 포트 뒤에 두고, 화면은 고정 응답으로 만든다.
-- 음성은 `Transport` 대역(키 입력을 발화로, 타이머를 침묵으로)으로 흉내 낸다.
+- 음성은 대역(키 입력을 발화로, 타이머를 침묵으로)으로 흉내 낸다. `web/lib/voice-standin.ts`와
+  `web/app/round/voice-standin.ts`가 그것이고 개발용 빌드의 설정에서만 고를 수 있다. 실제 음성 계층이 낼
+  사건을 같은 상태 기계에 넣을 뿐, 듣거나 말하지 않는다. 그 라운드의 기록은 `input`을 `text`로 적는다.
+  턴이 모두 타이핑된 것이기 때문이다. `Transport` 포트의 모양은 음성 단계에서 정한다.
 
 화면이 코어의 타입을 그대로 쓰면 코어가 바뀔 때 타입 검사가 화면의 어긋남을 잡는다.
 화면 쪽에서 `Move`나 `State`의 문자열을 다시 선언하지 않는다.

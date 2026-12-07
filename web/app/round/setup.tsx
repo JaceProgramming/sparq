@@ -4,11 +4,22 @@ import { type FormEvent, useRef, useState } from "react";
 import { STAND_IN_NOTE } from "../../components/live-view.tsx";
 import { Row } from "../../components/parts.tsx";
 import { MOTIONS, TURN_CHOICES, motionProblem } from "../../lib/motions.ts";
+import type { InputMode } from "../../lib/round-machine.ts";
 
 const OWN = "own";
 
 /** Before a round: the motion and the length. A text round is the only kind there is so far. */
-export function Setup({ defaultTurns, onStart }: { defaultTurns: number; onStart: (motion: string, turns: number) => void }) {
+export function Setup({
+  defaultTurns,
+  voiceStandIn,
+  onStart,
+}: {
+  defaultTurns: number;
+  /** Development only: offer the voice stand-in. A learner is offered text alone, so there is nothing to choose and no choice is drawn. */
+  voiceStandIn: boolean;
+  onStart: (motion: string, turns: number, input: InputMode) => void;
+}) {
+  const [input, setInput] = useState<InputMode>("text");
   const [choice, setChoice] = useState<string>(MOTIONS[0] ?? OWN);
   const [own, setOwn] = useState("");
   const [turns, setTurns] = useState<number | null>(null);
@@ -18,13 +29,13 @@ export function Setup({ defaultTurns, onStart }: { defaultTurns: number; onStart
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (choice !== OWN) return onStart(choice, length);
+    if (choice !== OWN) return onStart(choice, length, input);
     if (motionProblem(own) !== null) {
       setRefused(true);
       ownField.current?.focus();
       return;
     }
-    onStart(own.trim(), length);
+    onStart(own.trim(), length, input);
   };
 
   return (
@@ -84,6 +95,22 @@ export function Setup({ defaultTurns, onStart }: { defaultTurns: number; onStart
           </div>
         </fieldset>
       </Row>
+
+      {voiceStandIn ? (
+        <Row ruled>
+          <fieldset>
+            <legend className="label">Input. Development only.</legend>
+            <label className="choice">
+              <input type="radio" name="input" value="text" checked={input === "text"} onChange={() => setInput("text")} />
+              <span>Text</span>
+            </label>
+            <label className="choice">
+              <input type="radio" name="input" value="voice" checked={input === "voice"} onChange={() => setInput("voice")} />
+              <span>Voice stand-in: no microphone, what you type is taken as speech</span>
+            </label>
+          </fieldset>
+        </Row>
+      ) : null}
 
       <Row ruled>
         <button className="btn btn--primary" type="submit">

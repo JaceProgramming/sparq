@@ -6,8 +6,9 @@ import { SparSession } from "../../../src/harness/engine.ts";
 import { type SessionRecord, sessionRecord } from "../../../src/harness/record.ts";
 import { SLOW_AFTER_MS } from "../../lib/build.ts";
 import { turnNow } from "../../lib/copy.ts";
-import { type Effect, type Phase, type RoundEvent, type RoundView, initialView, transition } from "../../lib/round-machine.ts";
+import { type Effect, type InputMode, type Phase, type RoundEvent, type RoundView, initialView, transition } from "../../lib/round-machine.ts";
 import { unsentWords } from "../../lib/rounds.ts";
+import { CONNECT_MS } from "../../lib/voice-standin.ts";
 import { StandInBrain, StandInFailure, type StandInPlan, standInPlan } from "../../lib/standin-brain.ts";
 
 /** What the live screen shows that comes from the session and not from the round machine. */
@@ -50,9 +51,15 @@ export function useRound() {
     const effect: Effect | null = step.effect;
     if (!effect || !session) return;
     switch (effect.type) {
-      case "open":
-        dispatch({ type: "line_ready", line: session.open().final, closed: false });
+      case "open": {
+        const opened = () => {
+          if (sessionRef.current === session) dispatch({ type: "line_ready", line: session.open().final, closed: false });
+        };
+        // The voice stand-in takes a moment to "connect", so that state can be seen. Text has nothing to connect.
+        if (step.view.input === "voice") setTimeout(opened, CONNECT_MS);
+        else opened();
         return;
+      }
       case "respond":
         sentAtRef.current = session.log.length;
         session.respond(effect.text).then(
@@ -96,10 +103,13 @@ export function useRound() {
   }, []);
 
   const start = useCallback(
-    (motion: string, turns: number) => {
+    (motion: string, turns: number, input: InputMode = "text") => {
       const cfg = defaultConfig({ maxTurns: turns, resilient: true });
       sessionRef.current = new SparSession(new StandInBrain(planRef.current, cfg.maxWords), cfg, motion);
       startedAtRef.current = new Date().toISOString();
+      const first = initialView(input);
+      viewRef.current = first;
+      setView(first);
       dispatch({ type: "start" });
     },
     [dispatch],
@@ -109,7 +119,8 @@ export function useRound() {
   const record = useCallback((): SessionRecord | null => {
     const session = sessionRef.current;
     if (!session) return null;
-    return sessionRecord(session, { input: viewRef.current.input, startedAt: startedAtRef.current, endedAt: new Date().toISOString() });
+    // Every turn so far has been typed, in the voice stand-in too: no round has been spoken yet.
+    return sessionRecord(session, { input: "text", startedAt: startedAtRef.current, endedAt: new Date().toISOString() });
   }, []);
 
   const session = sessionRef.current;
@@ -124,5 +135,5 @@ export function useRound() {
       }
     : null;
 
-  return { view, facts, dispatch, start, record, phase, unsent, plan: planRef.current, log: session?.log ?? [] };
+  return { view, facts, dispatch, start, record, phase, unsent, plan: planRef.current, log: session?.log ?? [], silenceMs: session?.cfg.stuckSilenceMs ?? 0 };
 }
