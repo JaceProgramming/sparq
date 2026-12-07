@@ -51,7 +51,8 @@
 | `stats.hedge` | Hedges | I think, maybe, I guess |
 | `stats.vague` | Vague words | good, things, a lot |
 | `stats.words` | Words | |
-| `stats.wordsPerTurn` | Words per turn | |
+| `stats.wordsPerTurn` | Words per turn | 말이 있는 턴으로 나눈 값 |
+| `stats.silentTurns` | Turns with no words | 0이면 싣지 않는다 |
 | `stats.flaggedPer100` | Flagged per 100 words | |
 | `signals.speechMs`에서 계산 | Words per minute | 텍스트 라운드에는 없다 |
 | `signals.silenceMs` | Time to first word | 텍스트 라운드에는 없다 |
@@ -85,8 +86,8 @@
 
 | 경우 | 화면 | 비고 |
 |---|---|---|
-| 빈 턴 | No words this turn | 대화록의 `(said nothing)`을 학습자의 말처럼 싣지 않는다 |
-| `observerFailed`인 턴 | Not read | 계산하면 `answered`가 되므로 따로 가린다 |
+| 빈 턴 (`TurnLog`의 `silent`) | No words this turn | 대화록의 `(said nothing)`을 학습자의 말처럼 싣지 않는다 |
+| `observerFailed`인 턴 | Not read | `kind`가 `answered`로 적히므로 따로 가린다 |
 
 시험관의 수는 라이브 화면에 보여 주지 않고, 리포트의 기록에서만 일어난 일로 적는다.
 
@@ -105,19 +106,24 @@
 | `scaffold` | 1단계: Offered two options. 2단계: Offered the start of a sentence |
 | `close` | Ended the round |
 
-원장의 약점 문구는 화면에서 이렇게 옮긴다. 모두 "그 시점에"를 뜻한다. 약점은 지워지지 않으므로
-뒤에 정의하거나 근거를 댔어도 남아 있다([HARNESS_SPEC.md](HARNESS_SPEC.md) 11절 2번).
+원장의 약점은 화면에서 이렇게 옮긴다. 화면은 문구(`note`)를 해석하지 않고 종류(`kind`)로 고른다.
+모두 "그 시점에"를 뜻하고, 기록된 턴 번호를 함께 적는다([HARNESS_SPEC.md](HARNESS_SPEC.md) 4절).
 
-| 원장 | 화면 | 기록되는 때 |
-|---|---|---|
-| `never committed to a one-sentence position` | No one-sentence claim when asked | 입장을 묻는 시도를 다 쓴 때 |
-| `never defined "<term>"` | "<term>": no definition when asked | 정의 단계를 떠난 때 |
-| `offered no concrete support for the position` | No specific evidence when asked | 근거 단계를 떠난 때 |
-| `restates the claim instead of supporting it` | The claim again, 2 turns in a row | 어느 질문에서든 두 번 연달아 되풀이한 때 |
-| `could not answer: <question>` | Stuck 5 turns in a row. The last question: | 그 뒤에 질문을 시험관의 줄로 싣는다. 따옴표 안에 넣지 않는다 |
+| `kind` | 원장의 문구 | 화면 | 뒤에 닫혔으면 덧붙이는 말 |
+|---|---|---|---|
+| `no_claim` | `never committed to a one-sentence position` | No one-sentence claim when asked | Claim stated in turn 6 |
+| `undefined_term` | `never defined "<term>"` | "<term>": no definition when asked | Defined in turn 6 |
+| `no_support` | `offered no concrete support for the position` | No specific evidence when asked | Specific evidence in turn 6 |
+| `restated` | `restates the claim instead of supporting it` | The claim again, 2 turns in a row | 닫히지 않는다 |
+| `unanswered` | `could not answer: <question>` | Stuck 5 turns in a row on this question: | 닫히지 않는다 |
 
-`could not answer:` 뒤의 질문은 원래 질문이 아니라 마지막 스캐폴드 문장이다(명세 11절 4번).
-그래서 "The last question"이라고만 부른다.
+- `unanswered`는 문구 뒤에 그 질문(`question`)을 시험관의 줄로 싣는다. 따옴표 안에 넣지 않는다.
+- 닫힌 항목(`resolvedTurn`이 있는 것)은 "Left open"의 아래쪽에 "Closed later"라는 작은 머리말로 따로
+  묶고, 위의 덧붙이는 말을 붙인다. 열린 채 끝난 것과 섞지 않는다. "closed"는 일어난 일을 적은 말이고
+  잘했다는 뜻으로 꾸미지 않는다.
+- 입장을 끝내 말하지 않아 모션이 대신 선 경우(`thesisHistory`의 `from`이 `motion`)에는 그 문장을
+  "Your claim"으로 싣지 않는다. 그 자리에 "No claim stated. The examiner went on with the motion."이라고
+  적고 모션을 모션으로 보여 준다.
 
 ## 4. 버튼과 상태
 

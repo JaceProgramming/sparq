@@ -151,7 +151,48 @@ test("the Anthropic SDK is imported in llm.ts and the entry points only", () => 
   assert.deepEqual(users, SDK_FILES, "model calls go through src/harness/llm.ts; see docs/ARCHITECTURE.md section 3");
 });
 
-const MODEL_ID_FILES = ["eval/judge.ts", "eval/sim-user.ts", "eval/summarize.ts", "src/cli/doctor.ts", "src/harness/config.ts"];
+/** Everything a file loads when it runs: itself, the files it imports and theirs, and the packages they name. Type-only imports load nothing. */
+function loaded(start: string): { files: string[]; packages: string[] } {
+  const files = new Set<string>([start]);
+  const packages = new Set<string>();
+  const queue: string[] = [start];
+  for (let file: string | undefined = queue.shift(); file !== undefined; file = queue.shift()) {
+    for (const i of imports(file)) {
+      if (i.typeOnly) continue;
+      if (!i.from.startsWith(".")) {
+        packages.add(i.from);
+        continue;
+      }
+      const to: string = relative(root, resolve(join(root, dirname(file)), i.from));
+      if (!files.has(to)) {
+        files.add(to);
+        queue.push(to);
+      }
+    }
+  }
+  return { files: [...files].sort(), packages: [...packages].sort() };
+}
+
+/** What a screen loads to run a round and to read its record. */
+const RUNS_IN_A_BROWSER = ["src/harness/engine.ts", "src/harness/record.ts", "src/harness/stats.ts"];
+
+test("a session and its record load no SDK and nothing from Node, so a browser can run them", () => {
+  // The walk itself: it has to see the SDK where the SDK is, and Node where Node is.
+  assert.ok(loaded("src/harness/brain.ts").packages.includes("@anthropic-ai/sdk"), "the walk does not follow brain.ts into llm.ts");
+  assert.ok(loaded("src/cli/spar.ts").packages.includes("node:fs"), "the walk does not see Node's own modules");
+
+  for (const start of RUNS_IN_A_BROWSER) {
+    const { files, packages } = loaded(start);
+    const others = packages.filter((name) => name !== "zod");
+    assert.deepEqual(others, [], `${start} loads ${others.join(", ")} through ${files.join(", ")}; see docs/ARCHITECTURE.md section 3`);
+    for (const file of files) {
+      const node = /\b(?:process|Buffer|__dirname|__filename)\b|\brequire\(/.exec(code(file))?.[0];
+      assert.equal(node, undefined, `${file} uses ${node}, which a browser does not have`);
+    }
+  }
+});
+
+const MODEL_ID_FILES =["eval/judge.ts", "eval/sim-user.ts", "eval/summarize.ts", "src/cli/doctor.ts", "src/harness/config.ts"];
 
 test("model ids are written in the config files only", () => {
   const users = sources("src", "eval").filter((file) => /["'`]claude-[a-z]+-\d/.test(code(file)));

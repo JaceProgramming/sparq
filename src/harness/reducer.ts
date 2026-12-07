@@ -1,6 +1,6 @@
 import type { HarnessConfig } from "./config.ts";
 import type { Observation } from "./observation.ts";
-import type { Ledger, Move, State, Support, TurnKind } from "./types.ts";
+import type { Ledger, Move, MoveKind, State, Support, TurnKind, WeakKind } from "./types.ts";
 
 /**
  * The Socratic state machine. Pure: (ledger, observation) -> (ledger, move),
@@ -11,6 +11,12 @@ import type { Ledger, Move, State, Support, TurnKind } from "./types.ts";
 
 const SUPPORT_RANK: Record<Support, number> = { none: 0, anecdote: 1, concrete: 2 };
 const norm = (s: string) => s.trim().toLowerCase();
+/**
+ * The interrupts: moves that deal with a turn that did not answer. They leave
+ * the question on record standing. The same list as INTERRUPTS in types.ts,
+ * written out here because this file imports types only; a test holds the two together.
+ */
+const HELP: readonly MoveKind[] = ["redirect", "deflect", "simplify", "scaffold"];
 
 export function createLedger(topic: string): Ledger {
   return {
@@ -27,6 +33,7 @@ export function createLedger(topic: string): Ledger {
     support: "none",
     notes: [],
     pending: null,
+    asked: null,
     lastMove: null,
     finalAsked: false,
     counters: {
@@ -70,16 +77,39 @@ export function step(prev: Ledger, obs: Observation, cfg: HarnessConfig): { ledg
 /** Record which question is on the table once the examiner's line is final. */
 export function commitUtterance(prev: Ledger, move: Move, text: string): Ledger {
   const L = structuredClone(prev);
-  if (move.kind === "close") L.pending = null;
-  // A redirect or deflect re-asks the question that was already pending.
-  else if (move.kind !== "redirect" && move.kind !== "deflect") L.pending = text;
+  if (move.kind === "close") {
+    L.pending = null;
+    L.asked = null;
+  } else {
+    // A redirect or deflect re-asks the question that was already pending.
+    if (move.kind !== "redirect" && move.kind !== "deflect") L.pending = text;
+    // Only a move that is not an interrupt puts a new question to the learner. Help with a question is still about that question.
+    if (!HELP.includes(move.kind)) L.asked = text;
+  }
   L.lastMove = move;
   return L;
 }
 
-/** Note something the learner failed to do, once. */
-function weak(L: Ledger, note: string): void {
-  if (!L.weakPoints.includes(note)) L.weakPoints.push(note);
+/** Note something the learner has not done. One open note of each wording at a time. */
+function weak(L: Ledger, kind: WeakKind, note: string, about: { term?: string; question?: string } = {}): void {
+  if (L.weakPoints.some((w) => w.resolvedTurn === null && w.note === note)) return;
+  L.weakPoints.push({
+    kind,
+    note,
+    turn: L.counters.turn,
+    term: about.term ?? null,
+    question: about.question ?? null,
+    resolvedTurn: null,
+  });
+}
+
+/** The learner did it after all. The note stays, with the turn at which it stopped being true. */
+function resolve(L: Ledger, kind: WeakKind, term?: string): void {
+  for (const w of L.weakPoints) {
+    if (w.kind !== kind || w.resolvedTurn !== null) continue;
+    if (term !== undefined && norm(w.term ?? "") !== norm(term)) continue;
+    w.resolvedTurn = L.counters.turn;
+  }
 }
 
 function addClaim(L: Ledger, text: string, turn: number): void {
@@ -117,11 +147,15 @@ function absorb(L: Ledger, obs: Observation): void {
   if (kind === "stuck" || kind === "asked_back" || kind === "evaded") return;
 
   const thesis = obs.thesis?.trim();
-  const mayChange = L.thesis === null || obs.stance === "revises" || obs.stance === "concedes";
-  if (thesis && mayChange && norm(thesis) !== norm(L.thesis ?? "")) {
+  // The motion standing in for a claim is not theirs. The first claim they state replaces it.
+  const standIn = L.thesisHistory.at(-1)?.from === "motion";
+  const mayChange = L.thesis === null || standIn || obs.stance === "revises" || obs.stance === "concedes";
+  // Said in the motion's own words it is still the first claim that is theirs.
+  if (thesis && mayChange && (standIn || norm(thesis) !== norm(L.thesis ?? ""))) {
     L.thesis = thesis;
-    L.thesisHistory.push({ turn, text: thesis });
+    L.thesisHistory.push({ turn, text: thesis, from: "learner" });
     addClaim(L, thesis, turn);
+    resolve(L, "no_claim");
   }
   for (const claim of obs.new_claims.slice(0, 2)) addClaim(L, claim, turn);
 
@@ -130,6 +164,7 @@ function absorb(L: Ledger, obs: Observation): void {
     if (!term) continue;
     L.definitions.push({ term, meaning: r.meaning.trim(), turn });
     L.vagueQueue = L.vagueQueue.filter((t) => norm(t) !== norm(term));
+    resolve(L, "undefined_term", term);
   }
   for (const raw of obs.vague_terms.slice(0, 3)) {
     const term = raw.trim();
@@ -142,6 +177,7 @@ function absorb(L: Ledger, obs: Observation): void {
   }
 
   if (SUPPORT_RANK[obs.support] > SUPPORT_RANK[L.support]) L.support = obs.support;
+  if (obs.support === "concrete") resolve(L, "no_support");
 }
 
 function decide(L: Ledger, obs: Observation, cfg: HarnessConfig): Move {
@@ -167,7 +203,9 @@ function decide(L: Ledger, obs: Observation, cfg: HarnessConfig): Move {
     if (c.stuckStreak >= 5) {
       // Four attempts to help did not work. Stop pressing this question and move the drill on.
       c.stuckStreak = 0;
-      weak(L, `could not answer: ${pending}`);
+      // The question they could not answer is the one the probe asked, not the last line of help with it.
+      const question = L.asked ?? pending;
+      weak(L, "unanswered", `could not answer: ${question}`, { question });
       return advance(L, obs, cfg);
     }
     return { kind: "scaffold", level: c.stuckStreak === 2 ? 1 : 2, pending };
@@ -186,7 +224,7 @@ function decide(L: Ledger, obs: Observation, cfg: HarnessConfig): Move {
     if (c.repeatStreak === 1) return { kind: "redirect", cause: "repetition", pending };
     // Repeating twice: stop circling and put a hard case to the claim instead.
     c.repeatStreak = 0;
-    weak(L, "restates the claim instead of supporting it");
+    weak(L, "restated", "restates the claim instead of supporting it");
     if (L.thesis) {
       L.state = "STRESS_TEST";
       c.stress += 1;
@@ -216,11 +254,11 @@ function advance(L: Ledger, obs: Observation, cfg: HarnessConfig): Move {
         return { kind: "lock_claim", attempt: c.lockAttempts };
       }
       if (!L.thesis) {
-        // They never committed. Take what they said as the position and examine that.
-        L.thesis = obs.summary.trim() || L.topic;
-        L.thesisHistory.push({ turn: c.turn, text: L.thesis });
-        addClaim(L, L.thesis, c.turn);
-        weak(L, "never committed to a one-sentence position");
+        // They never committed. The drill goes on against the motion itself. The observer's summary of
+        // the turn is its own sentence about the learner, so it is never treated as their claim.
+        L.thesis = L.topic;
+        L.thesisHistory.push({ turn: c.turn, text: L.topic, from: "motion" });
+        weak(L, "no_claim", "never committed to a one-sentence position");
       }
       return enter(L, "DEFINITION_PROBE", cfg);
     }
@@ -259,7 +297,7 @@ function enter(L: Ledger, state: State, cfg: HarnessConfig): Move {
         return { kind: "probe_definition", term };
       }
       for (const t of L.vagueQueue) {
-        if (L.probedTerms.includes(norm(t))) weak(L, `never defined "${t}"`);
+        if (L.probedTerms.includes(norm(t))) weak(L, "undefined_term", `never defined "${t}"`, { term: t });
       }
       return enter(L, "ASSUMPTION_DRILL", cfg);
     }
@@ -268,7 +306,7 @@ function enter(L: Ledger, state: State, cfg: HarnessConfig): Move {
         c.drills += 1;
         return { kind: "drill_assumption", attempt: c.drills };
       }
-      if (L.support !== "concrete") weak(L, "offered no concrete support for the position");
+      if (L.support !== "concrete") weak(L, "no_support", "offered no concrete support for the position");
       return enter(L, "STRESS_TEST", cfg);
     }
     case "STRESS_TEST": {

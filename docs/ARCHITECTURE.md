@@ -19,8 +19,10 @@ src/harness/        코어. 전송 수단과 화면을 모른다
   guards.ts         발화 검사와 고정 문장. 순수 함수
   prompts.ts        프롬프트 문구와 입력 조립
   engine.ts         SparSession: 한 턴을 조립하고 TurnLog를 남긴다
+  record.ts         끝난 라운드를 SessionRecord로 만든다
   config.ts         역할별 모델 설정과 한도
-  stats.ts          학습자 발화의 말버릇 집계
+  stats.ts          학습자 발화의 말버릇 표시와 집계
+  failure.ts        LlmFailure: 호출은 돌아왔지만 쓸 수 없는 응답. SDK를 모른다
   llm.ts            Anthropic SDK를 부르는 유일한 코어 파일
   brain.ts          Brain의 실제 구현 (ClaudeBrain)
 src/cli/            진입점. 터미널 세션(spar), 자격 점검(doctor)
@@ -49,6 +51,10 @@ eval/ , test/  ─────────────────────�
   든다. 하나뿐인 예외는 `eval/grade.ts`가 가져오는 `turnKind`다. 이유는 [EVAL_GUIDE.md](EVAL_GUIDE.md) 2절.
 - Anthropic SDK는 `src/harness/llm.ts`와 진입점(`src/cli/spar.ts`, `src/cli/doctor.ts`,
   `eval/judge-check.ts`)에서만 import한다. 모델 호출 방식이 한 곳에 있어야 바꾸기 쉽다.
+- 세션과 그 기록(`src/harness/engine.ts`, `src/harness/record.ts`, `src/harness/stats.ts`)은 실행될 때
+  SDK와 Node의 모듈을 불러오지 않는다. 다른 모듈을 거쳐서도 그렇고, 불러오는 패키지는 `zod`뿐이다.
+  화면이 브라우저에서 같은 세션 로직을 돌리기 때문이다. 그래서 `LlmFailure`는 `llm.ts`가 아니라
+  `src/harness/failure.ts`에 있고, `engine.ts`는 `Brain`을 인자로 받을 뿐 `brain.ts`를 불러오지 않는다.
 - 모델 id 문자열은 `src/harness/config.ts`, `src/cli/doctor.ts`, `eval/judge.ts`, `eval/sim-user.ts`,
   그리고 가격표가 있는 `eval/summarize.ts`에만 둔다. `package.json`의 평가 스크립트가 `--model`로 적는
   값은 `config.ts`의 `BRAIN_MODEL`과 같아야 한다.
@@ -74,15 +80,22 @@ eval/ , test/  ─────────────────────�
 
 ## 5. 세션 기록
 
-`npm run spar`는 세션을 `sessions/<시각>.json`에 저장한다. 화면과 리포트는 이 모양을 입력으로 삼는다.
+끝난 라운드는 `src/harness/record.ts`의 `sessionRecord`가 `SessionRecord`로 만든다. `npm run spar`는
+그것을 `sessions/<시각>.json`에 저장하고, 화면과 리포트는 이 모양을 입력으로 삼는다. JSON으로 왕복되는
+값만 담는다.
 
 | 키 | 내용 |
 |---|---|
+| `version` | 기록의 모양. 지금은 1. 칸의 뜻이 바뀌면 올린다 |
 | `motion` | 모션 문장 |
+| `input` | 학습자의 턴이 들어온 방식: `text` 또는 `voice` |
+| `startedAt`, `endedAt` | ISO 8601 시각. 진입점이 넘겨준다 |
+| `ended` | `closed`는 하니스가 닫는 문장을 말한 라운드, `stopped`는 그 전에 끝난 라운드다. 학습자가 끝냈거나, 풀리지 않는 오류로 더 갈 수 없었다 |
+| `settings` | 그 라운드의 `maxTurns`, `maxWords`, `stuckSilenceMs` |
 | `ledger` | 끝났을 때의 원장: thesis와 그 변천, 주장, 정의, 약점, 모순 |
 | `transcript` | `{speaker, text}`의 배열 |
 | `log` | 턴별 `TurnLog` |
-| `stats` | `speechStats` 결과: 턴 수, 단어 수, 턴당 단어, 말버릇 집계 |
+| `stats` | `speechStats` 결과: 턴 수, 빈 턴 수, 단어 수, 턴당 단어, 말버릇 집계 |
 
 이 파일은 학습자 본인의 발화를 담는다. git에 올리지 않는다([SECURITY_PRIVACY.md](SECURITY_PRIVACY.md)).
 

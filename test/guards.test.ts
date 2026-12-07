@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { check, fallbackLine, findPraise, openingLine, repair, tidy } from "../src/harness/guards.ts";
+import { check, fallbackLine, findPraise, findReassurance, openingLine, repair, tidy } from "../src/harness/guards.ts";
 import type { Move } from "../src/harness/types.ts";
 
 const ASK: Move = { kind: "drill_assumption", attempt: 1 };
 const CLOSE: Move = { kind: "close" };
-const codes = (text: string, move: Move = ASK) => check(text, move, 25).violations.map((v) => v.code);
+const codes = (text: string, move: Move = ASK, maxWords = 25) => check(text, move, maxWords).violations.map((v) => v.code);
 
 test("a short single question passes", () => {
   assert.deepEqual(codes("What evidence makes you confident in that claim?"), []);
@@ -17,7 +17,7 @@ test("length and question count", () => {
   assert.deepEqual(codes(long), ["too_long"]);
   assert.deepEqual(codes("Tell me more about that."), ["no_question"]);
   assert.deepEqual(codes("What is your evidence? And who collected it?"), ["multi_question"]);
-  assert.deepEqual(codes("What is your evidence? Take your time."), ["not_final_question"]);
+  assert.deepEqual(codes("What is your evidence? Answer in one sentence."), ["not_final_question"]);
   assert.deepEqual(codes(""), ["empty"]);
 });
 
@@ -83,6 +83,99 @@ test("questions that only use those words are not mistaken for verdicts", () => 
   for (const line of fine) assert.equal(findPraise(line), null, `false alarm: ${line}`);
 });
 
+test("a compliment after a comma or a dash is still a verdict", () => {
+  const praise = [
+    "That is time, good work today.",
+    "That is time - nice job.",
+    "We stop here; that was a strong session.",
+    "That is time, well done.",
+    "That is time, thanks.",
+    "You moved to cost, I see; who pays?",
+    "So that is your claim, fair enough, but who pays?",
+    "It costs more, good point, so who pays?",
+    "It costs more, good point but who pays?",
+    "That is time, good work.",
+  ];
+  for (const line of praise) assert.ok(findPraise(line) !== null, `missed: ${line}`);
+  assert.deepEqual(codes("That is time, good work today.", CLOSE), ["praise"]);
+});
+
+test("a list or a comparison that uses those words is not a verdict", () => {
+  const fine = [
+    "Is the policy good, fair, or cheap?",
+    "Which is harder to see from home, good work or bad work?",
+    "In your view, good work is hard to measure; why?",
+    "Is it, thanks to remote work, cheaper?",
+    "You said it is fair, right?",
+    "Which matters more to your position: what it costs, or who it affects?",
+    "Try a smaller version: what is one thing you are sure of here?",
+    "Compare two managers, a good one and a bad one: which loses more when the team is remote?",
+    "Which matters more, good work and fair pay, or flexible hours?",
+    "Which matters more, good work, fair pay, or flexible hours?",
+    "For a junior, a good start and a mentor matter; which one does remote work remove?",
+    "Which do juniors need more, a good job, or a senior who reviews their code?",
+    "You named two things, a strong argument and a weak one; which is which?",
+  ];
+  for (const line of fine) {
+    assert.equal(findPraise(line), null, `false alarm: ${line}`);
+    assert.deepEqual(codes(line, { kind: "stress_counterexample", attempt: 1 }, 40), [], `rejected: ${line}`);
+  }
+});
+
+test("reassurance is caught: it tells the learner how they are doing", () => {
+  const soothing = [
+    "Take your time. What is your evidence?",
+    "Take your time with this one; what is your evidence?",
+    "No rush, what is your evidence?",
+    "There is no rush. What is your evidence?",
+    "Don't worry about the wording; what is your evidence?",
+    "It's okay, what is one thing you are sure of?",
+    "It is fine to guess. Which matters more?",
+    "There are no wrong answers here; which matters more?",
+    "You're doing fine. Which matters more?",
+    "That's a tough one. Which matters more?",
+    "I know this is hard. Which matters more?",
+    "Take a moment, then tell me: what is your evidence?",
+    "Okay, no pressure. What is your evidence?",
+    "Answer whenever you're ready: what is your evidence?",
+    "You can do this. What is your evidence?",
+    "So, no rush. What is your evidence?",
+    "So take your time: what is your evidence?",
+    "Don't rush. What is your evidence?",
+  ];
+  for (const line of soothing) {
+    assert.ok(findReassurance(line) !== null, `missed: ${line}`);
+    assert.ok(codes(line).includes("praise"), `not rejected: ${line}`);
+  }
+});
+
+test("questions about time, pressure and worry are not reassurance", () => {
+  const fine = [
+    "Does commuting take your time away from deep work?",
+    "Is there no rush to hire in a startup?",
+    "If there is no pressure, who ships?",
+    "Managers don't worry about that; why?",
+    "Why is it okay to charge early?",
+    "Who decides it is fine?",
+    "Who decides you are doing well?",
+    "Are there no wrong answers in ethics?",
+    "Does it take a moment to load, or an hour?",
+    "What would you ship when you are ready?",
+    'You said "take your time, no rush". Who pays for the delay?',
+    "Which is the tough question here: cost or trust?",
+    "So there is no pressure, then who ships on time?",
+    "It is okay to charge more, you said; when does that stop?",
+    "You said, it is fine to wait; who pays while you wait?",
+    "That's a hard question for managers, you said; why is it hard?",
+    "Whenever you are ready to hire, who trains the juniors?",
+    "Do not rush to the conclusion: what is the first step in that chain?",
+  ];
+  for (const line of fine) {
+    assert.equal(findReassurance(line), null, `false alarm: ${line}`);
+    assert.equal(findPraise(line), null, `false alarm: ${line}`);
+  }
+});
+
 test("quoted words are the learner's, so they are not the examiner's praise or opinion", () => {
   assert.deepEqual(codes('Can you finish this sentence: "I think the main reason is..."?', { kind: "scaffold", level: 2, pending: "x?" }), []);
   assert.deepEqual(codes('You said "that makes sense for small teams". What about large ones?'), []);
@@ -96,6 +189,8 @@ test("repair fixes what code can fix and gives up on the rest", () => {
   assert.equal(repair("What is your evidence? Take your time.", ASK, 25), "What is your evidence?");
   assert.equal(repair("Great. What happens at 2.5 times the price?", ASK, 25), "What happens at 2.5 times the price?");
   assert.equal(repair("That is time. Good work today.", CLOSE, 25), "That is time.");
+  assert.equal(repair("Take your time. What is your evidence?", ASK, 25), "What is your evidence?");
+  assert.equal(repair("That is time, good work today.", CLOSE, 25), null, "the verdict is inside the only sentence");
   assert.equal(repair(`What ${"really ".repeat(25)}matters here?`, ASK, 25), null);
   assert.equal(repair("I think you are wrong. What is your evidence?", ASK, 25), null);
   assert.equal(repair("What is your evidence?", ASK, 25), null, "nothing to fix");

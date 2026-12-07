@@ -6,7 +6,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { ClaudeBrain } from "../harness/brain.ts";
 import { defaultConfig } from "../harness/config.ts";
 import { SparSession, type TurnLog } from "../harness/engine.ts";
-import { speechStats } from "../harness/stats.ts";
+import { sessionRecord } from "../harness/record.ts";
 
 // Text sparring in the terminal: you type the learner's turns.
 //   npm run spar -- "Remote work makes teams less creative." --turns 10 --debug
@@ -57,6 +57,7 @@ function explain(error: unknown): string {
 const cfg = defaultConfig({ maxTurns: turns, resilient: true });
 const session = new SparSession(new ClaudeBrain(cfg), cfg, motion);
 const rl = readline.createInterface({ input: stdin, output: stdout });
+const startedAt = new Date().toISOString();
 let debug = values.debug;
 
 console.log(dim(`${turns} turns. Commands: /debug toggles the harness trace, /quit ends early.\n`));
@@ -92,25 +93,31 @@ while (!session.done) {
 }
 rl.close();
 
-const said = session.transcript.filter((e) => e.speaker === "learner").map((e) => e.text);
-if (said.length > 0) {
-  const { ledger } = session;
-  const stats = speechStats(said);
+if (session.ledger.counters.turn > 0) {
+  const endedAt = new Date();
+  const record = sessionRecord(session, { input: "text", startedAt, endedAt: endedAt.toISOString() });
+  const { ledger, stats } = record;
   const list = (pairs: [string, number][]) => pairs.map(([w, n]) => `${w} x${n}`).join(", ") || "none";
   console.log(bold("\nSession"));
-  for (const t of ledger.thesisHistory) console.log(`  position (turn ${t.turn}): ${t.text}`);
+  for (const t of ledger.thesisHistory) {
+    console.log(`  position (turn ${t.turn}): ${t.text}${t.from === "motion" ? " (the motion; no position was stated)" : ""}`);
+  }
   for (const d of ledger.definitions) console.log(`  defined "${d.term}": ${d.meaning}`);
   for (const c of ledger.contradictions) console.log(`  contradiction with "${c.earlier}": ${c.why}`);
-  for (const w of ledger.weakPoints) console.log(`  weak point: ${w}`);
+  for (const w of ledger.weakPoints) {
+    const closed = w.resolvedTurn === null ? "" : ` (until turn ${w.resolvedTurn})`;
+    console.log(`  weak point (turn ${w.turn}): ${w.note}${closed}`);
+  }
   console.log(bold("\nYour words"));
-  console.log(`  ${stats.words} words over ${stats.turns} turns (${stats.wordsPerTurn.toFixed(0)} per turn)`);
+  const silent = stats.silentTurns > 0 ? `, ${stats.silentTurns} with no words` : "";
+  console.log(`  ${stats.words} words over ${stats.turns} turns${silent} (${stats.wordsPerTurn.toFixed(0)} per turn with words)`);
   console.log(`  crutch words: ${list(stats.crutch)}`);
   console.log(`  hedges: ${list(stats.hedge)}`);
   console.log(`  vague words: ${list(stats.vague)}`);
   console.log(`  flagged per 100 words: ${stats.flaggedPer100.toFixed(1)}`);
 
   mkdirSync("sessions", { recursive: true });
-  const file = `sessions/${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
-  writeFileSync(file, JSON.stringify({ motion, ledger, transcript: session.transcript, log: session.log, stats }, null, 2));
+  const file = `sessions/${endedAt.toISOString().replace(/[:.]/g, "-")}.json`;
+  writeFileSync(file, JSON.stringify(record, null, 2));
   console.log(dim(`\nSaved to ${file}`));
 }

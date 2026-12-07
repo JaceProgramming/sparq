@@ -29,7 +29,7 @@ description: "Sparq 제품 하니스(src/harness/)에 수(Move), 상태(State), 
 
 | 순서 | 파일 | 할 일 |
 |---|---|---|
-| 1 | `src/harness/types.ts` | `Move` 유니언에 갈래를 더한다. 끼어들기면 `INTERRUPTS`에도 |
+| 1 | `src/harness/types.ts` | `Move` 유니언에 갈래를 더한다. 끼어들기면 `INTERRUPTS`에도, 그리고 `src/harness/reducer.ts`의 `HELP`에도(같은 목록이고 `test/reducer.test.ts`가 둘을 묶는다) |
 | 2 | `src/harness/reducer.ts` | `decide`, `advance`, `enter` 중 그 수를 내는 자리. 걸려 있던 질문을 유지하는 수라면 `commitUtterance`의 조건도 |
 | 3 | `src/harness/prompts.ts` | `writerSystem`의 "The moves:"에 한 줄 설명. `writerBrief`에 그 수의 필드 |
 | 4 | `src/harness/guards.ts` | `fallbackLine`에 고정 문장. 검사에서 예외가 필요한지(`close`와 `deflect`가 그렇다) |

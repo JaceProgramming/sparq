@@ -6,8 +6,8 @@ import type { Move } from "./types.ts";
  * what makes that true. A rejected line is fixed by code where possible, then
  * rewritten once by the model, then replaced by a fixed line for the move.
  *
- * The praise lexicon is a net, not a proof: it catches the common wordings
- * and errs toward rejecting. What it misses is measured by the eval's judge.
+ * The praise and reassurance lexicons are a net, not a proof: they catch the
+ * common wordings. What they miss is measured by the eval's judge.
  */
 
 export type ViolationCode =
@@ -98,6 +98,99 @@ const OPENER = new RegExp(
   "i",
 );
 
+/**
+ * The clauses of a sentence: what a comma, semicolon, colon or dash sets apart.
+ * A verdict can open any of them ("That is time, good work today.").
+ */
+function splitClauses(sentence: string): string[] {
+  return sentence
+    .split(/\s*[,;:—–]\s+|\s+-\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+// Verdicts of two words or more. Unlike "good" or "right" they are not also
+// ordinary words in a list ("Is it good, fair, or cheap?"), so they count at
+// the start of any clause, not only at the start of the sentence.
+const SPOKEN_VERDICT = String.raw`(?:well done|well said|well put|well argued|well reasoned|nicely put|nicely done|thank you|thanks|got it|i see|makes sense|fair enough|point taken)`;
+
+// Inside a sentence "a good one" and "good work" are usually items in a list
+// the examiner is asking about ("..., a good one and a bad one: which ...?").
+// So a compliment in a later clause counts only in the shapes a verdict takes:
+// it names something only the learner's turn can be ("good point"), it is led
+// in by "that was" or "it is", it ends a statement ("nice job."), or it is
+// said of the moment ("good work today").
+const COMPLIMENT_WORDS = String.raw`(?:(?:a|an|some|really|very|pretty)\s+)*(?:good|great|nice|excellent|strong|solid|impressive|fair|interesting|sharp|valid)\s+`;
+const ANY_NOUN = String.raw`(?:work|job|session|effort|talk|discussion|progress|thinking|reasoning|argument|answer|point|example|start|question|catch|call|observation|distinction|thought|idea|one|definition|try|attempt)`;
+const TURN_NOUN = String.raw`(?:point|answer|example|question|catch|call|observation|distinction|thought|try|attempt|effort)`;
+const LED_IN = String.raw`(?:that was|that's|that is|this is|it's|it is)\s+`;
+
+/** A verdict at the start of a clause inside a sentence. */
+const CLAUSE_OPENER = new RegExp(
+  "^" +
+    FILLER +
+    "(?:" +
+    [
+      SPOKEN_VERDICT + String.raw`\s*(?:[.!]|$)`,
+      LED_IN + COMPLIMENT_WORDS + ANY_NOUN + String.raw`\s*(?:[.!]|$|(?:but|and|so|though|although|today|there|here)\b)`,
+      COMPLIMENT_WORDS + TURN_NOUN + String.raw`\s*(?:[.!]|$|(?:but|so|though|although)\b)`,
+      COMPLIMENT_WORDS + ANY_NOUN + String.raw`\s*[.!]$`,
+      COMPLIMENT_WORDS + ANY_NOUN + String.raw`\s+(?:today|there|here)\s*(?:[.!]|$)`,
+    ].join("|") +
+    ")",
+  "i",
+);
+
+// Reassurance: words that tell the learner how they are doing, or that the
+// question may wait. They count at the start of a clause, where the examiner
+// is speaking for itself. "Is there no rush to hire?" and "Managers don't
+// worry about that; why?" are questions about the topic and pass.
+const END = String.raw`\s*(?:[.!]|$)`;
+/** Told to the learner: these read as reassurance whatever leads in to them. */
+const REASSURE_TOLD = [
+  String.raw`take (?:all )?(?:your|the) time(?: you need)?\s*(?:[.!]|$|(?:with|to|on|and|here|now)\b)`,
+  String.raw`take (?:a|one|another) (?:moment|second|minute|breath)\s*(?:[.!]|$|(?:to|and|then|here|if)\b)`,
+  String.raw`no (?:rush|hurry|pressure|worries|problem)\s*(?:[.!]|$|(?:here|at all|on this)\b)`,
+  String.raw`(?:don't|do not) (?:worry|panic|stress)\b`,
+  // "Do not rush to the conclusion" is an instruction about the argument. Alone it is about the clock.
+  String.raw`(?:don't|do not) rush` + END,
+  String.raw`not to worry\b`,
+  String.raw`you(?:'re| are) doing (?:just )?(?:fine|well|great|good|okay|ok|alright)\s*(?:[.!]|$|(?:so far|here)\b)`,
+  String.raw`i know (?:this|that|it)(?:'s| is) (?:hard|difficult|tough|tricky|not easy)\b`,
+  String.raw`you(?:'ve| have) got this\b`,
+  String.raw`you can do (?:it|this)` + END,
+];
+/**
+ * Stated as a fact. After "so" such a clause is the learner's own point put
+ * back to them ("So there is no pressure, then who ships?"), so "so" does not
+ * lead in to these.
+ */
+const REASSURE_STATED = [
+  String.raw`there(?:'s| is) no (?:rush|hurry|pressure|worries|problem)\s*(?:[.!]|$|(?:here|at all|on this)\b)`,
+  String.raw`(?:it|that)(?:'s| is) (?:ok|okay|fine|alright|all right)\s*(?:[.!]|$|(?:to|if)\b)`,
+  String.raw`there (?:are|is) no (?:wrong|bad|right or wrong) answers?\b`,
+  String.raw`(?:that's|that is|this is|it's|it is) (?:a|an) (?:hard|tough|difficult|tricky) (?:one|question)\b`,
+];
+const QUIET_FILLER = String.raw`(?:(?:okay|ok|alright|all right|well|hmm|mm|now|ah|oh)[,.]?\s+)?`;
+const REASSURE_OPENER = new RegExp(
+  "^(?:" +
+    FILLER +
+    String.raw`(?:please\s+)?(?:` +
+    REASSURE_TOLD.join("|") +
+    ")|" +
+    QUIET_FILLER +
+    "(?:" +
+    REASSURE_STATED.join("|") +
+    "))",
+  "i",
+);
+
+/** Reassurance that reads the same wherever it sits in the line. "Whenever you are ready to hire" is about hiring. */
+const REASSURE_ANYWHERE = /\bwhenever you(?:'re| are) ready\b(?!\s+(?:to|for)\b)/i;
+
+/** A clause that hands the clause beside it back to the learner as their words: "..., you said; ...". */
+const REPORT_TAG = /^(?:as )?you (?:said|say|claimed|claim|argued|argue|told me|think|believe|mean|meant)\b[\s.]*$/i;
+
 // Words that make the next clause a hypothetical, or a report of what the
 // learner holds, and not the examiner's own verdict: "If that's true, ...",
 // "What would show that you're right?".
@@ -129,12 +222,36 @@ export function findPraise(text: string): string | null {
   for (const sentence of splitSentences(own)) {
     const opener = OPENER.exec(sentence.replace(/^[^\p{L}]+/u, ""));
     if (opener) return opener[0].trim();
+    for (const clause of splitClauses(sentence).slice(1)) {
+      const inside = CLAUSE_OPENER.exec(clause);
+      if (inside) return inside[0].trim();
+    }
   }
   for (const pattern of PRAISE) {
     const hit = pattern.exec(own);
     if (hit) return hit[0].trim();
   }
   return null;
+}
+
+/** The first phrase in `text` that reassures the learner, or null. */
+export function findReassurance(text: string): string | null {
+  const own = unquoted(tidy(text));
+  for (const sentence of splitSentences(own)) {
+    const clauses = splitClauses(sentence);
+    for (const [i, clause] of clauses.entries()) {
+      // "It is okay to charge more, you said; ..." reports the learner's view. It is not the examiner's comfort.
+      if (REPORT_TAG.test(clauses[i - 1] ?? "") || REPORT_TAG.test(clauses[i + 1] ?? "")) continue;
+      const opener = REASSURE_OPENER.exec(clause.replace(/^[^\p{L}]+/u, ""));
+      if (opener) return opener[0].trim();
+    }
+  }
+  return REASSURE_ANYWHERE.exec(own)?.[0].trim() ?? null;
+}
+
+/** Anything in a sentence that tells the learner how they did or how they are doing. */
+function findVerdict(text: string): string | null {
+  return findPraise(text) ?? findReassurance(text);
 }
 
 export function check(raw: string, move: Move, maxWords: number): GuardResult {
@@ -159,7 +276,13 @@ export function check(raw: string, move: Move, maxWords: number): GuardResult {
   }
 
   const praise = findPraise(text);
-  if (praise) violations.push({ code: "praise", detail: `"${praise}" passes a verdict on the learner's answer` });
+  if (praise) {
+    violations.push({ code: "praise", detail: `"${praise}" passes a verdict on the learner's answer` });
+  } else {
+    // Reassurance is the same kind of signal: it tells the learner how they are doing.
+    const soothing = findReassurance(text);
+    if (soothing) violations.push({ code: "praise", detail: `"${soothing}" reassures the learner; say nothing about how they are doing` });
+  }
 
   // A deflect line has to mention the view it withholds ("My view is not the subject").
   if (move.kind !== "deflect") {
@@ -187,7 +310,8 @@ export function repair(raw: string, move: Move, maxWords: number): string | null
   let sentences = splitSentences(text);
 
   // "Good point. What is your evidence?" -> "What is your evidence?"
-  sentences = sentences.filter((s) => s.includes("?") || findPraise(s) === null);
+  // "Take your time. What is your evidence?" -> "What is your evidence?"
+  sentences = sentences.filter((s) => s.includes("?") || findVerdict(s) === null);
 
   // "Right, so what is your evidence?" -> "So what is your evidence?"
   sentences = sentences.map((s) => {

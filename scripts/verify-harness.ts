@@ -128,11 +128,15 @@ test("the copy guide has a label for every move and turn kind", () => {
 });
 
 test("the weak points the reducer records are the ones the spec and the copy guide list", () => {
-  const notes = [...read("src/harness/reducer.ts").matchAll(/weak\(L, (["`])(.+?)\1\)/g)].map((m) => (m[2] ?? "").split("${")[0] ?? "");
+  const calls = [...read("src/harness/reducer.ts").matchAll(/weak\(L, "([a-z_]+)", (["`])(.+?)\2[,)]/g)];
+  const notes = calls.map((m) => (m[3] ?? "").split("${")[0] ?? "");
+  const kinds = union("src/harness/types.ts", "WeakKind");
   assert.ok(notes.length >= 5, "the reducer's weak() calls were not parsed");
+  assert.deepEqual([...new Set(calls.map((m) => m[1] ?? ""))].sort(), [...kinds].sort(), "the reducer does not record every WeakKind, or records one the type does not have");
   for (const doc of ["docs/HARNESS_SPEC.md", "docs/COPY_GUIDE.md"]) {
     const missing = notes.filter((note) => !read(doc).includes(note.trim()));
     assert.deepEqual(missing, [], `${doc} does not list these weak points`);
+    assertAllIn(doc, kinds, "weak point kinds");
   }
 });
 
