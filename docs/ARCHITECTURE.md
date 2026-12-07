@@ -99,16 +99,15 @@ eval/ , test/  ─────────────────────�
 화면이 코어의 타입을 그대로 쓰면 코어가 바뀔 때 타입 검사가 화면의 어긋남을 잡는다.
 화면 쪽에서 `Move`나 `State`의 문자열을 다시 선언하지 않는다.
 
-## 7. 계획된 구조 (제안)
+## 7. 계획된 구조
 
-아직 결정되지 않은 것은 [DECISIONS.md](DECISIONS.md)에 "제안"이나 "미정"으로 적혀 있다.
-결정 전에는 아래 디렉터리를 만들지 않는다.
+`web/`은 정해졌다(D-011). 나머지는 그 단계의 결정([DECISIONS.md](DECISIONS.md))이 난 뒤에 만든다.
 
 ```
-src/voice/     Transport 구현 (음성)
-src/critic/    Critic 구현
-src/store/     Store 구현
-web/           화면
+web/           화면. Next.js App Router, 자체 package.json을 가진 워크스페이스
+src/voice/     Transport 구현 (음성). D-010
+src/critic/    Critic 구현. D-018
+src/store/     Store 구현. D-017
 ```
 
 ## 8. 실행 환경

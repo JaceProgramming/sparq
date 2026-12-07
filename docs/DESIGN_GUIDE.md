@@ -3,8 +3,8 @@
 화면이 어떻게 보여야 하는지의 기준이다. 값은 `design-system/tokens.css`에 있고, 이 문서는 그 값의
 이유와 쓰는 법을 적는다. 흐름과 상태는 [UX_GUIDE.md](UX_GUIDE.md), 문구는 [COPY_GUIDE.md](COPY_GUIDE.md).
 
-**상태: 제안.** 소유자가 아직 승인하지 않았다. `design-system/preview.html`을 열어 보고 정한다
-([DECISIONS.md](DECISIONS.md) D-012).
+**상태: 확정.** 소유자가 2026-12-07에 이 방향을 승인했다([DECISIONS.md](DECISIONS.md) D-012).
+구성 요소의 견본은 `design-system/preview.html`에, 화면은 `web/`에 있다.
 
 ## 1. 방향
 
@@ -239,4 +239,4 @@ WCAG 2 대비율. 이 표는 `test/design-tokens.test.ts`가 토큰에서 다시
 | 올려놓음, 누름, 포커스 | 코드에만 있다. 렌더된 모습을 확인하지 않음 |
 | 처리 중 표시의 움직임 | 정지 화면으로만 확인 |
 | 실제 기기, 실제 사용자 | 확인하지 않음 |
-| 소유자 승인 | 받지 않음 |
+| 소유자 승인 | 2026-12-07에 방향을 승인(D-012). 화면을 실제 기기에서 본 뒤의 의견은 아직 없다 |
