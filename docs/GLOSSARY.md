@@ -34,7 +34,8 @@
 | 회피, 되묻기, 반복, 막힘 | `evaded`, `asked_back`, `repeated`, `stuck` | 답이 아닌 턴의 네 종류. 되묻기는 학습자가 시험관의 의견이나 답을 달라고 하는 것이다 |
 | 원장 | `Ledger` | 하니스가 논증에 대해 기억하는 전부. 관측기가 옮겨 적은 글이고 학습자의 말 그대로가 아니다 |
 | 대화록 | `transcript` | 시험관과 학습자가 한 말 그대로의 기록 |
-| 약점 | `weakPoints` | 학습자가 그 시점까지 하지 못한 일의 목록. 화면에서는 "Left open" |
+| 약점 | `weakPoints`, `WeakPoint` | 학습자가 그 시점까지 하지 못한 일의 목록. 뒤에 한 일은 닫힌 턴(`resolvedTurn`)이 적힌다. 화면에서는 "Left open" |
+| 세션 기록 | `SessionRecord` | 끝난 라운드 하나를 저장하고 화면이 읽는 모양 |
 | 모호한 말 | `vague_terms`, `vagueQueue` | 학습자의 주장이 기대고 있으면서 뜻이 정해지지 않은 말. 관측기가 고르고 시험관이 뜻을 묻는다 |
 | 발화 검사 | guards | 시험관의 문장이 규칙을 지키는지 보는 코드 |
 | 위반 | `Violation`, `ViolationCode` | 발화 검사가 찾은 규칙 위반 |

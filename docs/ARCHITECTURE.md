@@ -19,8 +19,10 @@ src/harness/        코어. 전송 수단과 화면을 모른다
   guards.ts         발화 검사와 고정 문장. 순수 함수
   prompts.ts        프롬프트 문구와 입력 조립
   engine.ts         SparSession: 한 턴을 조립하고 TurnLog를 남긴다
+  record.ts         끝난 라운드를 SessionRecord로 만든다
   config.ts         역할별 모델 설정과 한도
-  stats.ts          학습자 발화의 말버릇 집계
+  stats.ts          학습자 발화의 말버릇 표시와 집계
+  failure.ts        LlmFailure: 호출은 돌아왔지만 쓸 수 없는 응답. SDK를 모른다
   llm.ts            Anthropic SDK를 부르는 유일한 코어 파일
   brain.ts          Brain의 실제 구현 (ClaudeBrain)
 src/cli/            진입점. 터미널 세션(spar), 자격 점검(doctor)
@@ -28,13 +30,20 @@ eval/               평가. 코어를 쓰지만 코어는 평가를 모른다
 test/               단위 테스트와 구조 테스트
 scripts/            개발 하니스 검사, 무료 게이트의 오프라인 가드
 design-system/      디자인 토큰과 미리보기
+web/                화면. Next.js App Router, 자체 package.json을 가진 npm 워크스페이스
+  app/              페이지와 스타일. theme.css는 Tailwind의 테마를 토큰으로만 채우고, ui.css는 구성 요소의 클래스다
+  components/       화면 조각. live-view.tsx(라이브 라운드), report-view.tsx(리포트)
+  lib/              React를 모르는 로직: round-machine.ts(상태 기계), report-model.ts(리포트의 계산 구간),
+                    standin-brain.ts(대역 두뇌), voice-standin.ts(음성 대역의 순수한 부분),
+                    copy.ts(코어의 이름을 화면 문구로), rounds.ts(브라우저 안의 저장)
+  fixtures/         지어낸 세션 기록 셋. scripts/make-fixtures.ts가 쓴다
 docs/               내부 가이드
 ```
 
 ## 3. 의존 방향
 
 ```
-진입점 (src/cli, 이후 web/)  ─>  어댑터 (brain, 이후 voice, store, critic)  ─>  코어 (reducer, guards, engine, types)
+진입점 (src/cli, web/)  ─>  어댑터 (brain, 이후 voice, store, critic)  ─>  코어 (reducer, guards, engine, types)
 eval/ , test/  ─────────────────────────────────────────────────────────────>  코어
 ```
 
@@ -49,6 +58,17 @@ eval/ , test/  ─────────────────────�
   든다. 하나뿐인 예외는 `eval/grade.ts`가 가져오는 `turnKind`다. 이유는 [EVAL_GUIDE.md](EVAL_GUIDE.md) 2절.
 - Anthropic SDK는 `src/harness/llm.ts`와 진입점(`src/cli/spar.ts`, `src/cli/doctor.ts`,
   `eval/judge-check.ts`)에서만 import한다. 모델 호출 방식이 한 곳에 있어야 바꾸기 쉽다.
+- 세션과 그 기록(`src/harness/engine.ts`, `src/harness/record.ts`, `src/harness/stats.ts`)은 실행될 때
+  SDK와 Node의 모듈을 불러오지 않는다. 다른 모듈을 거쳐서도 그렇고, 불러오는 패키지는 `zod`뿐이다.
+  화면이 브라우저에서 같은 세션 로직을 돌리기 때문이다. 그래서 `LlmFailure`는 `llm.ts`가 아니라
+  `src/harness/failure.ts`에 있고, `engine.ts`는 `Brain`을 인자로 받을 뿐 `brain.ts`를 불러오지 않는다.
+- 화면(`web/app`, `web/components`, `web/lib`)은 코어에서 세션(`engine.ts`), 기록(`record.ts`, `stats.ts`),
+  고정 문장(`guards.ts`), 설정과 타입만 불러온다. SDK, `llm.ts`, `brain.ts`, Node의 모듈, `src/cli`,
+  `eval/`은 다른 모듈을 거쳐서도 불러오지 않는다. 페이지가 불러오는 것은 전부 브라우저로 가기 때문이다.
+  두뇌 자리에는 `web/lib/standin-brain.ts`가 선다.
+- 화면의 판단은 React 밖의 순수 함수에 둔다. 라이브 화면의 전이는 `web/lib/round-machine.ts`의
+  `transition`, 리포트에 실을 것은 `web/lib/report-model.ts`의 `buildReport`가 정하고 컴포넌트는 그 결과를
+  그린다. 그래야 화면의 동작을 브라우저 없이 `node --test`로 고정할 수 있다.
 - 모델 id 문자열은 `src/harness/config.ts`, `src/cli/doctor.ts`, `eval/judge.ts`, `eval/sim-user.ts`,
   그리고 가격표가 있는 `eval/summarize.ts`에만 둔다. `package.json`의 평가 스크립트가 `--model`로 적는
   값은 `config.ts`의 `BRAIN_MODEL`과 같아야 한다.
@@ -72,17 +92,29 @@ eval/ , test/  ─────────────────────�
 전달만 한다. 그래야 평가가 잰 것과 실제로 말해지는 것이 같다. 음성 계층이 코어에 넘기는 것은
 인식된 텍스트와 `Signals`(침묵 시간, 발화 시간)이고, 침묵이 `stuckSilenceMs`를 넘으면 빈 턴을 넘긴다.
 
+말의 시작을 누가 감지하든(D-010) 음성 계층이 지킬 것은 셋이다. 말했는지 애매하면 말한 것으로 본다.
+작게 말한 사람을 침묵으로 읽으면 막힘으로 처리되어 벌이 된다. 소리가 없던 턴은 받아쓰기에 보내지 않고
+빈 턴으로 넘긴다. 받아쓰기 엔진은 무음에서 없는 말을 지어낼 수 있다. 말의 앞머리가 잘린 채 받아쓰기에
+가지 않는다. 셋 다 실제 엔진으로는 확인하지 않았다.
+
 ## 5. 세션 기록
 
-`npm run spar`는 세션을 `sessions/<시각>.json`에 저장한다. 화면과 리포트는 이 모양을 입력으로 삼는다.
+끝난 라운드는 `src/harness/record.ts`의 `sessionRecord`가 `SessionRecord`로 만든다. `npm run spar`는
+그것을 `sessions/<시각>.json`에 저장하고, 화면과 리포트는 이 모양을 입력으로 삼는다. JSON으로 왕복되는
+값만 담는다.
 
 | 키 | 내용 |
 |---|---|
+| `version` | 기록의 모양. 지금은 1. 칸의 뜻이 바뀌면 올린다 |
 | `motion` | 모션 문장 |
+| `input` | 학습자의 턴이 들어온 방식: `text` 또는 `voice` |
+| `startedAt`, `endedAt` | ISO 8601 시각. 진입점이 넘겨준다 |
+| `ended` | `closed`는 하니스가 닫는 문장을 말한 라운드, `stopped`는 그 전에 끝난 라운드다. 학습자가 끝냈거나, 풀리지 않는 오류로 더 갈 수 없었다 |
+| `settings` | 그 라운드의 `maxTurns`, `maxWords`, `stuckSilenceMs` |
 | `ledger` | 끝났을 때의 원장: thesis와 그 변천, 주장, 정의, 약점, 모순 |
 | `transcript` | `{speaker, text}`의 배열 |
 | `log` | 턴별 `TurnLog` |
-| `stats` | `speechStats` 결과: 턴 수, 단어 수, 턴당 단어, 말버릇 집계 |
+| `stats` | `speechStats` 결과: 턴 수, 빈 턴 수, 단어 수, 턴당 단어, 말버릇 집계 |
 
 이 파일은 학습자 본인의 발화를 담는다. git에 올리지 않는다([SECURITY_PRIVACY.md](SECURITY_PRIVACY.md)).
 
@@ -90,25 +122,35 @@ eval/ , test/  ─────────────────────�
 
 화면 작업은 실제 모델을 부르지 않는다.
 
-- 리포트, 기록, 진행 화면은 저장된 세션 기록 모양의 고정 데이터로 만든다.
-- 라운드 화면은 `eval/mock-brain.ts`의 대역 시험관과 같은 방식의 `Brain` 대역으로 `SparSession`을
-  돌려 만든다. 상태 전이와 발화 규칙은 실제와 같고 비용이 없다.
+- 리포트, 기록, 진행 화면은 저장된 세션 기록 모양의 고정 데이터로 만든다. 고정 데이터는
+  `web/fixtures/`의 세 파일이고, `node scripts/make-fixtures.ts`가 대본대로 `SparSession`을 돌려 쓴다.
+  `test/fixtures.test.ts`가 파일이 그 결과와 같은지 본다. 개발용 빌드에서만 화면에 나온다.
+- 라운드 화면은 `Brain` 대역(`web/lib/standin-brain.ts`)으로 `SparSession`을 돌린다. 대역은 낱말 규칙으로
+  턴을 읽고 하니스의 고정 문장으로 답한다. 상태 전이와 발화 규칙은 실제와 같고 비용이 없다.
+  `eval/mock-brain.ts`를 쓰지 않는 것은 그것이 평가의 대본을 받아 움직이는 대역이기 때문이다.
+- 끝낸 라운드는 `web/lib/rounds.ts`가 브라우저의 로컬 저장소에 둔다(D-017). 도중에 떠난 라운드도 거기에 남고,
+  탭을 닫거나 새로 고칠 때 진행 중이던 라운드도 그때 남긴다. 세션 기록에 없는 것(보냈지만 읽히지 않은 말,
+  다시 말한 답)은 기록 옆에 따로 둔다. 저장된 글을 읽을 때는 세션 기록의 모양인 것만 받는다
+  (`web/lib/record-check.ts`). 브라우저가 쓰기를 거부하면 라운드는 탭의 메모리에 남고 화면이 그렇게 알린다.
+  테마와 새 라운드의 턴 수도 같은 저장소에 있다(`web/lib/settings.ts`).
+- Progress의 숫자는 `web/lib/progress-model.ts`가 저장된 기록에서 만든다. 리포트가 쓰는 숫자 그대로다.
 - 리포트의 생성 구간은 `Critic` 포트 뒤에 두고, 화면은 고정 응답으로 만든다.
-- 음성은 `Transport` 대역(키 입력을 발화로, 타이머를 침묵으로)으로 흉내 낸다.
+- 음성은 대역(키 입력을 발화로, 타이머를 침묵으로)으로 흉내 낸다. `web/lib/voice-standin.ts`와
+  `web/app/round/voice-standin.ts`가 그것이고 개발용 빌드의 설정에서만 고를 수 있다. 실제 음성 계층이 낼
+  사건을 같은 상태 기계에 넣을 뿐, 듣거나 말하지 않는다. 그 라운드의 기록은 `input`을 `text`로 적는다.
+  턴이 모두 타이핑된 것이기 때문이다. `Transport` 포트의 모양은 음성 단계에서 정한다.
 
 화면이 코어의 타입을 그대로 쓰면 코어가 바뀔 때 타입 검사가 화면의 어긋남을 잡는다.
 화면 쪽에서 `Move`나 `State`의 문자열을 다시 선언하지 않는다.
 
-## 7. 계획된 구조 (제안)
+## 7. 계획된 구조
 
-아직 결정되지 않은 것은 [DECISIONS.md](DECISIONS.md)에 "제안"이나 "미정"으로 적혀 있다.
-결정 전에는 아래 디렉터리를 만들지 않는다.
+그 단계의 결정([DECISIONS.md](DECISIONS.md))이 난 뒤에 만든다.
 
 ```
-src/voice/     Transport 구현 (음성)
-src/critic/    Critic 구현
-src/store/     Store 구현
-web/           화면
+src/voice/     Transport 구현 (음성). D-010
+src/critic/    Critic 구현. D-018
+src/store/     Store 구현. 화면의 저장은 `web/lib/rounds.ts`에 있다(D-017). 서버 저장이 생기면 여기에 둔다
 ```
 
 ## 8. 실행 환경
@@ -117,4 +159,7 @@ web/           화면
   속성처럼 지워지지 않는 문법은 쓸 수 없다(`erasableSyntaxOnly`).
 - 테스트는 `node --test`, 타입 검사는 `tsc --noEmit`.
 - 런타임 의존성은 `@anthropic-ai/sdk`와 `zod` 둘이다. 의존성을 더하는 일은 결정 사항이다.
+- `web/`은 따로 빌드한다(`npm run web:build`). 그 의존성(Next.js, React, Tailwind, 두 글자체 패키지)은
+  `web/package.json`에 있고 루트의 것이 아니다(D-011). 화면은 코어를 빌드된 패키지가 아니라 소스로
+  불러오고, 그래서 Next의 작업 디렉터리 뿌리를 저장소 맨 위로 잡는다(`web/next.config.ts`).
 - 자격 증명은 SDK가 찾는다(`client()`는 인자 없이 만든다). 코드가 키를 읽거나 넘기지 않는다.

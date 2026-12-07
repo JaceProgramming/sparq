@@ -635,6 +635,27 @@ test("the stop check runs the gate on a changed tree, sends a red one back, and 
   assert.equal(runs(), 2, "switched off, or already inside the gate, it should not start the gate");
 });
 
+test("the stop check runs the gate for a changed screen file, and not for what Next writes beside it", (t) => {
+  const { dir, gate, runs } = fixture(t);
+  gate(true);
+  mkdirSync(join(dir, "web/app"), { recursive: true });
+  writeFileSync(join(dir, "web/app/page.tsx"), "1");
+  stopCheck(dir);
+  assert.equal(runs(), 1, "a new file under web/ should make the hook run the gate");
+
+  writeFileSync(join(dir, "web/app/page.tsx"), "22");
+  stopCheck(dir);
+  assert.equal(runs(), 2, "a changed file under web/ should make the hook run the gate");
+
+  mkdirSync(join(dir, "web/.next/dev"), { recursive: true });
+  mkdirSync(join(dir, "web/node_modules/next"), { recursive: true });
+  writeFileSync(join(dir, "web/.next/dev/trace"), "x");
+  writeFileSync(join(dir, "web/node_modules/next/index.js"), "x");
+  writeFileSync(join(dir, "web/next-env.d.ts"), "x");
+  stopCheck(dir);
+  assert.equal(runs(), 2, "build output, installed packages and the generated type file are not what the gate reads");
+});
+
 test("the stop check says so when it cannot run the gate", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "sparq-stop-check-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

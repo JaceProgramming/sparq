@@ -1,0 +1,534 @@
+/*
+ * The components of docs/DESIGN_GUIDE.md, section 5, as classes. A name in that table is a class
+ * here; layout around the components is done with utilities in the screen code. Colour, type and
+ * space come from design-system/tokens.css, and test/design-tokens.test.ts reads this file.
+ */
+
+/* ── The page and its margin ────────────────────────────────────────────── */
+
+/* One column, with the margin line down its whole height. */
+.page {
+  position: relative;
+  max-width: var(--page-max);
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding-bottom: var(--space-16);
+}
+.page::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--margin-col);
+  border-left: var(--border-hair) solid var(--color-rule);
+}
+
+/* A row: the margin on the left, the text on the right. */
+.row {
+  display: grid;
+  grid-template-columns: var(--margin-col) minmax(0, 1fr);
+}
+.row--ruled {
+  border-top: var(--border-hair) solid var(--color-rule);
+}
+.gutter {
+  position: relative;
+  padding: var(--space-4) var(--space-2) var(--space-4) 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  text-align: right;
+}
+.body {
+  min-width: 0;
+  padding: var(--space-4);
+}
+
+/* The speaker mark sits on the margin line. Blue is the examiner, red is the learner. */
+.mark {
+  position: absolute;
+  right: calc(-1 * (var(--mark-width) + var(--border-hair)) / 2);
+  top: var(--space-4);
+  width: var(--mark-width);
+  height: var(--mark-length);
+  background: var(--color-examiner);
+}
+.mark--voice {
+  background: var(--color-voice);
+}
+/* The learner's mark while the microphone is on. Its length follows the input level. */
+.mark--live {
+  height: var(--mark-length-live);
+}
+/* Room for the mark at its longest, so the rows below do not move while the learner speaks. */
+.row--live > .body {
+  min-height: calc(var(--mark-length-live) + var(--space-8));
+}
+.mark--busy {
+  animation: busy calc(var(--duration-slow) * 3) var(--ease-out) infinite alternate;
+}
+@keyframes busy {
+  to {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mark--busy {
+    animation: none;
+  }
+}
+
+/* ── Controls ───────────────────────────────────────────────────────────── */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--button-height);
+  padding: 0 var(--space-4);
+  border: var(--border-hair) solid var(--color-rule-strong);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+.btn:hover {
+  border-color: var(--color-text);
+}
+.btn:active {
+  transform: translateY(var(--border-hair));
+}
+.btn--primary {
+  background: var(--color-action);
+  border-color: var(--color-action);
+  color: var(--color-on-action);
+}
+.btn--primary:hover {
+  border-color: var(--color-action);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.btn--quiet {
+  border-color: transparent;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.btn--quiet:hover {
+  border-color: var(--color-rule-strong);
+}
+.btn:disabled {
+  background: transparent;
+  border-color: var(--color-rule);
+  color: var(--color-text-muted);
+  text-decoration: none;
+  transform: none;
+  cursor: default;
+}
+.btn--primary:disabled {
+  background: var(--color-rule);
+}
+.btn--quiet:disabled {
+  border-color: transparent;
+}
+
+.mic {
+  display: grid;
+  place-items: center;
+  width: var(--mic-size);
+  height: var(--mic-size);
+  border: var(--border-strong) solid var(--color-voice);
+  border-radius: var(--radius-round);
+  background: var(--color-voice);
+  color: var(--color-on-voice);
+  cursor: pointer;
+}
+.mic:active {
+  transform: translateY(var(--border-hair));
+}
+.mic--off {
+  background: transparent;
+  border-color: var(--color-rule-strong);
+  color: var(--color-text);
+}
+.mic:disabled {
+  background: transparent;
+  border-color: var(--color-rule);
+  color: var(--color-text-muted);
+  transform: none;
+  cursor: default;
+}
+
+/* The answer field takes the microphone's place in a text round. What is typed is set like the record. */
+.field {
+  display: block;
+  width: 100%;
+  min-height: var(--button-height);
+  padding: var(--space-3);
+  border: var(--border-hair) solid var(--color-rule-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-desk);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--record-size);
+  line-height: var(--leading-record);
+  field-sizing: content;
+  resize: vertical;
+}
+.field:disabled,
+.field:read-only {
+  border-color: var(--color-rule);
+  color: var(--color-text-soft);
+}
+/* A refused field is told apart by its weight and by the line under it, never by a colour of its own. */
+.field[aria-invalid="true"] {
+  border-color: var(--color-action);
+  border-width: var(--border-strong);
+}
+/* A field for the product's own kind of text: a motion is not the learner's record. */
+.field--plain {
+  font-family: var(--font-sans);
+  line-height: var(--leading-body);
+}
+
+/* One option of a set. The whole row is the target. */
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--touch-min);
+  padding: var(--space-2) 0;
+  cursor: pointer;
+}
+/* Drawn here and not by the browser: the native control keeps a white face on the dark sheet. */
+.choice input {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  flex: none;
+  width: var(--space-6);
+  height: var(--space-6);
+  margin: 0;
+  border: var(--border-strong) solid var(--color-rule-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-paper);
+  cursor: pointer;
+}
+.choice input[type="radio"] {
+  border-radius: var(--radius-round);
+}
+.choice input::before {
+  content: "";
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: inherit;
+  background: var(--color-action);
+  visibility: hidden;
+}
+.choice input[type="checkbox"]::before {
+  border-radius: var(--radius-sheet);
+}
+.choice input:checked {
+  border-color: var(--color-action);
+}
+.choice input:checked::before {
+  visibility: visible;
+}
+fieldset:disabled .choice,
+.choice input:disabled {
+  cursor: default;
+}
+
+/* ── Navigation ─────────────────────────────────────────────────────────── */
+
+.brand {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-min);
+}
+.navlink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-2);
+  border-bottom: var(--border-strong) solid transparent;
+  color: var(--color-text-soft);
+  font-weight: var(--weight-medium);
+}
+.navlink:hover {
+  color: var(--color-text);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.navlink[aria-current="page"] {
+  border-bottom-color: var(--color-text);
+  color: var(--color-text);
+}
+.link {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.link:hover {
+  text-decoration-thickness: var(--border-strong);
+}
+/* A row of a list that opens something. */
+.rowlink {
+  display: block;
+  min-height: var(--touch-min);
+  padding: var(--space-3) 0;
+  border-bottom: var(--border-hair) solid var(--color-rule);
+}
+.rowlink:hover {
+  border-bottom-color: var(--color-text);
+}
+
+/* ── The live round ─────────────────────────────────────────────────────── */
+
+.motion {
+  font-size: var(--text-sm);
+  color: var(--color-text-soft);
+  max-width: var(--measure);
+}
+.turn {
+  padding-top: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text-soft);
+}
+.ticks {
+  display: flex;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  max-width: var(--measure);
+}
+.ticks i {
+  flex: 0 1 var(--space-4);
+  height: var(--mark-width);
+  background: var(--color-rule);
+}
+.ticks i.on {
+  background: var(--color-text);
+}
+.question {
+  max-width: var(--measure);
+  font-size: var(--question-size);
+  font-weight: var(--question-weight);
+  line-height: var(--leading-tight);
+  text-wrap: balance;
+}
+/* The status line stands beside the mark of whoever has the floor. */
+.status {
+  color: var(--color-text-soft);
+}
+.clock {
+  padding-left: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+.label {
+  padding-bottom: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+/* The learner's words as they were said: the record. */
+.record {
+  max-width: var(--measure);
+  font-family: var(--font-mono);
+  font-size: var(--record-size);
+  line-height: var(--leading-record);
+  overflow-wrap: anywhere;
+}
+/* What the harness noted: the product's face, because these are not the learner's words. */
+.noted {
+  max-width: var(--measure);
+  overflow-wrap: anywhere;
+}
+
+/* ── System notices ─────────────────────────────────────────────────────── */
+
+/* data-surface="notice" re-points text, borders and the focus ring at the strip's ink. */
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  max-width: var(--measure);
+  padding: var(--space-3) var(--space-4);
+  border: var(--strip-border) solid var(--color-text);
+  background: var(--color-notice);
+  color: var(--color-text);
+}
+.strip > p {
+  flex: 1 1 60%;
+}
+.strip-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* ── The report ─────────────────────────────────────────────────────────── */
+
+.part {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+}
+/* The line under a section's title that says what the section holds. */
+.lede {
+  max-width: var(--measure);
+  padding-top: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text-soft);
+}
+.move {
+  padding-bottom: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+.said {
+  max-width: var(--measure);
+  font-size: var(--text-lg);
+  line-height: var(--leading-snug);
+}
+.taken {
+  padding-top: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text-soft);
+}
+/* Marks on the record. The shape of the line tells them apart; the colour does not have to. */
+.m-crutch,
+.m-hedge,
+.m-vague {
+  text-decoration-line: underline;
+  text-decoration-color: var(--color-examiner);
+  text-decoration-thickness: var(--border-strong);
+  text-underline-offset: 0.28em;
+}
+.m-crutch {
+  text-decoration-style: dotted;
+}
+.m-hedge {
+  text-decoration-style: double;
+  text-decoration-thickness: var(--border-hair);
+}
+.m-vague {
+  text-decoration-style: solid;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-text-soft);
+}
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+.figures b {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
+}
+.figures span {
+  font-size: var(--text-sm);
+  color: var(--color-text-soft);
+}
+/* A counted thing with its count: a ruled line, the number in the counting face. */
+.tally {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  max-width: var(--measure);
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-hair) solid var(--color-rule);
+}
+.tally b {
+  font-family: var(--font-mono);
+  font-weight: var(--weight-medium);
+}
+
+/* ── Progress ───────────────────────────────────────────────────────────── */
+
+/* One count over the rounds. The line is the text's own ink: no colour says which way is better. */
+.chart {
+  display: block;
+  width: 100%;
+  max-width: var(--chart-width);
+  height: auto;
+  overflow: visible;
+}
+.chart text {
+  fill: var(--color-text-soft);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+.chart .chart-value {
+  fill: var(--color-text);
+  font-weight: var(--weight-medium);
+}
+.chart-grid {
+  stroke: var(--color-rule);
+  stroke-width: var(--border-hair);
+}
+.chart-line {
+  fill: none;
+  stroke: var(--color-text);
+  stroke-width: var(--border-strong);
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+/* A ring of the page's own colour keeps a point apart from the line through it. */
+.chart-dot {
+  fill: var(--color-text);
+  stroke: var(--color-paper);
+  stroke-width: var(--border-strong);
+}
+.chart-hit {
+  fill: transparent;
+}
+.chart-hit:hover + .chart-dot {
+  stroke: var(--color-text);
+}
+
+/* The same numbers as a table. It scrolls sideways inside itself on a narrow screen; the page does not. */
+.tablewrap {
+  overflow-x: auto;
+}
+.tablewrap > .table {
+  max-width: var(--page-max);
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+.table th,
+.table td {
+  padding: var(--space-2) var(--space-4) var(--space-2) 0;
+  border-bottom: var(--border-hair) solid var(--color-rule);
+  text-align: left;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+.table th {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-regular);
+}
+.table .right {
+  text-align: right;
+}
+/* A cell that holds a number and nothing else is set in the counting face. */
+.table td.num {
+  font-family: var(--font-mono);
+  text-align: right;
+}

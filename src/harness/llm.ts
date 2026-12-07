@@ -3,24 +3,10 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { z } from "zod";
 import type { RoleModel } from "./config.ts";
+import { LlmFailure } from "./failure.ts";
 import type { CallMeta, Usage } from "./types.ts";
 
-/** A call that returned, but with nothing usable. Distinct from an API error, which the SDK throws. */
-export type FailureClass = "refusal" | "truncated" | "empty" | "unparsed";
-
-export class LlmFailure extends Error {
-  failure_class: FailureClass;
-  model: string | undefined;
-  usage: Usage | undefined;
-
-  constructor(failureClass: FailureClass, message: string, model?: string, usage?: Usage) {
-    super(message);
-    this.name = "LlmFailure";
-    this.failure_class = failureClass;
-    this.model = model;
-    this.usage = usage;
-  }
-}
+export { type FailureClass, LlmFailure } from "./failure.ts";
 
 /** Plain text turns: valid for both the stable and the beta Messages endpoints. */
 export interface ChatTurn {
@@ -65,6 +51,43 @@ function assertUsable(stopReason: string | null, meta: CallMeta): void {
   }
 }
 
+/** The parts of a response the harness reads. Both the stable and the beta message types fit it. */
+interface Reply {
+  model: string;
+  stop_reason: string | null;
+  usage: Parameters<typeof usageOf>[0];
+  content: { type: string; text?: string }[];
+}
+
+/** The text of a response. It can begin with thinking blocks, so text blocks are read by type. */
+function textOf(reply: Reply): string {
+  return reply.content
+    .map((block) => (block.type === "text" ? (block.text ?? "") : ""))
+    .join("")
+    .trim();
+}
+
+/**
+ * Turn a structured response into data, or into the LlmFailure that says what
+ * was wrong with it. The stop reason is read before the text, so JSON that was
+ * cut off at the token limit is "truncated" and not a parse error, and a reply
+ * that does not parse keeps the model and the usage it was billed for.
+ */
+export function structuredResult<T>(reply: Reply, format: { parse(content: string): T }, latencyMs: number): { data: T; meta: CallMeta } {
+  const meta: CallMeta = { model: reply.model, usage: usageOf(reply.usage), latencyMs };
+  assertUsable(reply.stop_reason, meta);
+  const text = textOf(reply);
+  if (!text) throw new LlmFailure("empty", `${meta.model} returned no text`, meta.model, meta.usage);
+  try {
+    return { data: format.parse(text), meta };
+  } catch (error) {
+    // Only the parse is inside this try. A request that failed never gets here, so an API error keeps its own type.
+    // A schema mismatch arrives as many lines of JSON. One line, cut short, still names the first field that was wrong.
+    const why = (error instanceof Error ? error.message : String(error)).replace(/\s+/g, " ").slice(0, 300);
+    throw new LlmFailure("unparsed", `${meta.model} returned output that did not match the schema: ${why}`, meta.model, meta.usage);
+  }
+}
+
 function thinkingParam(role: RoleModel): { thinking: { type: "disabled" } | { type: "adaptive" } } {
   return { thinking: { type: role.thinking } };
 }
@@ -88,12 +111,7 @@ export async function completeText(req: Request): Promise<{ text: string; meta: 
     latencyMs: performance.now() - started,
   };
   assertUsable(message.stop_reason, meta);
-  // A response can begin with thinking blocks, so read text blocks by type.
-  const text = message.content
-    .filter((block): block is Anthropic.TextBlock => block.type === "text")
-    .map((block) => block.text)
-    .join("")
-    .trim();
+  const text = textOf(message);
   if (!text) throw new LlmFailure("empty", `${meta.model} returned no text`, meta.model, meta.usage);
   return { text, meta };
 }
@@ -117,28 +135,26 @@ export async function completeStructured<S extends z.ZodType>(
     messages: req.messages,
     ...thinkingParam(req.role),
   };
-  const message = req.fallback
-    ? await client().beta.messages.parse(
-        {
-          ...base,
-          betas: ["server-side-fallback-2026-07-01"],
-          fallbacks: "default",
-          output_config: { effort: req.role.effort, format: betaZodOutputFormat(req.schema) },
-        },
-        { timeout: req.role.timeoutMs },
-      )
-    : await client().messages.parse(
-        { ...base, output_config: { effort: req.role.effort, format: zodOutputFormat(req.schema) } },
-        { timeout: req.role.timeoutMs },
-      );
-  const meta: CallMeta = {
-    model: message.model,
-    usage: usageOf(message.usage),
-    latencyMs: performance.now() - started,
-  };
-  assertUsable(message.stop_reason, meta);
-  if (message.parsed_output == null) {
-    throw new LlmFailure("unparsed", `${meta.model} returned output that did not match the schema`, meta.model, meta.usage);
+  // `create`, not the SDK's `parse`: that helper throws its own error on output it cannot read, before
+  // the stop reason or the usage can be looked at. The same format object does the parsing below.
+  if (req.fallback) {
+    const format = betaZodOutputFormat(req.schema);
+    const message = await client().beta.messages.create(
+      {
+        ...base,
+        // The SDK's `parse` added the structured-outputs beta by itself; `create` does not, so it is named here.
+        betas: ["server-side-fallback-2026-07-01", "structured-outputs-2025-12-15"],
+        fallbacks: "default",
+        output_config: { effort: req.role.effort, format },
+      },
+      { timeout: req.role.timeoutMs },
+    );
+    return structuredResult<z.infer<S>>(message, format, performance.now() - started);
   }
-  return { data: message.parsed_output as z.infer<S>, meta };
+  const format = zodOutputFormat(req.schema);
+  const message = await client().messages.create(
+    { ...base, output_config: { effort: req.role.effort, format } },
+    { timeout: req.role.timeoutMs },
+  );
+  return structuredResult<z.infer<S>>(message, format, performance.now() - started);
 }

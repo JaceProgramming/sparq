@@ -1,9 +1,9 @@
 import type { HarnessConfig } from "./config.ts";
 import { type ViolationCode, check, describe, fallbackLine, openingLine, repair, tidy } from "./guards.ts";
-import { LlmFailure } from "./llm.ts";
+import { LlmFailure } from "./failure.ts";
 import { type Observation, neutralObservation } from "./observation.ts";
-import { commitUtterance, createLedger, step } from "./reducer.ts";
-import type { Brain, CallMeta, Exchange, Ledger, Move, Signals, State } from "./types.ts";
+import { commitUtterance, createLedger, step, turnKind } from "./reducer.ts";
+import { type Brain, type CallMeta, type Exchange, type Ledger, type Move, SILENT_TURN, type Signals, type State, type TurnKind } from "./types.ts";
 
 export type RepairKind = "none" | "deterministic" | "rewrite" | "fallback";
 
@@ -13,7 +13,12 @@ export interface TurnLog {
   turn: number;
   stateBefore: State;
   stateAfter: State;
+  /** What the learner said. A turn with no words is written as SILENT_TURN. Null for the opening line. */
   userText: string | null;
+  /** True when the turn had no words. Such a turn is not speech and is not counted as any. */
+  silent: boolean;
+  /** How the harness took the turn. Null for the opening line. */
+  kind: TurnKind | null;
   signals: Signals;
   observation: Observation | null;
   /** True when the observer call failed and a neutral observation stood in for it. */
@@ -28,9 +33,6 @@ export interface TurnLog {
   ms: { observe: number; write: number; rewrite: number; total: number };
   calls: (CallMeta & { role: "observer" | "writer" | "rewriter" })[];
 }
-
-/** What a learner turn with no words in it looks like to the reducer. */
-const SILENCE = "(said nothing)";
 
 function silentObservation(): Observation {
   return {
@@ -75,6 +77,8 @@ export class SparSession {
       stateBefore: "CLAIM_LOCK",
       stateAfter: this.ledger.state,
       userText: null,
+      silent: false,
+      kind: null,
       signals: {},
       observation: null,
       observerFailed: false,
@@ -101,14 +105,15 @@ export class SparSession {
     const started = performance.now();
     const calls: TurnLog["calls"] = [];
     const stateBefore = this.ledger.state;
-    const said = userText.trim() || SILENCE;
+    const silent = userText.trim() === "";
+    const said = silent ? SILENT_TURN : userText.trim();
     // The last two exchanges give the models local context; the ledger carries the rest.
     const recent = this.transcript.slice(-4);
 
     let observation: Observation;
     let observerFailed = false;
     const observeStarted = performance.now();
-    if (said === SILENCE) {
+    if (silent) {
       observation = silentObservation();
     } else {
       try {
@@ -134,6 +139,8 @@ export class SparSession {
       stateBefore,
       stateAfter: this.ledger.state,
       userText: said,
+      silent,
+      kind: turnKind(observation, stateBefore),
       signals,
       observation,
       observerFailed,

@@ -4,9 +4,11 @@ A Socratic sparring partner for spoken-English argument practice. You defend a
 motion; the examiner asks one short question per turn, never praises, never
 gives the answer, and sends you back to the question when you dodge it.
 
-This repo holds the text harness (step 1), its eval (step 2), and the internal
-guides and development harness that keep both honest. Screens and voice come
-later and plug into the same session class; `docs/ROADMAP.md` has the order.
+This repo holds the text harness (step 1), its eval (step 2), the internal
+guides and development harness that keep both honest, and the screens (step 3)
+in `web/`. The screens run the same session class in the browser on a stand-in
+examiner, so they call no model. Voice comes later; `docs/ROADMAP.md` has the
+order.
 
 ## How a turn works
 
@@ -39,6 +41,19 @@ npm run spar -- "Remote work makes teams less creative." --turns 10 --debug
 session, `/debug` toggles the per-turn trace and `/quit` ends early. Each
 session is saved to `sessions/` with the ledger, the transcript and counts of
 your crutch words, hedges and vague words.
+
+## Screens
+
+```sh
+npm run web:dev          # a text round in the browser, from setup to report; no model is called
+npm run web:build        # the production build; nothing is deployed
+```
+
+The examiner here is a stand-in: it reads your turn with simple word rules and
+asks the harness's fixed questions, and the screen says so. A finished round
+lives in the browser tab's memory and is gone when the tab closes. The
+development build adds a turn log, three invented sample rounds under History
+and every state of the live screen on one page at `/dev/states`.
 
 ## Eval
 

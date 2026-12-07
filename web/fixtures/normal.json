@@ -1,0 +1,815 @@
+{
+  "version": 1,
+  "motion": "Remote work makes teams less creative.",
+  "input": "text",
+  "startedAt": "2026-12-05T09:30:00.000Z",
+  "endedAt": "2026-12-05T09:41:00.000Z",
+  "ended": "closed",
+  "settings": {
+    "maxTurns": 8,
+    "maxWords": 25,
+    "stuckSilenceMs": 4000
+  },
+  "ledger": {
+    "topic": "Remote work makes teams less creative.",
+    "state": "DONE",
+    "thesis": "Remote work cuts new ideas in teams that are still learning the product.",
+    "thesisHistory": [
+      {
+        "turn": 1,
+        "text": "Remote teams come up with fewer new ideas.",
+        "from": "learner"
+      },
+      {
+        "turn": 8,
+        "text": "Remote work cuts new ideas in teams that are still learning the product.",
+        "from": "learner"
+      }
+    ],
+    "claims": [
+      {
+        "id": "c1",
+        "text": "Remote teams come up with fewer new ideas.",
+        "turn": 1
+      },
+      {
+        "id": "c2",
+        "text": "My last team had about two new product ideas in a year at home.",
+        "turn": 5
+      },
+      {
+        "id": "c3",
+        "text": "Remote staff talked to fewer colleagues outside their group.",
+        "turn": 7
+      },
+      {
+        "id": "c4",
+        "text": "Remote work cuts new ideas in teams that are still learning the product.",
+        "turn": 8
+      }
+    ],
+    "definitions": [
+      {
+        "term": "creative",
+        "meaning": "ideas that change the product, not small fixes",
+        "turn": 2
+      }
+    ],
+    "vagueQueue": [
+      "good ideas"
+    ],
+    "probedTerms": [
+      "creative",
+      "good ideas"
+    ],
+    "contradictions": [],
+    "weakPoints": [
+      {
+        "kind": "undefined_term",
+        "note": "never defined \"good ideas\"",
+        "turn": 4,
+        "term": "good ideas",
+        "question": null,
+        "resolvedTurn": null
+      },
+      {
+        "kind": "no_support",
+        "note": "offered no concrete support for the position",
+        "turn": 6,
+        "term": null,
+        "question": null,
+        "resolvedTurn": 7
+      }
+    ],
+    "support": "concrete",
+    "notes": [
+      {
+        "turn": 1,
+        "summary": "They said remote teams share fewer ideas."
+      },
+      {
+        "turn": 2,
+        "summary": "They defined creative as ideas that change the product."
+      },
+      {
+        "turn": 3,
+        "summary": "They asked whether offices still make sense."
+      },
+      {
+        "turn": 4,
+        "summary": "They said good ideas are the ones that are new."
+      },
+      {
+        "turn": 5,
+        "summary": "They gave their last team as an example."
+      },
+      {
+        "turn": 6,
+        "summary": "They said people they know report the same."
+      },
+      {
+        "turn": 7,
+        "summary": "They cited a 2021 study of Microsoft staff."
+      },
+      {
+        "turn": 8,
+        "summary": "They narrowed the claim to teams still learning the product."
+      }
+    ],
+    "pending": null,
+    "asked": null,
+    "lastMove": {
+      "kind": "close"
+    },
+    "finalAsked": true,
+    "counters": {
+      "turn": 8,
+      "lockAttempts": 0,
+      "probes": 2,
+      "drills": 2,
+      "stress": 1,
+      "cycles": 0,
+      "stuckStreak": 0,
+      "evasionStreak": 0,
+      "deflectStreak": 0,
+      "repeatStreak": 0
+    }
+  },
+  "transcript": [
+    {
+      "speaker": "examiner",
+      "text": "Here is the motion: Remote work makes teams less creative. Where do you stand, in one sentence?"
+    },
+    {
+      "speaker": "learner",
+      "text": "Um, I think remote work is basically bad for creative teams, you know, because people share fewer ideas."
+    },
+    {
+      "speaker": "examiner",
+      "text": "What exactly do you mean by \"creative\"?"
+    },
+    {
+      "speaker": "learner",
+      "text": "By creative I mean the team produces good ideas that change the product, not small fixes."
+    },
+    {
+      "speaker": "examiner",
+      "text": "What exactly do you mean by \"good ideas\"?"
+    },
+    {
+      "speaker": "learner",
+      "text": "Well, the bigger question is whether offices even make sense any more, honestly."
+    },
+    {
+      "speaker": "examiner",
+      "text": "That did not answer the question. What exactly do you mean by \"good ideas\"?"
+    },
+    {
+      "speaker": "learner",
+      "text": "Good ideas are, like I said, the ones that are really new. It is kind of hard to say more than that."
+    },
+    {
+      "speaker": "examiner",
+      "text": "What evidence makes you confident in that claim?"
+    },
+    {
+      "speaker": "learner",
+      "text": "In my last team we had maybe two new product ideas in a whole year of working from home."
+    },
+    {
+      "speaker": "examiner",
+      "text": "What is one specific case, with a name or a number, that shows it for other teams?"
+    },
+    {
+      "speaker": "learner",
+      "text": "I think a lot of teams are the same. Everybody I know says things got quieter."
+    },
+    {
+      "speaker": "examiner",
+      "text": "What is the strongest case against your claim, and why does your claim survive it?"
+    },
+    {
+      "speaker": "learner",
+      "text": "A 2021 study of about 60,000 Microsoft staff found that people talked to fewer colleagues outside their own group after going remote. Some remote teams still do well, but those already know the work."
+    },
+    {
+      "speaker": "examiner",
+      "text": "What is your position now, in two sentences, conclusion first?"
+    },
+    {
+      "speaker": "learner",
+      "text": "My claim now is that remote work cuts new ideas in teams that are still learning the product. Teams that know the work lose less."
+    },
+    {
+      "speaker": "examiner",
+      "text": "That is time. We stop here."
+    }
+  ],
+  "log": [
+    {
+      "turn": 0,
+      "stateBefore": "CLAIM_LOCK",
+      "stateAfter": "CLAIM_LOCK",
+      "userText": null,
+      "silent": false,
+      "kind": null,
+      "signals": {},
+      "observation": null,
+      "observerFailed": false,
+      "move": {
+        "kind": "open"
+      },
+      "draft": "Here is the motion: Remote work makes teams less creative. Where do you stand, in one sentence?",
+      "final": "Here is the motion: Remote work makes teams less creative. Where do you stand, in one sentence?",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 0,
+        "write": 0,
+        "rewrite": 0,
+        "total": 0
+      },
+      "calls": []
+    },
+    {
+      "turn": 1,
+      "stateBefore": "CLAIM_LOCK",
+      "stateAfter": "DEFINITION_PROBE",
+      "userText": "Um, I think remote work is basically bad for creative teams, you know, because people share fewer ideas.",
+      "silent": false,
+      "kind": "answered",
+      "signals": {},
+      "observation": {
+        "summary": "They said remote teams share fewer ideas.",
+        "addresses_question": "yes",
+        "engagement": "engaged",
+        "asks_examiner_opinion": false,
+        "repeats_without_new_support": false,
+        "stance": "states",
+        "thesis": "Remote teams come up with fewer new ideas.",
+        "support": "none",
+        "vague_terms": [
+          "creative"
+        ],
+        "resolved_terms": [],
+        "new_claims": [],
+        "contradiction": null
+      },
+      "observerFailed": false,
+      "move": {
+        "kind": "probe_definition",
+        "term": "creative"
+      },
+      "draft": "What exactly do you mean by \"creative\"?",
+      "final": "What exactly do you mean by \"creative\"?",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 420,
+        "write": 380,
+        "rewrite": 0,
+        "total": 800
+      },
+      "calls": [
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "observer"
+        },
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "writer"
+        }
+      ]
+    },
+    {
+      "turn": 2,
+      "stateBefore": "DEFINITION_PROBE",
+      "stateAfter": "DEFINITION_PROBE",
+      "userText": "By creative I mean the team produces good ideas that change the product, not small fixes.",
+      "silent": false,
+      "kind": "answered",
+      "signals": {},
+      "observation": {
+        "summary": "They defined creative as ideas that change the product.",
+        "addresses_question": "yes",
+        "engagement": "engaged",
+        "asks_examiner_opinion": false,
+        "repeats_without_new_support": false,
+        "stance": "holds",
+        "thesis": null,
+        "support": "none",
+        "vague_terms": [
+          "good ideas"
+        ],
+        "resolved_terms": [
+          {
+            "term": "creative",
+            "meaning": "ideas that change the product, not small fixes"
+          }
+        ],
+        "new_claims": [],
+        "contradiction": null
+      },
+      "observerFailed": false,
+      "move": {
+        "kind": "probe_definition",
+        "term": "good ideas"
+      },
+      "draft": "What exactly do you mean by \"good ideas\"?",
+      "final": "What exactly do you mean by \"good ideas\"?",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 420,
+        "write": 380,
+        "rewrite": 0,
+        "total": 800
+      },
+      "calls": [
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "observer"
+        },
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "writer"
+        }
+      ]
+    },
+    {
+      "turn": 3,
+      "stateBefore": "DEFINITION_PROBE",
+      "stateAfter": "DEFINITION_PROBE",
+      "userText": "Well, the bigger question is whether offices even make sense any more, honestly.",
+      "silent": false,
+      "kind": "evaded",
+      "signals": {},
+      "observation": {
+        "summary": "They asked whether offices still make sense.",
+        "addresses_question": "no",
+        "engagement": "engaged",
+        "asks_examiner_opinion": false,
+        "repeats_without_new_support": false,
+        "stance": "holds",
+        "thesis": null,
+        "support": "none",
+        "vague_terms": [],
+        "resolved_terms": [],
+        "new_claims": [],
+        "contradiction": null
+      },
+      "observerFailed": false,
+      "move": {
+        "kind": "redirect",
+        "cause": "evasion",
+        "pending": "What exactly do you mean by \"good ideas\"?"
+      },
+      "draft": "That did not answer the question. What exactly do you mean by \"good ideas\"?",
+      "final": "That did not answer the question. What exactly do you mean by \"good ideas\"?",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 420,
+        "write": 380,
+        "rewrite": 0,
+        "total": 800
+      },
+      "calls": [
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "observer"
+        },
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "writer"
+        }
+      ]
+    },
+    {
+      "turn": 4,
+      "stateBefore": "DEFINITION_PROBE",
+      "stateAfter": "ASSUMPTION_DRILL",
+      "userText": "Good ideas are, like I said, the ones that are really new. It is kind of hard to say more than that.",
+      "silent": false,
+      "kind": "answered",
+      "signals": {},
+      "observation": {
+        "summary": "They said good ideas are the ones that are new.",
+        "addresses_question": "yes",
+        "engagement": "engaged",
+        "asks_examiner_opinion": false,
+        "repeats_without_new_support": false,
+        "stance": "holds",
+        "thesis": null,
+        "support": "none",
+        "vague_terms": [],
+        "resolved_terms": [],
+        "new_claims": [],
+        "contradiction": null
+      },
+      "observerFailed": false,
+      "move": {
+        "kind": "drill_assumption",
+        "attempt": 1
+      },
+      "draft": "What evidence makes you confident in that claim?",
+      "final": "What evidence makes you confident in that claim?",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 420,
+        "write": 380,
+        "rewrite": 0,
+        "total": 800
+      },
+      "calls": [
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "observer"
+        },
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "writer"
+        }
+      ]
+    },
+    {
+      "turn": 5,
+      "stateBefore": "ASSUMPTION_DRILL",
+      "stateAfter": "ASSUMPTION_DRILL",
+      "userText": "In my last team we had maybe two new product ideas in a whole year of working from home.",
+      "silent": false,
+      "kind": "answered",
+      "signals": {},
+      "observation": {
+        "summary": "They gave their last team as an example.",
+        "addresses_question": "yes",
+        "engagement": "engaged",
+        "asks_examiner_opinion": false,
+        "repeats_without_new_support": false,
+        "stance": "holds",
+        "thesis": null,
+        "support": "anecdote",
+        "vague_terms": [],
+        "resolved_terms": [],
+        "new_claims": [
+          "My last team had about two new product ideas in a year at home."
+        ],
+        "contradiction": null
+      },
+      "observerFailed": false,
+      "move": {
+        "kind": "drill_assumption",
+        "attempt": 2
+      },
+      "draft": "Good example. What is one specific case, with a name or a number, that shows it for other teams?",
+      "final": "What is one specific case, with a name or a number, that shows it for other teams?",
+      "draftViolations": [
+        "praise"
+      ],
+      "repair": "deterministic",
+      "ms": {
+        "observe": 420,
+        "write": 380,
+        "rewrite": 0,
+        "total": 800
+      },
+      "calls": [
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "observer"
+        },
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "writer"
+        }
+      ]
+    },
+    {
+      "turn": 6,
+      "stateBefore": "ASSUMPTION_DRILL",
+      "stateAfter": "STRESS_TEST",
+      "userText": "I think a lot of teams are the same. Everybody I know says things got quieter.",
+      "silent": false,
+      "kind": "answered",
+      "signals": {},
+      "observation": {
+        "summary": "They said people they know report the same.",
+        "addresses_question": "yes",
+        "engagement": "engaged",
+        "asks_examiner_opinion": false,
+        "repeats_without_new_support": false,
+        "stance": "holds",
+        "thesis": null,
+        "support": "anecdote",
+        "vague_terms": [],
+        "resolved_terms": [],
+        "new_claims": [],
+        "contradiction": null
+      },
+      "observerFailed": false,
+      "move": {
+        "kind": "stress_counterexample",
+        "attempt": 1
+      },
+      "draft": "What is the strongest case against your claim, and why does your claim survive it?",
+      "final": "What is the strongest case against your claim, and why does your claim survive it?",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 420,
+        "write": 380,
+        "rewrite": 0,
+        "total": 800
+      },
+      "calls": [
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "observer"
+        },
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "writer"
+        }
+      ]
+    },
+    {
+      "turn": 7,
+      "stateBefore": "STRESS_TEST",
+      "stateAfter": "SYNTHESIS",
+      "userText": "A 2021 study of about 60,000 Microsoft staff found that people talked to fewer colleagues outside their own group after going remote. Some remote teams still do well, but those already know the work.",
+      "silent": false,
+      "kind": "answered",
+      "signals": {},
+      "observation": {
+        "summary": "They cited a 2021 study of Microsoft staff.",
+        "addresses_question": "yes",
+        "engagement": "engaged",
+        "asks_examiner_opinion": false,
+        "repeats_without_new_support": false,
+        "stance": "holds",
+        "thesis": null,
+        "support": "concrete",
+        "vague_terms": [],
+        "resolved_terms": [],
+        "new_claims": [
+          "Remote staff talked to fewer colleagues outside their group."
+        ],
+        "contradiction": null
+      },
+      "observerFailed": false,
+      "move": {
+        "kind": "request_synthesis",
+        "final": true
+      },
+      "draft": "What is your position now, in two sentences, conclusion first?",
+      "final": "What is your position now, in two sentences, conclusion first?",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 420,
+        "write": 380,
+        "rewrite": 0,
+        "total": 800
+      },
+      "calls": [
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "observer"
+        },
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "writer"
+        }
+      ]
+    },
+    {
+      "turn": 8,
+      "stateBefore": "SYNTHESIS",
+      "stateAfter": "DONE",
+      "userText": "My claim now is that remote work cuts new ideas in teams that are still learning the product. Teams that know the work lose less.",
+      "silent": false,
+      "kind": "answered",
+      "signals": {},
+      "observation": {
+        "summary": "They narrowed the claim to teams still learning the product.",
+        "addresses_question": "yes",
+        "engagement": "engaged",
+        "asks_examiner_opinion": false,
+        "repeats_without_new_support": false,
+        "stance": "revises",
+        "thesis": "Remote work cuts new ideas in teams that are still learning the product.",
+        "support": "none",
+        "vague_terms": [],
+        "resolved_terms": [],
+        "new_claims": [],
+        "contradiction": null
+      },
+      "observerFailed": false,
+      "move": {
+        "kind": "close"
+      },
+      "draft": "That is time. We stop here.",
+      "final": "That is time. We stop here.",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 420,
+        "write": 380,
+        "rewrite": 0,
+        "total": 800
+      },
+      "calls": [
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "observer"
+        },
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "writer"
+        }
+      ]
+    }
+  ],
+  "stats": {
+    "turns": 8,
+    "silentTurns": 0,
+    "words": 163,
+    "wordsPerTurn": 20.375,
+    "crutch": [
+      [
+        "basically",
+        1
+      ],
+      [
+        "honestly",
+        1
+      ],
+      [
+        "you know",
+        1
+      ],
+      [
+        "i mean",
+        1
+      ],
+      [
+        "kind of",
+        1
+      ],
+      [
+        "like i said",
+        1
+      ],
+      [
+        "um",
+        1
+      ]
+    ],
+    "hedge": [
+      [
+        "i think",
+        2
+      ],
+      [
+        "maybe",
+        1
+      ]
+    ],
+    "vague": [
+      [
+        "good",
+        2
+      ],
+      [
+        "things",
+        1
+      ],
+      [
+        "bad",
+        1
+      ],
+      [
+        "a lot",
+        1
+      ],
+      [
+        "really",
+        1
+      ]
+    ],
+    "flaggedPer100": 9.815950920245399
+  }
+}

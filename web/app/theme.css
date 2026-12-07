@@ -1,0 +1,48 @@
+/*
+ * Tailwind's theme, filled from design-system/tokens.css and from nothing else. The default theme is
+ * not imported, so a utility exists only for a step the tokens have: `p-4` is --space-4, and `p-5`
+ * or a palette colour is not generated at all.
+ *
+ * This file is imported into the `theme` layer. Where a key has the token's own name the value
+ * refers to itself; the unlayered declaration in tokens.css is the one that applies.
+ */
+@theme inline {
+  --breakpoint-wide: 64rem;
+
+  --text-color-ink: var(--color-text);
+  --text-color-soft: var(--color-text-soft);
+  --text-color-muted: var(--color-text-muted);
+  --background-color-paper: var(--color-paper);
+  --background-color-desk: var(--color-desk);
+  --border-color-rule: var(--color-rule);
+  --border-color-rule-strong: var(--color-rule-strong);
+
+  --text-sm: var(--text-sm);
+  --text-base: var(--text-base);
+  --text-lg: var(--text-lg);
+  --text-xl: var(--text-xl);
+  --text-2xl: var(--text-2xl);
+  --text-3xl: var(--text-3xl);
+
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --font-weight-normal: var(--weight-regular);
+  --font-weight-medium: var(--weight-medium);
+  --font-weight-bold: var(--weight-bold);
+
+  --leading-tight: var(--leading-tight);
+  --leading-snug: var(--leading-snug);
+  --leading-body: var(--leading-body);
+  --leading-record: var(--leading-record);
+
+  --spacing-1: var(--space-1);
+  --spacing-2: var(--space-2);
+  --spacing-3: var(--space-3);
+  --spacing-4: var(--space-4);
+  --spacing-6: var(--space-6);
+  --spacing-8: var(--space-8);
+  --spacing-12: var(--space-12);
+  --spacing-16: var(--space-16);
+
+  --container-measure: var(--measure);
+}

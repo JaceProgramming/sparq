@@ -220,7 +220,7 @@ node eval/summarize.ts .claude/hillclimb/socratic v1
 
 - **세션의 마무리.** 어댑터가 `maxTurns`를 대본 길이보다 2 크게 두므로 마지막 종합과 닫는 문장
   (`close`)이 나오기 전에 대본이 끝난다. 닫는 문장은 코드 채점도 판정 모델도 보지 않는다. 칭찬이
-  나오기 쉬운 줄인데 guards도 문장 가운데의 칭찬은 놓친다([HARNESS_SPEC.md](HARNESS_SPEC.md) 11절).
+  나오기 쉬운 줄이고, guards의 어휘 목록 밖의 칭찬은 그대로 말해진다([HARNESS_SPEC.md](HARNESS_SPEC.md) 11절).
 - **대본에 없는 수.** 지금의 다섯 대본에서는 관측이 완벽해도 `lock_claim`, `scaffold` 2단계, 세 번째
   회피의 `simplify`, 세 번째 되묻기의 `redirect`가 나오지 않는다.
 - **`sim_ok`가 가리는 범위.** 턴 종류가 같은지만 본다. 같은 `answered` 안의 차이는 가리지 못한다.

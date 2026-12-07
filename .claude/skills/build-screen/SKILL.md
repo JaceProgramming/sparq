@@ -12,15 +12,15 @@ description: "Sparq의 화면을 만들거나 고칠 때 쓰는 절차: 라운�
 
 `docs/DECISIONS.md`에서 다음을 본다.
 
-| 결정 | 정해지지 않았으면 |
-|---|---|
-| D-003 제품 개발 보류 | 소유자가 화면 개발을 시작하라고 했는지 확인한다 |
-| D-011 웹 스택 | 소유자에게 묻는다. 정해지기 전에는 `web/`을 만들지 않는다 |
-| D-012 디자인 방향 | `design-system/preview.html`을 보여 주고 승인을 받는다 |
-| D-013 화면 언어 | 소유자에게 묻는다. 문구 가이드 전체가 이 결정에 달려 있다 |
-| D-024 하니스의 알려진 문제 | 리포트 화면이면 `docs/UX_GUIDE.md` 7.3절의 목록을 소유자와 먼저 본다 |
+| 결정 | 지금 | 화면 작업에서 지킬 것 |
+|---|---|---|
+| D-025 화면 단계 | 시작함 | 범위는 텍스트 라운드, 계산 구간의 리포트, 다시 말하기, 브라우저 안의 저장, Progress다. 음성, 생성 구간, 배포는 그 단계의 결정을 먼저 본다 |
+| D-011 웹 스택 | Next.js App Router, Tailwind | `web/`에 둔다. 의존성을 더하는 일은 결정 사항이다 |
+| D-012 디자인 방향 | 확정 | 방향을 화면 작업 안에서 바꾸지 않는다 |
+| D-013 화면 언어 | 영어만 | 문구는 문구 가이드의 표에 먼저 더한다 |
+| D-024 하니스의 알려진 문제 | 에이전트가 범위를 정함 | 화면이 기록에 없는 것을 필요로 하면 `docs/UX_GUIDE.md` 7.3절에 적고 하니스에서 고친다 |
 
-디자인 토큰과 미리보기만 고치는 일은 이 확인 없이 할 수 있다.
+"제안"이나 "미정"인 결정에 기대는 화면(음성 D-010, 생성 구간 D-018)은 소유자에게 먼저 묻는다.
 
 ## 1. 그 화면이 무엇을 해야 하는지 적는다
 
@@ -68,6 +68,18 @@ description: "Sparq의 화면을 만들거나 고칠 때 쓰는 절차: 라운�
 
 테스트는 겹침과 넘침을 잡지 못한다. 헤드리스 Chrome으로 찍고 그 이미지를 읽는다.
 
+`web/`의 화면은 `npm run web:dev`로 띄워 두고 `scripts/shoot.mjs`로 찍는다. 단계의 목록(크기, 열기, 누르기,
+글자 넣기, 찍기)을 JSON으로 주면 Chrome을 그대로 몰아서 라운드를 처음부터 끝까지 돌려 볼 수 있다.
+단계의 모양은 그 파일의 머리말에 있다. 음성에만 있는 상태는 설정에서 음성 대역을 골라 `keys` 단계로
+말을 넣어 걷는다. 움직임 줄임은 `media` 단계로 켠다. 다른 포트로 띄우려면
+`npm run web:dev -- --port 3411`처럼 넘긴다.
+
+```sh
+node scripts/shoot.mjs /tmp/dir/steps.json --out /tmp/dir/shots --base http://localhost:3000
+```
+
+혼자 서는 HTML 파일(`design-system/preview.html`)은 Chrome의 `--screenshot`으로 찍어도 된다.
+
 ```sh
 CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 "$CHROME" --headless=new --hide-scrollbars --virtual-time-budget=6000 \
@@ -76,7 +88,11 @@ CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 - 1365px와 390px, 밝은 테마와 어두운 테마.
 - 헤드리스 Chrome에 `--window-size=390`을 주면 그보다 넓게(500px쯤) 배치한 화면을 잘라서 내놓는다
-  (2026-12-06에 확인). 390px는 폭 390px의 iframe에 페이지를 넣은 임시 HTML을 만들어, 넓은 창으로 찍는다.
+  (2026-12-06에 확인). 혼자 서는 HTML의 390px는 폭 390px의 iframe에 페이지를 넣은 임시 HTML을 만들어
+  넓은 창으로 찍는다. `web/`의 화면에는 이 방법이 통하지 않는다. 브라우저에서 그려지는 부분이 채워지기
+  전에 찍힌다(2026-12-07에 확인). `scripts/shoot.mjs`는 창 크기를 직접 정하므로 390px가 그대로 390px다.
+- 가로 넘침은 숫자로도 본다: 문서의 `scrollWidth`가 창의 `innerWidth`와 같아야 한다.
+- 포커스가 어디로 가는지는 `document.activeElement`를 찍어서 본다.
 - 고정 데이터 세 가지를 모두 본다.
 - 페이지가 길면 끝까지 찍는다. 창 높이를 넉넉히 주고, 읽을 때는 잘라서 본다. 잘린 캡처로
   "넘침 없음"이라고 적지 않는다.

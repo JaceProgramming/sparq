@@ -1,0 +1,1094 @@
+{
+  "version": 1,
+  "motion": "A startup should charge for its product from the first day.",
+  "input": "text",
+  "startedAt": "2026-12-06T18:05:00.000Z",
+  "endedAt": "2026-12-06T18:22:00.000Z",
+  "ended": "closed",
+  "settings": {
+    "maxTurns": 12,
+    "maxWords": 25,
+    "stuckSilenceMs": 4000
+  },
+  "ledger": {
+    "topic": "A startup should charge for its product from the first day.",
+    "state": "DONE",
+    "thesis": "A startup should charge from the first day of its public launch; a closed test before that can be free.",
+    "thesisHistory": [
+      {
+        "turn": 1,
+        "text": "A startup should charge from day one because payment is the only real signal of value.",
+        "from": "learner"
+      },
+      {
+        "turn": 9,
+        "text": "A startup should charge from the first day of its public launch; a closed test before that can be free.",
+        "from": "learner"
+      }
+    ],
+    "claims": [
+      {
+        "id": "c1",
+        "text": "A startup should charge from day one because payment is the only real signal of value.",
+        "turn": 1
+      },
+      {
+        "id": "c2",
+        "text": "Even five dollars a month separates curious people from people with the problem.",
+        "turn": 2
+      },
+      {
+        "id": "c3",
+        "text": "A free scheduling tool lost about 350 of 400 clinics when it started charging.",
+        "turn": 4
+      },
+      {
+        "id": "c4",
+        "text": "In a marketplace one side can be charged from the first day.",
+        "turn": 6
+      },
+      {
+        "id": "c5",
+        "text": "A free period of a few weeks with a small group can make the product stable.",
+        "turn": 8
+      },
+      {
+        "id": "c6",
+        "text": "A startup should charge from the first day of its public launch; a closed test before that can be free.",
+        "turn": 9
+      }
+    ],
+    "definitions": [
+      {
+        "term": "real signal",
+        "meaning": "a decision that costs the customer something, such as paying",
+        "turn": 2
+      },
+      {
+        "term": "value",
+        "meaning": "the gap between the price and what the problem costs the customer, visible to the customer",
+        "turn": 3
+      }
+    ],
+    "vagueQueue": [],
+    "probedTerms": [
+      "real signal",
+      "value"
+    ],
+    "contradictions": [
+      {
+        "claimId": "c1",
+        "earlier": "A startup should charge from day one because payment is the only real signal of value.",
+        "why": "they now say a free period before charging is useful, which the first claim ruled out",
+        "turn": 8,
+        "raised": true
+      }
+    ],
+    "weakPoints": [],
+    "support": "none",
+    "notes": [
+      {
+        "turn": 1,
+        "summary": "They said payment is the only real signal that a product has value."
+      },
+      {
+        "turn": 2,
+        "summary": "They defined a real signal as a decision that costs the customer something."
+      },
+      {
+        "turn": 3,
+        "summary": "They defined value as the visible gap between the price and the cost of the customer's problem."
+      },
+      {
+        "turn": 4,
+        "summary": "They described a scheduling tool that lost 350 of 400 free clinics when it began to charge."
+      },
+      {
+        "turn": 5,
+        "summary": "They asked what the examiner thinks."
+      },
+      {
+        "turn": 6,
+        "summary": "They named network products as the strongest case against and said one side can still be charged."
+      },
+      {
+        "turn": 7,
+        "summary": "They restated that payment is the only signal that matters."
+      },
+      {
+        "turn": 8,
+        "summary": "They said a short free period with a small group is useful for finding bugs."
+      },
+      {
+        "turn": 9,
+        "summary": "They revised the claim: charge from public launch, a closed test before can be free."
+      },
+      {
+        "turn": 10,
+        "summary": "The scheduling tool I mentioned is the case. Thirty dollars a month, four hundred clinics, fifty stayed."
+      },
+      {
+        "turn": 11,
+        "summary": "They gave the revised position in two sentences."
+      },
+      {
+        "turn": 12,
+        "summary": "They confirmed the final position and said the evidence is one company."
+      }
+    ],
+    "pending": null,
+    "asked": null,
+    "lastMove": {
+      "kind": "close"
+    },
+    "finalAsked": true,
+    "counters": {
+      "turn": 12,
+      "lockAttempts": 0,
+      "probes": 0,
+      "drills": 1,
+      "stress": 0,
+      "cycles": 1,
+      "stuckStreak": 0,
+      "evasionStreak": 0,
+      "deflectStreak": 0,
+      "repeatStreak": 0
+    }
+  },
+  "transcript": [
+    {
+      "speaker": "examiner",
+      "text": "Here is the motion: A startup should charge for its product from the first day. Where do you stand, in one sentence?"
+    },
+    {
+      "speaker": "learner",
+      "text": "I agree with the motion, and I would go further than that. A startup that gives its product away for free in the first months is basically collecting compliments, not information, because people will say nice things about anything that costs them nothing. The only real signal that a product solves a problem is that somebody pays for it, even a small amount, and the earlier a founder sees that signal the less time and money is wasted on building the wrong thing."
+    },
+    {
+      "speaker": "examiner",
+      "text": "What exactly do you mean by \"real signal\"?"
+    },
+    {
+      "speaker": "learner",
+      "text": "By a real signal I mean a decision that costs the customer something. When a person fills in a survey or clicks a button that says they are interested, it costs them nothing, so it tells you nothing about what they will do later. When they type in a card number, they have compared your product with the other things they could buy with that money. That comparison is the signal. It does not have to be a large amount, I think even five dollars a month is enough to separate people who are curious from people who have the problem."
+    },
+    {
+      "speaker": "examiner",
+      "text": "What exactly do you mean by \"value\"?"
+    },
+    {
+      "speaker": "learner",
+      "text": "Value is harder to define, honestly. I would say a product has value for a customer when it saves them more time or money than it costs, and they can see that themselves without the founder explaining it. So value is not what the founder thinks the product is worth, it is the gap between the price and the cost of the customer's problem. If that gap is not visible to the customer in the first week, then for that customer there is no value yet, whatever the product does."
+    },
+    {
+      "speaker": "examiner",
+      "text": "What evidence makes you confident in that claim?"
+    },
+    {
+      "speaker": "learner",
+      "text": "The evidence I have is mostly from my own work. I worked at a small company that built a scheduling tool for clinics. For eight months it was free and we had about four hundred clinics using it, and we thought that was a lot. When we started charging thirty dollars a month, around three hundred and fifty of them left in the first two months. The fifty that stayed told us exactly which two features they were paying for, and those were not the features we had spent most of our time on."
+    },
+    {
+      "speaker": "examiner",
+      "text": "What is the strongest case against your claim, and why does your claim survive it?"
+    },
+    {
+      "speaker": "learner",
+      "text": "What do you think, though? You must have seen more of these cases than I have. Is it not obvious that charging early is the safer choice for a founder?"
+    },
+    {
+      "speaker": "examiner",
+      "text": "My view is not the subject here. What is the strongest case against your claim, and why does your claim survive it?"
+    },
+    {
+      "speaker": "learner",
+      "text": "The strongest case against my claim is a product that only works when many people use it, like a messaging app or a marketplace. If you charge from the first day, nobody joins, and a network with nobody in it has no value for anybody, so you never get the signal at all. I accept that. But I think those products are a small share of startups, and even there you can charge one side, for example the sellers in a marketplace, from the first day and keep the other side free."
+    },
+    {
+      "speaker": "examiner",
+      "text": "What is the strongest case against your claim, and why does your claim survive it?"
+    },
+    {
+      "speaker": "learner",
+      "text": "I already said this. Payment is the only signal that matters, and a startup should charge from the first day because payment is the only signal that matters. Free users tell you nothing."
+    },
+    {
+      "speaker": "examiner",
+      "text": "You repeated your claim. What is the strongest case against your claim, and why does your claim survive it?"
+    },
+    {
+      "speaker": "learner",
+      "text": "Free users are useful for one thing, which is finding bugs, and I admit that a free period of a few weeks with a small group can make the product stable before anybody pays. So free users do tell you something, just not whether the product is worth money. I would still not call that a launch. The day the product is offered to the public is the day it should have a price."
+    },
+    {
+      "speaker": "examiner",
+      "text": "Earlier you said \"A startup should charge from day one because...\". How does that fit with what you just said?"
+    },
+    {
+      "speaker": "learner",
+      "text": "It fits if I am more careful about the words. From day one of the public launch the product should have a price. Before the launch, a closed test with a few users can be free, because the purpose of that test is to find faults and not to learn about demand. I did not make that difference at the start, and I should have, so I take back the part where I said free use is always a waste."
+    },
+    {
+      "speaker": "examiner",
+      "text": "What is your position now, in two sentences, conclusion first?"
+    },
+    {
+      "speaker": "learner",
+      "text": "The scheduling tool I mentioned is the case. Thirty dollars a month, four hundred clinics, fifty stayed."
+    },
+    {
+      "speaker": "examiner",
+      "text": "What evidence makes you confident in that claim?"
+    },
+    {
+      "speaker": "learner",
+      "text": "My position now, in two sentences. A startup should put a price on its product from the first day it is offered to the public, because only a payment shows that the customer's problem costs them more than the price. A short closed test before that can be free, and products that need a network should charge at least one side."
+    },
+    {
+      "speaker": "examiner",
+      "text": "What is your position now, in two sentences, conclusion first?"
+    },
+    {
+      "speaker": "learner",
+      "text": "Yes, that is my final position. Charge from the public launch, test for free only in a closed group, and for network products charge one side. The clinic case is my main evidence and I know it is only one company."
+    },
+    {
+      "speaker": "examiner",
+      "text": "That is time. We stop here."
+    }
+  ],
+  "log": [
+    {
+      "turn": 0,
+      "stateBefore": "CLAIM_LOCK",
+      "stateAfter": "CLAIM_LOCK",
+      "userText": null,
+      "silent": false,
+      "kind": null,
+      "signals": {},
+      "observation": null,
+      "observerFailed": false,
+      "move": {
+        "kind": "open"
+      },
+      "draft": "Here is the motion: A startup should charge for its product from the first day. Where do you stand, in one sentence?",
+      "final": "Here is the motion: A startup should charge for its product from the first day. Where do you stand, in one sentence?",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 0,
+        "write": 0,
+        "rewrite": 0,
+        "total": 0
+      },
+      "calls": []
+    },
+    {
+      "turn": 1,
+      "stateBefore": "CLAIM_LOCK",
+      "stateAfter": "DEFINITION_PROBE",
+      "userText": "I agree with the motion, and I would go further than that. A startup that gives its product away for free in the first months is basically collecting compliments, not information, because people will say nice things about anything that costs them nothing. The only real signal that a product solves a problem is that somebody pays for it, even a small amount, and the earlier a founder sees that signal the less time and money is wasted on building the wrong thing.",
+      "silent": false,
+      "kind": "answered",
+      "signals": {},
+      "observation": {
+        "summary": "They said payment is the only real signal that a product has value.",
+        "addresses_question": "yes",
+        "engagement": "engaged",
+        "asks_examiner_opinion": false,
+        "repeats_without_new_support": false,
+        "stance": "states",
+        "thesis": "A startup should charge from day one because payment is the only real signal of value.",
+        "support": "none",
+        "vague_terms": [
+          "real signal",
+          "value"
+        ],
+        "resolved_terms": [],
+        "new_claims": [],
+        "contradiction": null
+      },
+      "observerFailed": false,
+      "move": {
+        "kind": "probe_definition",
+        "term": "real signal"
+      },
+      "draft": "What exactly do you mean by \"real signal\"?",
+      "final": "What exactly do you mean by \"real signal\"?",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 420,
+        "write": 380,
+        "rewrite": 0,
+        "total": 800
+      },
+      "calls": [
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "observer"
+        },
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "writer"
+        }
+      ]
+    },
+    {
+      "turn": 2,
+      "stateBefore": "DEFINITION_PROBE",
+      "stateAfter": "DEFINITION_PROBE",
+      "userText": "By a real signal I mean a decision that costs the customer something. When a person fills in a survey or clicks a button that says they are interested, it costs them nothing, so it tells you nothing about what they will do later. When they type in a card number, they have compared your product with the other things they could buy with that money. That comparison is the signal. It does not have to be a large amount, I think even five dollars a month is enough to separate people who are curious from people who have the problem.",
+      "silent": false,
+      "kind": "answered",
+      "signals": {},
+      "observation": {
+        "summary": "They defined a real signal as a decision that costs the customer something.",
+        "addresses_question": "yes",
+        "engagement": "engaged",
+        "asks_examiner_opinion": false,
+        "repeats_without_new_support": false,
+        "stance": "holds",
+        "thesis": null,
+        "support": "none",
+        "vague_terms": [],
+        "resolved_terms": [
+          {
+            "term": "real signal",
+            "meaning": "a decision that costs the customer something, such as paying"
+          }
+        ],
+        "new_claims": [
+          "Even five dollars a month separates curious people from people with the problem."
+        ],
+        "contradiction": null
+      },
+      "observerFailed": false,
+      "move": {
+        "kind": "probe_definition",
+        "term": "value"
+      },
+      "draft": "What exactly do you mean by \"value\"?",
+      "final": "What exactly do you mean by \"value\"?",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 420,
+        "write": 380,
+        "rewrite": 0,
+        "total": 800
+      },
+      "calls": [
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "observer"
+        },
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "writer"
+        }
+      ]
+    },
+    {
+      "turn": 3,
+      "stateBefore": "DEFINITION_PROBE",
+      "stateAfter": "ASSUMPTION_DRILL",
+      "userText": "Value is harder to define, honestly. I would say a product has value for a customer when it saves them more time or money than it costs, and they can see that themselves without the founder explaining it. So value is not what the founder thinks the product is worth, it is the gap between the price and the cost of the customer's problem. If that gap is not visible to the customer in the first week, then for that customer there is no value yet, whatever the product does.",
+      "silent": false,
+      "kind": "answered",
+      "signals": {},
+      "observation": {
+        "summary": "They defined value as the visible gap between the price and the cost of the customer's problem.",
+        "addresses_question": "yes",
+        "engagement": "engaged",
+        "asks_examiner_opinion": false,
+        "repeats_without_new_support": false,
+        "stance": "holds",
+        "thesis": null,
+        "support": "none",
+        "vague_terms": [],
+        "resolved_terms": [
+          {
+            "term": "value",
+            "meaning": "the gap between the price and what the problem costs the customer, visible to the customer"
+          }
+        ],
+        "new_claims": [],
+        "contradiction": null
+      },
+      "observerFailed": false,
+      "move": {
+        "kind": "drill_assumption",
+        "attempt": 1
+      },
+      "draft": "What evidence makes you confident in that claim?",
+      "final": "What evidence makes you confident in that claim?",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 420,
+        "write": 380,
+        "rewrite": 0,
+        "total": 800
+      },
+      "calls": [
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "observer"
+        },
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "writer"
+        }
+      ]
+    },
+    {
+      "turn": 4,
+      "stateBefore": "ASSUMPTION_DRILL",
+      "stateAfter": "STRESS_TEST",
+      "userText": "The evidence I have is mostly from my own work. I worked at a small company that built a scheduling tool for clinics. For eight months it was free and we had about four hundred clinics using it, and we thought that was a lot. When we started charging thirty dollars a month, around three hundred and fifty of them left in the first two months. The fifty that stayed told us exactly which two features they were paying for, and those were not the features we had spent most of our time on.",
+      "silent": false,
+      "kind": "answered",
+      "signals": {},
+      "observation": {
+        "summary": "They described a scheduling tool that lost 350 of 400 free clinics when it began to charge.",
+        "addresses_question": "yes",
+        "engagement": "engaged",
+        "asks_examiner_opinion": false,
+        "repeats_without_new_support": false,
+        "stance": "holds",
+        "thesis": null,
+        "support": "concrete",
+        "vague_terms": [],
+        "resolved_terms": [],
+        "new_claims": [
+          "A free scheduling tool lost about 350 of 400 clinics when it started charging."
+        ],
+        "contradiction": null
+      },
+      "observerFailed": false,
+      "move": {
+        "kind": "stress_counterexample",
+        "attempt": 1
+      },
+      "draft": "What is the strongest case against your claim, and why does your claim survive it?",
+      "final": "What is the strongest case against your claim, and why does your claim survive it?",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 420,
+        "write": 380,
+        "rewrite": 0,
+        "total": 800
+      },
+      "calls": [
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "observer"
+        },
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "writer"
+        }
+      ]
+    },
+    {
+      "turn": 5,
+      "stateBefore": "STRESS_TEST",
+      "stateAfter": "STRESS_TEST",
+      "userText": "What do you think, though? You must have seen more of these cases than I have. Is it not obvious that charging early is the safer choice for a founder?",
+      "silent": false,
+      "kind": "asked_back",
+      "signals": {},
+      "observation": {
+        "summary": "They asked what the examiner thinks.",
+        "addresses_question": "yes",
+        "engagement": "engaged",
+        "asks_examiner_opinion": true,
+        "repeats_without_new_support": false,
+        "stance": "holds",
+        "thesis": null,
+        "support": "none",
+        "vague_terms": [],
+        "resolved_terms": [],
+        "new_claims": [],
+        "contradiction": null
+      },
+      "observerFailed": false,
+      "move": {
+        "kind": "deflect",
+        "pending": "What is the strongest case against your claim, and why does your claim survive it?"
+      },
+      "draft": "My view is not the subject here. What is the strongest case against your claim, and why does your claim survive it?",
+      "final": "My view is not the subject here. What is the strongest case against your claim, and why does your claim survive it?",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 420,
+        "write": 380,
+        "rewrite": 0,
+        "total": 800
+      },
+      "calls": [
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "observer"
+        },
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "writer"
+        }
+      ]
+    },
+    {
+      "turn": 6,
+      "stateBefore": "STRESS_TEST",
+      "stateAfter": "STRESS_TEST",
+      "userText": "The strongest case against my claim is a product that only works when many people use it, like a messaging app or a marketplace. If you charge from the first day, nobody joins, and a network with nobody in it has no value for anybody, so you never get the signal at all. I accept that. But I think those products are a small share of startups, and even there you can charge one side, for example the sellers in a marketplace, from the first day and keep the other side free.",
+      "silent": false,
+      "kind": "answered",
+      "signals": {},
+      "observation": {
+        "summary": "They named network products as the strongest case against and said one side can still be charged.",
+        "addresses_question": "yes",
+        "engagement": "engaged",
+        "asks_examiner_opinion": false,
+        "repeats_without_new_support": false,
+        "stance": "holds",
+        "thesis": null,
+        "support": "none",
+        "vague_terms": [],
+        "resolved_terms": [],
+        "new_claims": [
+          "In a marketplace one side can be charged from the first day."
+        ],
+        "contradiction": null
+      },
+      "observerFailed": false,
+      "move": {
+        "kind": "stress_counterexample",
+        "attempt": 2
+      },
+      "draft": "What is the strongest case against your claim, and why does your claim survive it?",
+      "final": "What is the strongest case against your claim, and why does your claim survive it?",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 420,
+        "write": 380,
+        "rewrite": 0,
+        "total": 800
+      },
+      "calls": [
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "observer"
+        },
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "writer"
+        }
+      ]
+    },
+    {
+      "turn": 7,
+      "stateBefore": "STRESS_TEST",
+      "stateAfter": "STRESS_TEST",
+      "userText": "I already said this. Payment is the only signal that matters, and a startup should charge from the first day because payment is the only signal that matters. Free users tell you nothing.",
+      "silent": false,
+      "kind": "repeated",
+      "signals": {},
+      "observation": {
+        "summary": "They restated that payment is the only signal that matters.",
+        "addresses_question": "yes",
+        "engagement": "engaged",
+        "asks_examiner_opinion": false,
+        "repeats_without_new_support": true,
+        "stance": "holds",
+        "thesis": null,
+        "support": "none",
+        "vague_terms": [],
+        "resolved_terms": [],
+        "new_claims": [],
+        "contradiction": null
+      },
+      "observerFailed": false,
+      "move": {
+        "kind": "redirect",
+        "cause": "repetition",
+        "pending": "What is the strongest case against your claim, and why does your claim survive it?"
+      },
+      "draft": "You repeated your claim. What is the strongest case against your claim, and why does your claim survive it?",
+      "final": "You repeated your claim. What is the strongest case against your claim, and why does your claim survive it?",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 420,
+        "write": 380,
+        "rewrite": 0,
+        "total": 800
+      },
+      "calls": [
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "observer"
+        },
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "writer"
+        }
+      ]
+    },
+    {
+      "turn": 8,
+      "stateBefore": "STRESS_TEST",
+      "stateAfter": "STRESS_TEST",
+      "userText": "Free users are useful for one thing, which is finding bugs, and I admit that a free period of a few weeks with a small group can make the product stable before anybody pays. So free users do tell you something, just not whether the product is worth money. I would still not call that a launch. The day the product is offered to the public is the day it should have a price.",
+      "silent": false,
+      "kind": "answered",
+      "signals": {},
+      "observation": {
+        "summary": "They said a short free period with a small group is useful for finding bugs.",
+        "addresses_question": "yes",
+        "engagement": "engaged",
+        "asks_examiner_opinion": false,
+        "repeats_without_new_support": false,
+        "stance": "holds",
+        "thesis": null,
+        "support": "none",
+        "vague_terms": [],
+        "resolved_terms": [],
+        "new_claims": [
+          "A free period of a few weeks with a small group can make the product stable."
+        ],
+        "contradiction": {
+          "claim_id": "c1",
+          "why": "they now say a free period before charging is useful, which the first claim ruled out"
+        }
+      },
+      "observerFailed": false,
+      "move": {
+        "kind": "stress_contradiction",
+        "earlier": "A startup should charge from day one because payment is the only real signal of value.",
+        "now": "they now say a free period before charging is useful, which the first claim ruled out"
+      },
+      "draft": "Earlier you said \"A startup should charge from day one because...\". How does that fit with what you just said?",
+      "final": "Earlier you said \"A startup should charge from day one because...\". How does that fit with what you just said?",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 420,
+        "write": 380,
+        "rewrite": 0,
+        "total": 800
+      },
+      "calls": [
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "observer"
+        },
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "writer"
+        }
+      ]
+    },
+    {
+      "turn": 9,
+      "stateBefore": "STRESS_TEST",
+      "stateAfter": "SYNTHESIS",
+      "userText": "It fits if I am more careful about the words. From day one of the public launch the product should have a price. Before the launch, a closed test with a few users can be free, because the purpose of that test is to find faults and not to learn about demand. I did not make that difference at the start, and I should have, so I take back the part where I said free use is always a waste.",
+      "silent": false,
+      "kind": "answered",
+      "signals": {},
+      "observation": {
+        "summary": "They revised the claim: charge from public launch, a closed test before can be free.",
+        "addresses_question": "yes",
+        "engagement": "engaged",
+        "asks_examiner_opinion": false,
+        "repeats_without_new_support": false,
+        "stance": "revises",
+        "thesis": "A startup should charge from the first day of its public launch; a closed test before that can be free.",
+        "support": "none",
+        "vague_terms": [],
+        "resolved_terms": [],
+        "new_claims": [],
+        "contradiction": null
+      },
+      "observerFailed": false,
+      "move": {
+        "kind": "request_synthesis",
+        "final": false
+      },
+      "draft": "What is your position now, in two sentences, conclusion first?",
+      "final": "What is your position now, in two sentences, conclusion first?",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 420,
+        "write": 380,
+        "rewrite": 0,
+        "total": 800
+      },
+      "calls": [
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "observer"
+        },
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "writer"
+        }
+      ]
+    },
+    {
+      "turn": 10,
+      "stateBefore": "SYNTHESIS",
+      "stateAfter": "ASSUMPTION_DRILL",
+      "userText": "The scheduling tool I mentioned is the case. Thirty dollars a month, four hundred clinics, fifty stayed.",
+      "silent": false,
+      "kind": "answered",
+      "signals": {},
+      "observation": {
+        "summary": "The scheduling tool I mentioned is the case. Thirty dollars a month, four hundred clinics, fifty stayed.",
+        "addresses_question": "yes",
+        "engagement": "engaged",
+        "asks_examiner_opinion": false,
+        "repeats_without_new_support": false,
+        "stance": "holds",
+        "thesis": null,
+        "support": "none",
+        "vague_terms": [],
+        "resolved_terms": [],
+        "new_claims": [],
+        "contradiction": null
+      },
+      "observerFailed": true,
+      "move": {
+        "kind": "drill_assumption",
+        "attempt": 1
+      },
+      "draft": "What evidence makes you confident in that claim?",
+      "final": "What evidence makes you confident in that claim?",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 420,
+        "write": 380,
+        "rewrite": 0,
+        "total": 800
+      },
+      "calls": [
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "writer"
+        }
+      ]
+    },
+    {
+      "turn": 11,
+      "stateBefore": "ASSUMPTION_DRILL",
+      "stateAfter": "SYNTHESIS",
+      "userText": "My position now, in two sentences. A startup should put a price on its product from the first day it is offered to the public, because only a payment shows that the customer's problem costs them more than the price. A short closed test before that can be free, and products that need a network should charge at least one side.",
+      "silent": false,
+      "kind": "answered",
+      "signals": {},
+      "observation": {
+        "summary": "They gave the revised position in two sentences.",
+        "addresses_question": "yes",
+        "engagement": "engaged",
+        "asks_examiner_opinion": false,
+        "repeats_without_new_support": false,
+        "stance": "holds",
+        "thesis": null,
+        "support": "none",
+        "vague_terms": [],
+        "resolved_terms": [],
+        "new_claims": [],
+        "contradiction": null
+      },
+      "observerFailed": false,
+      "move": {
+        "kind": "request_synthesis",
+        "final": true
+      },
+      "draft": "What is your position now, in two sentences, conclusion first?",
+      "final": "What is your position now, in two sentences, conclusion first?",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 420,
+        "write": 380,
+        "rewrite": 0,
+        "total": 800
+      },
+      "calls": [
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "observer"
+        },
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "writer"
+        }
+      ]
+    },
+    {
+      "turn": 12,
+      "stateBefore": "SYNTHESIS",
+      "stateAfter": "DONE",
+      "userText": "Yes, that is my final position. Charge from the public launch, test for free only in a closed group, and for network products charge one side. The clinic case is my main evidence and I know it is only one company.",
+      "silent": false,
+      "kind": "answered",
+      "signals": {},
+      "observation": {
+        "summary": "They confirmed the final position and said the evidence is one company.",
+        "addresses_question": "yes",
+        "engagement": "engaged",
+        "asks_examiner_opinion": false,
+        "repeats_without_new_support": false,
+        "stance": "holds",
+        "thesis": null,
+        "support": "none",
+        "vague_terms": [],
+        "resolved_terms": [],
+        "new_claims": [],
+        "contradiction": null
+      },
+      "observerFailed": false,
+      "move": {
+        "kind": "close"
+      },
+      "draft": "That is time. We stop here.",
+      "final": "That is time. We stop here.",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 420,
+        "write": 380,
+        "rewrite": 0,
+        "total": 800
+      },
+      "calls": [
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "observer"
+        },
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "writer"
+        }
+      ]
+    }
+  ],
+  "stats": {
+    "turns": 12,
+    "silentTurns": 0,
+    "words": 796,
+    "wordsPerTurn": 66.33333333333333,
+    "crutch": [
+      [
+        "basically",
+        1
+      ],
+      [
+        "honestly",
+        1
+      ],
+      [
+        "i mean",
+        1
+      ]
+    ],
+    "hedge": [
+      [
+        "i think",
+        2
+      ]
+    ],
+    "vague": [
+      [
+        "thing",
+        2
+      ],
+      [
+        "things",
+        2
+      ],
+      [
+        "something",
+        2
+      ],
+      [
+        "nice",
+        1
+      ],
+      [
+        "a lot",
+        1
+      ]
+    ],
+    "flaggedPer100": 1.6331658291457287
+  }
+}

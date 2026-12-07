@@ -361,7 +361,34 @@ function svgProblems(html: string): string[] {
     .map((value) => `SVG colour "${value}" (use currentColor or a --color-* token)`);
 }
 
+/**
+ * What a component file does to step around the tokens. The app's Tailwind theme (web/app/theme.css) holds
+ * only the tokens, so a utility class can only name one of them, unless it carries its own value in square
+ * brackets or the element takes a style of its own.
+ */
+function markupProblems(source: string): string[] {
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  const problems: string[] = [];
+  for (const m of code.matchAll(/(?:^|[\s"'`])((?:[\w-]+:)*!?-?[a-z][\w-]*-\[[^\]\s]+\])/g)) {
+    problems.push(`utility with its own value ${m[1]} (use a class backed by a token)`);
+  }
+  if (/\sstyle=\{/.test(code)) problems.push("style prop (use a class from web/app/ui.css or a token utility)");
+  return problems;
+}
+
 test("the checks on UI files catch what they are for and leave token-only styles alone", () => {
+  assert.deepEqual(markupProblems('<p className="max-w-measure pt-4 wide:flex text-soft">{items[0]} {list.at(-1)}</p>'), []);
+  assert.deepEqual(markupProblems("// p-[3px] in a comment is not a class\nconst a = b[c];"), []);
+  for (const [markup, says] of [
+    ['<p className="p-[3px]">', /own value p-\[3px\]/],
+    ['<p className="wide:text-[#00aa00]">', /own value wide:text-\[#00aa00\]/],
+    ["<p className={`mt-[var(--space-4)]`}>", /own value mt-\[var\(--space-4\)\]/],
+    ["<p style={{ color: tone }}>", /style prop/],
+  ] as const) {
+    assert.ok(markupProblems(markup).some((problem) => says.test(problem)), `the check said nothing about: ${markup}`);
+  }
+
+
   const fine =
     "a { color: var(--color-text); background: transparent; border: var(--border-hair) solid var(--color-rule); " +
     "padding: 0 var(--space-4); margin: 0 auto; gap: calc(-1 * var(--space-2)); font-size: var(--text-sm); box-shadow: none; " +
@@ -424,6 +451,29 @@ test("UI files take colour, type, space and tokens from design-system/tokens.css
     problems.push(...found.map((problem) => `${relative(root, path)}: ${problem}`));
   }
   assert.deepEqual(problems, []);
+});
+
+test("component files style with token-backed classes only: no utility with its own value, no style prop", () => {
+  const problems: string[] = [];
+  for (const path of uiFiles().filter((file) => [".tsx", ".jsx"].includes(extname(file)))) {
+    const found = [...markupProblems(readFileSync(path, "utf8")), ...svgProblems(readFileSync(path, "utf8"))];
+    problems.push(...found.map((problem) => `${relative(root, path)}: ${problem}`));
+  }
+  assert.deepEqual(problems, []);
+});
+
+test("the app's utility classes can only name tokens: Tailwind's own theme is not loaded", () => {
+  const globals = readFileSync(join(root, "web/app/globals.css"), "utf8");
+  const imported = [...globals.matchAll(/@import\s+"([^"]+)"/g)].map((m) => m[1] ?? "");
+  const tailwind = imported.filter((name) => name.startsWith("tailwindcss"));
+  // Its default theme brings a palette, a type scale and a spacing scale that are not this product's.
+  assert.deepEqual(tailwind.sort(), ["tailwindcss/preflight.css", "tailwindcss/utilities.css"]);
+  assert.ok(imported.includes("../../design-system/tokens.css"), "the app reads the tokens from design-system/tokens.css");
+
+  const theme = readFileSync(join(root, "web/app/theme.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  // A breakpoint is the one literal: a media query cannot read a custom property.
+  const literal = [...theme.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].filter(([, name, value]) => !(name ?? "").startsWith("--breakpoint-") && !/^var\(--[\w-]+\)$/.test((value ?? "").trim()));
+  assert.deepEqual(literal.map(([, name, value]) => `${name}: ${value}`), [], "every theme key in web/app/theme.css is a token, by var()");
 });
 
 test("the preview draws every control state in the guide's table", () => {

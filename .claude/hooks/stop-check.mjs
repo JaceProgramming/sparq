@@ -32,6 +32,7 @@ const WATCHED = [
   "scripts",
   "docs",
   "design-system",
+  "web",
   ".claude",
   "AGENTS.md",
   "CLAUDE.md",
@@ -47,6 +48,8 @@ const say = (output) => process.stdout.write(JSON.stringify(output));
 function skipped(path, isDir) {
   const rel = relative(root, path);
   if (rel === ".claude/.cache" || rel.startsWith("node_modules")) return true;
+  // What Next writes while it builds or serves. The gate reads none of it.
+  if (rel === "web/.next" || rel === "web/node_modules" || rel === "web/next-env.d.ts") return true;
   // Eval output changes on every paid run and is not part of the gate. The flow's own settings are.
   if (rel.startsWith(".claude/hillclimb/") && !isDir) return !rel.endsWith("_state.json");
   return false;

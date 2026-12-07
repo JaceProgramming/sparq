@@ -1,6 +1,6 @@
 # 문구 가이드
 
-화면에 나오는 말의 기준이다. 화면 문구는 영어로 쓴다(제안, [DECISIONS.md](DECISIONS.md) D-013).
+화면에 나오는 말의 기준이다. 화면 문구는 영어로만 쓴다([DECISIONS.md](DECISIONS.md) D-013).
 연습하는 언어 안에 머물게 하기 위해서다.
 
 시험관이 하는 말은 여기서 다루지 않는다. 고정 문장은 `src/harness/guards.ts`에, 생성되는 문장의
@@ -51,10 +51,24 @@
 | `stats.hedge` | Hedges | I think, maybe, I guess |
 | `stats.vague` | Vague words | good, things, a lot |
 | `stats.words` | Words | |
-| `stats.wordsPerTurn` | Words per turn | |
+| `stats.wordsPerTurn` | Words per turn | 말이 있는 턴으로 나눈 값 |
+| `stats.silentTurns` | Turns with no words | 0이면 싣지 않는다 |
 | `stats.flaggedPer100` | Flagged per 100 words | |
 | `signals.speechMs`에서 계산 | Words per minute | 텍스트 라운드에는 없다 |
 | `signals.silenceMs` | Time to first word | 텍스트 라운드에는 없다 |
+
+화면의 이름과 설정의 라벨:
+
+| 자리 | 화면 | 비고 |
+|---|---|---|
+| 내비게이션 | Home, Round, History, Progress, Settings | 리포트를 보는 동안에는 History가 지금 자리다. 화면의 제목도 같은 낱말이다 |
+| 설정의 제목과 머리말 | New round. "You defend one claim on the motion. The examiner asks one question at a time." | |
+| 모션 고르기 | Motion, Write your own motion, Your motion | |
+| 직접 쓴 모션의 조건 | One statement, without a question mark. | 입력란 아래에 늘 보인다 |
+| 턴 수 | Turns (설정), Turns in a new round (Settings) | 숫자만 고른다 |
+| 입력 방식 (설정) | Input, 그 아래에 "Text. You type each answer." | 언제 이 줄을 싣는지는 [UX_GUIDE.md](UX_GUIDE.md) 4절에 있다. 음성을 약속하는 말을 넣지 않는다 |
+| Home의 지난 라운드 | From your last round | 그 아래에 Motion과 One thing for next time |
+| Settings의 묶음 | Theme, Your rounds, Examiner | 테마의 지금 값: "The dark theme is on." |
 
 화면은 thesis를 "claim"이라고만 부른다. 시험관의 고정 문장은 "claim"과 "position"을 함께 쓰는데,
 그것은 시험관의 말이므로 화면이 고치지 않는다.
@@ -69,7 +83,28 @@
 | 다음에 고칠 한 가지 | One thing for next time | |
 | 다시 쓴 문장 (생성 구간) | Your sentence, Rewritten | 두 라벨만 붙인다 |
 | 말버릇 표시의 범례 | Filler word, Hedge, Vague word | |
-| 표시가 없는 줄의 범례 | Lines without "Taken as" were taken as answers. | |
+| 표시가 없는 줄의 범례 | Your words were taken as an answer unless the line below them says otherwise. | "Not read"나 "No words this turn"이 붙은 줄은 답으로 읽힌 줄이 아니므로 "Taken as"가 없는 줄이라고 쓰지 않는다. 밑줄 범례 바로 아래에 서므로 "under"라는 말도 쓰지 않는다 |
+| 기록의 머리말 | What you and the examiner said, word for word. | |
+| 숫자의 머리말 | Counted from your words in the record. Word lists do the counting, so some flagged words are not habits. | 낱말 목록이 센다는 것을 숨기지 않는다 |
+| 턴의 분포 | How your turns were taken | |
+| 리포트 머리의 한 줄 | 5 Dec 2026, 17:30. 8 of 12 turns. | 날짜는 보는 사람의 시간대로 |
+| 리포트 안의 이동 | Record, Notes, Counts, One thing for next time, Say it again | 구간 이름 그대로. 다시 말한 뒤에는 마지막이 Your answer again이 된다. 열린 것 없이 끝난 라운드에는 뒤의 둘이 없다 |
+
+리포트의 작은 라벨. 원장에서 온 글에는 "as noted"를, 대화록에서 온 글에는 "you said"를 붙여 둘을 가른다.
+
+| 자리 | 화면 | 비고 |
+|---|---|---|
+| 턴 번호 | Turn 4 | |
+| 약점에 붙이는 학습자의 말 | What you said in turn 4 | 대화록에서 온다 |
+| 나란히 놓인 두 말의 앞의 것 | Earlier, as noted | 원장의 `earlier` |
+| 나란히 놓은 이유 | Why the examiner set them side by side, as noted | 원장의 `why` |
+| 다음에 고칠 한 가지의 질문 | The question to answer next time | 그 아래에 시험관의 줄로 고정 문장을 싣는다 |
+| 입장이 한 번도 없었을 때 | No claim stated. | 모션이 대신 선 경우의 문장은 아래에 있다 |
+| 열린 채 끝난 것이 없을 때 | Nothing was left open when the round ended. | Home에서도 같은 문장을 쓴다 |
+| 학습자가 답하기 전에 끝난 마지막 질문 | No reply. The round ended here. | 일찍 끝낸 라운드의 마지막 줄 |
+| 보냈지만 읽히지 않은 채 끝난 말 | Not read. The round ended here. | 그 말을 학습자의 줄로 그대로 싣고 그 아래에 붙인다. 말버릇 밑줄은 긋지 않는다. 숫자가 이 말을 세지 않기 때문이다. 턴이 실패했거나 처리 중에 라운드가 끝난 경우다. "No reply"라고 쓰지 않는다. 말을 보냈기 때문이다 |
+| 화면에 실리기 전에 라운드가 끝난 마지막 질문 | The round ended before this question was shown. | 멈춘 동안 도착한 줄이다. 학습자가 본 적 없는 질문에 "No reply"라고 쓰지 않는다 |
+| 리포트 안의 구간 링크 묶음의 이름 (화면 읽기용) | Sections of this report | |
 
 턴 종류는 리포트에서 "Taken as:" 뒤에 붙인다. 관측은 틀릴 수 있으므로 단정하지 않는다.
 
@@ -85,8 +120,8 @@
 
 | 경우 | 화면 | 비고 |
 |---|---|---|
-| 빈 턴 | No words this turn | 대화록의 `(said nothing)`을 학습자의 말처럼 싣지 않는다 |
-| `observerFailed`인 턴 | Not read | 계산하면 `answered`가 되므로 따로 가린다 |
+| 빈 턴 (`TurnLog`의 `silent`) | No words this turn | 대화록의 `(said nothing)`을 학습자의 말처럼 싣지 않는다 |
+| `observerFailed`인 턴 | Not read | `kind`가 `answered`로 적히므로 따로 가린다 |
 
 시험관의 수는 라이브 화면에 보여 주지 않고, 리포트의 기록에서만 일어난 일로 적는다.
 
@@ -105,19 +140,27 @@
 | `scaffold` | 1단계: Offered two options. 2단계: Offered the start of a sentence |
 | `close` | Ended the round |
 
-원장의 약점 문구는 화면에서 이렇게 옮긴다. 모두 "그 시점에"를 뜻한다. 약점은 지워지지 않으므로
-뒤에 정의하거나 근거를 댔어도 남아 있다([HARNESS_SPEC.md](HARNESS_SPEC.md) 11절 2번).
+원장의 약점은 화면에서 이렇게 옮긴다. 화면은 문구(`note`)를 해석하지 않고 종류(`kind`)로 고른다.
+모두 "그 시점에"를 뜻하고, 기록된 턴 번호를 함께 적는다([HARNESS_SPEC.md](HARNESS_SPEC.md) 4절).
 
-| 원장 | 화면 | 기록되는 때 |
-|---|---|---|
-| `never committed to a one-sentence position` | No one-sentence claim when asked | 입장을 묻는 시도를 다 쓴 때 |
-| `never defined "<term>"` | "<term>": no definition when asked | 정의 단계를 떠난 때 |
-| `offered no concrete support for the position` | No specific evidence when asked | 근거 단계를 떠난 때 |
-| `restates the claim instead of supporting it` | The claim again, 2 turns in a row | 어느 질문에서든 두 번 연달아 되풀이한 때 |
-| `could not answer: <question>` | Stuck 5 turns in a row. The last question: | 그 뒤에 질문을 시험관의 줄로 싣는다. 따옴표 안에 넣지 않는다 |
+| `kind` | 원장의 문구 | 화면 | 뒤에 닫혔으면 덧붙이는 말 |
+|---|---|---|---|
+| `no_claim` | `never committed to a one-sentence position` | No one-sentence claim when asked | Claim stated in turn 6 |
+| `undefined_term` | `never defined "<term>"` | "<term>": no definition when asked | Defined in turn 6 |
+| `no_support` | `offered no concrete support for the position` | No specific evidence when asked | Specific evidence in turn 6 |
+| `restated` | `restates the claim instead of supporting it` | The claim again, 2 turns in a row | 닫히지 않는다 |
+| `unanswered` | `could not answer: <question>` | Stuck 5 turns in a row on this question: | 닫히지 않는다 |
 
-`could not answer:` 뒤의 질문은 원래 질문이 아니라 마지막 스캐폴드 문장이다(명세 11절 4번).
-그래서 "The last question"이라고만 부른다.
+- `unanswered`는 문구 뒤에 그 질문(`question`)을 시험관의 줄로 싣는다. 따옴표 안에 넣지 않는다.
+- 두 문구의 숫자(2, 5)는 reducer의 규칙이다. reducer가 그 수에 이름을 붙여 두지 않아서 `web/lib/copy.ts`의
+  `REPEATS_NOTED`와 `STUCK_TURNS_NOTED`가 들고 있고, `test/web-round.test.ts`가 세션을 돌려 reducer의 동작과
+  같은지 본다. 따옴표 안의 낱말(`term`)은 원장이 옮겨 적은 것이라 학습자가 쓴 글자와 다를 수 있다.
+- 닫힌 항목(`resolvedTurn`이 있는 것)은 "Left open"의 아래쪽에 "Closed later"라는 작은 머리말로 따로
+  묶고, 위의 덧붙이는 말을 붙인다. 열린 채 끝난 것과 섞지 않는다. "closed"는 일어난 일을 적은 말이고
+  잘했다는 뜻으로 꾸미지 않는다.
+- 입장을 끝내 말하지 않아 모션이 대신 선 경우(`thesisHistory`의 `from`이 `motion`)에는 그 문장을
+  "Your claim"으로 싣지 않는다. 그 자리에 "No claim stated. The examiner went on with the motion."이라고
+  적고 모션을 모션으로 보여 준다.
 
 ## 4. 버튼과 상태
 
@@ -133,22 +176,38 @@
 | 실패한 턴 다시 보내기 | Send again |
 | 텍스트로 전환 | Switch to text |
 | 리포트 열기 | Open report |
-| 다시 말하기 | Say it again |
+| 다시 말하기 (리포트의 그 구간의 제목. 누르는 것은 Done이다) | Say it again |
 | 생성 구간 다시 만들기 | Try again |
 | 테마 | Switch to dark, Switch to light |
 | 데이터 | Export my data, Delete this round, Delete all rounds |
+| 삭제를 다시 물을 때 | Keep, Delete |
 
 | 상태 | 문구 |
 |---|---|
 | `connecting` | Connecting the microphone |
-| `examiner_speaking` | Examiner |
+| `examiner_speaking` | Examiner (화자 표시의 화면 읽기용 이름이다. 화면에 보이는 상태 문구는 없고 질문이 그 자리에 있다) |
 | `listening`, `learner_speaking` | Your turn |
 | `thinking` | Reading your turn |
 | `thinking`이 3초를 넘김 | Still reading your turn |
 | `closing` | Round over |
 | `paused` | Paused |
 | 마이크의 이름 (화면 읽기용) | Microphone, on / Microphone, off |
-| 입력란의 이름 (텍스트 모드) | Your answer |
+| 입력란의 이름 (텍스트 모드) | Your answer (`error`에서 입력란이 사라진 뒤 남겨 보여 주는 보낸 말의 라벨로도 쓴다) |
+| `error`에 남은, 보내지 않은 글의 라벨 | Not sent |
+| 라이브 화면의 제목 (화면 읽기용) | Round |
+| 머리의 내비게이션 묶음의 이름 (화면 읽기용) | Main |
+| 검색 결과와 탭에 실리는 설명 | Defend one claim in English. The examiner asks one question at a time. |
+| History의 한 줄 | 5 Dec 2026, 17:30. 8 turns. 1 left open. |
+| Settings의 라운드 수 | 3 rounds kept. |
+| 다시 말하기의 안내 | Answer the question above once more, in 3 sentences at most. The examiner does not reply. |
+| 다시 말한 뒤의 제목과 안내 | Your answer again / The two answers, with the same counts on each. |
+| 두 답의 라벨 | In the round, turn 4 / After the round |
+| Progress의 머리말 | Counts from your rounds, oldest first. A round with no turns is left out. |
+| Progress의 세 숫자 | Words per turn / Flagged per 100 words / Turns taken as an answer, of every 100 |
+| Progress의 표 | Every round. 칸: Round, Started, Words per turn, Flagged per 100 words, Taken as an answer (7 of 8). 말이 없던 라운드의 칸은 No words |
+| Progress의 표 아래 | Word lists do the counting, so some flagged words are not habits. How a turn was taken is the examiner's reading of it. |
+| 차트의 이름 (화면 읽기용) | Words per turn, by round. The table below has every value. |
+| 표를 감싼 영역의 이름 (화면 읽기용) | Every round, as a table |
 
 `thinking`의 문구는 다음 줄이 질문인지 닫는 문장인지 모르는 채로 나온다. 그래서 "next question"이라고
 쓰지 않는다.
@@ -161,17 +220,34 @@
 |---|---|---|
 | `mic_blocked` | The microphone is blocked. Your round is kept. Allow the microphone in the browser's site settings, or switch to text. | Switch to text |
 | `reconnecting` | The connection was lost. Your round is kept. Reconnecting. | Switch to text |
-| `turn_failed` | Your turn did not reach the examiner. Your words are kept. | Send again |
+| `turn_failed` | Your turn did not reach the examiner. Your words are kept. | Send again. Stuck으로 보낸 빈 턴이 실패했으면 둘째 문장을 뺀다. 남아 있다고 할 말이 없다 |
 | `error` | The examiner is not available. The round stops here. Your record so far is kept. | Open report |
 | 침묵이 이어져 멈춤 | No sound for 2 turns. The round is paused. | Resume, Switch to text |
-| 중단된 라운드 | This round stopped at turn 4 of 12. Your record so far is kept. | Open report |
+| 도중에 떠난 라운드 | The round you left stopped at turn 4 of 12. Your record so far is kept. | Open report. 라운드 도중에 다른 화면으로 갔을 때 모든 화면의 위에 싣고, 그 리포트를 열거나 새 라운드를 시작하면 내린다. 다른 라운드의 리포트 위에도 뜨므로 "This round"라고 쓰지 않는다 |
+| 중단된 라운드의 리포트 머리 | This round stopped at turn 4 of 12. | |
+| 직접 쓴 모션이 조건에 맞지 않음 | Write the motion as one statement, without a question mark. | 입력란 아래의 안내가 이 문장으로 바뀌고 포커스가 입력란으로 간다 |
+| 저장소에 없는 리포트를 엶 | This round is not in this browser. Rounds are kept in this browser only. | New round |
+| 라운드가 이 브라우저에만 있다는 안내 | Rounds are kept in this browser only. | History의 머리말. Settings에서는 "Nothing is sent anywhere."를 덧붙인다 |
+| 대역 시험관이라는 표시 | Stand-in examiner: it reads your turns with simple word rules and asks fixed questions. No model is called. | 설정, 라이브, Settings에 싣는다 |
 | 침묵이 막힘으로 넘어간다는 안내 | If you say nothing for 4 seconds, the examiner takes it as stuck. | |
 | 리포트 일부 실패 | Part of the report could not be made. The record below is complete. | Try again |
 | 기록 없음 | No rounds yet. In a round you defend your claim on one motion. The examiner asks one question at a time, about 12 in all. | New round |
-| 저장 실패 | This round could not be saved. Export your data now to keep it. | Export my data |
+| 저장 실패 | The browser did not store your last change. What you see is in this tab only, until it is closed or reloaded. | Export my data. 모든 화면의 위에 싣는다. 남기려던 것이 거부됐을 때도, 지운 것이 저장소에 남았을 때도 같은 문장이어서 라운드가 아니라 변경을 말한다 |
+| 라운드 하나를 지울지 다시 물음 | Delete this round? It cannot be brought back. | Keep, Delete |
+| 전부 지울지 다시 물음 | Delete all 3 rounds kept in this browser? They cannot be brought back. | Keep, Delete. 하나뿐이면 "Delete the 1 round kept in this browser? It cannot be brought back." |
+| 다시 말한 답이 세 문장을 넘게 읽힘 | 3 sentences at most. This reads as 4. | 입력란 아래에 싣는다. 세는 법이 거칠어서 읽힌 수라고 쓴다 |
+| Progress, 라운드가 하나 | One round so far. The charts start with the second. | |
+| Progress, 턴이 있는 라운드가 없음 | None of your rounds has a turn in it. | New round |
+
+"Nothing is sent anywhere"와 대역 시험관의 표시는 지금의 사실을 적은 문장이다. 실제 모델을 붙이면
+(D-026) 턴이 서버로 가므로 두 문장을 그때의 사실로 고친다.
+
+개발용 빌드에만 보이는 것(턴 기록, 대역의 읽기를 바꾸는 도구, 견본 라운드, 상태 모음 페이지, 음성 대역)의 글은
+학습자에게 가는 문구가 아니어서 이 표에 싣지 않는다. 그 글도 금지 문구 검사는 받는다.
 
 "Something went wrong"처럼 무슨 일인지 말하지 않는 문구를 쓰지 않는다.
 문구 안의 숫자(4 seconds, 2 turns, turn 4 of 12)는 설정과 기록에서 가져온다. 글자로 박아 두지 않는다.
+reducer의 규칙에서 오는 숫자는 3절의 약점 표 아래에 적은 대로 테스트가 묶는다.
 
 ## 6. 리포트의 문장
 

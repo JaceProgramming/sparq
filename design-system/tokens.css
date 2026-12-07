@@ -142,6 +142,8 @@
   --mic-size: 4.5rem;
   --button-height: var(--touch-min);
   --strip-border: var(--border-strong);
+  /* A chart is drawn at this width and only ever made smaller, so its labels never grow past the type scale. */
+  --chart-width: 18.75rem;
 }
 
 @media (min-width: 64rem) {

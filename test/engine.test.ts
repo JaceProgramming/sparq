@@ -3,10 +3,11 @@ import { test } from "node:test";
 import { type HarnessConfig, defaultConfig } from "../src/harness/config.ts";
 import { SparSession } from "../src/harness/engine.ts";
 import { check, fallbackLine } from "../src/harness/guards.ts";
-import { LlmFailure } from "../src/harness/llm.ts";
+import { LlmFailure } from "../src/harness/failure.ts";
+import { sessionRecord } from "../src/harness/record.ts";
 import { type Observation, neutralObservation } from "../src/harness/observation.ts";
-import { speechStats } from "../src/harness/stats.ts";
-import { type Brain, type CallMeta, type ObserveInput, type WriteInput, ZERO_USAGE } from "../src/harness/types.ts";
+import { speechMarks, speechStats } from "../src/harness/stats.ts";
+import { type Brain, type CallMeta, type ObserveInput, SILENT_TURN, type WriteInput, ZERO_USAGE } from "../src/harness/types.ts";
 
 const META: CallMeta = { model: "stub", usage: ZERO_USAGE, latencyMs: 0 };
 const STATED: Observation = { ...neutralObservation("stated a position"), stance: "states", thesis: "Remote work hurts creativity" };
@@ -122,8 +123,20 @@ test("an empty turn is silence: no observer call, and the learner is treated as 
   const turn = await s.respond("   ", { silenceMs: 4200 });
   assert.equal(seen.observes.length, 0);
   assert.equal(turn.move.kind, "simplify");
-  assert.equal(turn.userText, "(said nothing)");
+  assert.equal(turn.userText, SILENT_TURN);
+  assert.equal(turn.silent, true);
+  assert.equal(turn.kind, "stuck");
   assert.deepEqual(turn.signals, { silenceMs: 4200 });
+});
+
+test("each turn records how it was taken; the opening line has no turn to take", async () => {
+  const dodge: Observation = { ...neutralObservation("talked about lunch"), addresses_question: "no" };
+  const { s } = session([GOOD], {}, dodge);
+  assert.equal(s.log[0]?.kind, null);
+  assert.equal(s.log[0]?.silent, false);
+  const turn = await s.respond("Lunch was fine.");
+  assert.equal(turn.kind, "evaded");
+  assert.equal(turn.silent, false);
 });
 
 test("the session asks for a final synthesis, closes, and then refuses more turns", async () => {
@@ -144,6 +157,73 @@ test("the models see the ledger and the last two exchanges, not the whole transc
   assert.equal(last?.recent.length, 4);
   assert.equal(last?.recent.at(-1)?.speaker, "examiner");
   assert.equal(last?.userText, "four");
+});
+
+test("a silent turn is a turn with no words: it is not counted as speech", () => {
+  const stats = speechStats(["I think it helps.", "", ""]);
+  assert.equal(stats.turns, 3);
+  assert.equal(stats.silentTurns, 2);
+  assert.equal(stats.words, 4);
+  assert.equal(stats.wordsPerTurn, 4, "words per turn is over the turns that had words");
+  assert.equal(speechStats([""]).wordsPerTurn, 0);
+});
+
+test("the record counts silent turns from the log, so words that look like the silence mark are still words", async () => {
+  const { s } = session([GOOD], { maxTurns: 6 });
+  await s.respond(SILENT_TURN);
+  await s.respond("");
+  const record = sessionRecord(s, { input: "text", startedAt: "a", endedAt: "b" });
+  assert.deepEqual(
+    record.log.slice(1).map((e) => e.silent),
+    [false, true],
+  );
+  assert.equal(record.stats.turns, 2);
+  assert.equal(record.stats.silentTurns, 1, "the log says one turn was silent; the typed one was not");
+  assert.equal(record.stats.words, 2);
+});
+
+test("a word inside a longer flagged phrase is counted once, as the longer phrase", () => {
+  const stats = speechStats(["It is cheaper or something. Something has to change, and things like that."]);
+  assert.deepEqual(Object.fromEntries(stats.crutch), { "or something": 1 });
+  assert.deepEqual(Object.fromEntries(stats.vague), { something: 1, things: 1 });
+});
+
+test("the flagged phrases of a turn come with their positions, in order and without overlap", () => {
+  const text = "Um, I think it is kind of good, or something.";
+  const marks = speechMarks(text);
+  assert.deepEqual(
+    marks.map((m) => [text.slice(m.start, m.end), m.kind]),
+    [
+      ["Um", "crutch"],
+      ["I think", "hedge"],
+      ["kind of", "crutch"],
+      ["good", "vague"],
+      ["or something", "crutch"],
+    ],
+  );
+  assert.deepEqual(speechMarks(""), []);
+});
+
+test("a session record carries what a screen needs and survives a JSON round trip", async () => {
+  const { s } = session([GOOD], { maxTurns: 5 });
+  await s.respond("I think it helps.");
+  await s.respond("");
+  const record = sessionRecord(s, { input: "text", startedAt: "2026-12-07T10:00:00.000Z", endedAt: "2026-12-07T10:04:00.000Z" });
+  assert.equal(record.version, 1);
+  assert.equal(record.motion, "Remote work makes teams less creative.");
+  assert.equal(record.input, "text");
+  assert.equal(record.ended, "stopped", "the harness did not close this round; the learner left it");
+  assert.deepEqual(record.settings, { maxTurns: 5, maxWords: 25, stuckSilenceMs: 4000 });
+  assert.equal(record.stats.turns, 2);
+  assert.equal(record.stats.silentTurns, 1);
+  assert.equal(record.log.length, 3);
+  assert.deepEqual(JSON.parse(JSON.stringify(record)), record);
+});
+
+test("a round the harness closed is recorded as closed", async () => {
+  const { s } = session([GOOD, "What is your position now, in two sentences?", "That is time. We stop here."], { maxTurns: 3 });
+  for (const said of ["I agree.", "Because people talk less.", "It hurts new teams."]) await s.respond(said);
+  assert.equal(sessionRecord(s, { input: "voice", startedAt: "a", endedAt: "b" }).ended, "closed");
 });
 
 test("speech stats count crutch words, hedges and vague words", () => {

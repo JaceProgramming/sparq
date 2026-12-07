@@ -8,8 +8,8 @@
 
 | 명령 | 검사하는 것 |
 |---|---|
-| `npm run typecheck` | 타입. `src`, `eval`, `test`, `scripts` 전체 |
-| `npm test` | 단위 테스트(reducer, guards, engine, 평가 채점), 구조 규칙, 디자인 토큰 |
+| `npm run typecheck` | 타입. `src`, `eval`, `test`, `scripts` 전체, 그리고 `web/`을 그 자신의 설정(`web/tsconfig.check.json`)으로 |
+| `npm test` | 단위 테스트(reducer, guards, engine, 평가 채점, 화면의 상태 기계와 리포트 모델과 대역 두뇌, 고정 기록), 구조 규칙, 디자인 토큰 |
 | `npm run verify:harness` | 개발 하니스: 문서의 경로, 명령, 절 번호가 실제로 있는지, 문서의 용어와 기본값이 코드와 같은지, 규칙과 스킬과 설정의 형식과 배선, 훅이 막을 것을 막고 통과시킬 것을 통과시키는지, 이 게이트가 오프라인인지 |
 | `npm run eval:selftest` | 평가 자체: 완벽한 대역은 1.0, 전부 틀린 대역은 0.0을 받는지 |
 | `npm run check` | 위 넷을 순서대로. **기본 게이트** |

@@ -1,0 +1,726 @@
+{
+  "version": 1,
+  "motion": "Junior developers learn more in a large company than in a small one.",
+  "input": "text",
+  "startedAt": "2026-12-07T07:45:00.000Z",
+  "endedAt": "2026-12-07T07:51:00.000Z",
+  "ended": "stopped",
+  "settings": {
+    "maxTurns": 12,
+    "maxWords": 25,
+    "stuckSilenceMs": 4000
+  },
+  "ledger": {
+    "topic": "Junior developers learn more in a large company than in a small one.",
+    "state": "ASSUMPTION_DRILL",
+    "thesis": "Junior developers learn more in a large company than in a small one.",
+    "thesisHistory": [
+      {
+        "turn": 8,
+        "text": "Junior developers learn more in a large company than in a small one.",
+        "from": "motion"
+      }
+    ],
+    "claims": [],
+    "definitions": [],
+    "vagueQueue": [],
+    "probedTerms": [],
+    "contradictions": [],
+    "weakPoints": [
+      {
+        "kind": "unanswered",
+        "note": "could not answer: What is the one claim you are prepared to defend here?",
+        "turn": 7,
+        "term": null,
+        "question": "What is the one claim you are prepared to defend here?",
+        "resolvedTurn": null
+      },
+      {
+        "kind": "no_claim",
+        "note": "never committed to a one-sentence position",
+        "turn": 8,
+        "term": null,
+        "question": null,
+        "resolvedTurn": null
+      }
+    ],
+    "support": "none",
+    "notes": [
+      {
+        "turn": 1,
+        "summary": "The learner said nothing."
+      },
+      {
+        "turn": 2,
+        "summary": "They said maybe."
+      },
+      {
+        "turn": 3,
+        "summary": "The learner said nothing."
+      },
+      {
+        "turn": 4,
+        "summary": "They said they do not know."
+      },
+      {
+        "turn": 5,
+        "summary": "The learner said nothing."
+      },
+      {
+        "turn": 6,
+        "summary": "The learner said nothing."
+      },
+      {
+        "turn": 7,
+        "summary": "The learner said nothing."
+      },
+      {
+        "turn": 8,
+        "summary": "They said a big company has more people."
+      },
+      {
+        "turn": 9,
+        "summary": "The learner said nothing."
+      }
+    ],
+    "pending": "Try a smaller version: what is one thing you are sure of here?",
+    "asked": "What evidence makes you confident in that claim?",
+    "lastMove": {
+      "kind": "simplify",
+      "pending": "What evidence makes you confident in that claim?"
+    },
+    "finalAsked": false,
+    "counters": {
+      "turn": 9,
+      "lockAttempts": 2,
+      "probes": 0,
+      "drills": 1,
+      "stress": 0,
+      "cycles": 0,
+      "stuckStreak": 1,
+      "evasionStreak": 0,
+      "deflectStreak": 0,
+      "repeatStreak": 0
+    }
+  },
+  "transcript": [
+    {
+      "speaker": "examiner",
+      "text": "Here is the motion: Junior developers learn more in a large company than in a small one. Where do you stand, in one sentence?"
+    },
+    {
+      "speaker": "learner",
+      "text": "(said nothing)"
+    },
+    {
+      "speaker": "examiner",
+      "text": "Try a smaller version: what is one thing you are sure of here?"
+    },
+    {
+      "speaker": "learner",
+      "text": "Um, maybe."
+    },
+    {
+      "speaker": "examiner",
+      "text": "What is the one claim you are prepared to defend here?"
+    },
+    {
+      "speaker": "learner",
+      "text": "(said nothing)"
+    },
+    {
+      "speaker": "examiner",
+      "text": "Try a smaller version: what is one thing you are sure of here?"
+    },
+    {
+      "speaker": "learner",
+      "text": "I don't know."
+    },
+    {
+      "speaker": "examiner",
+      "text": "Which matters more to your position: what it costs, or who it affects?"
+    },
+    {
+      "speaker": "learner",
+      "text": "(said nothing)"
+    },
+    {
+      "speaker": "examiner",
+      "text": "Can you finish this sentence: \"The main reason is...\"?"
+    },
+    {
+      "speaker": "learner",
+      "text": "(said nothing)"
+    },
+    {
+      "speaker": "examiner",
+      "text": "Can you finish this sentence: \"The main reason is...\"?"
+    },
+    {
+      "speaker": "learner",
+      "text": "(said nothing)"
+    },
+    {
+      "speaker": "examiner",
+      "text": "What is the one claim you are prepared to defend here?"
+    },
+    {
+      "speaker": "learner",
+      "text": "Big company. More people."
+    },
+    {
+      "speaker": "examiner",
+      "text": "What evidence makes you confident in that claim?"
+    },
+    {
+      "speaker": "learner",
+      "text": "(said nothing)"
+    },
+    {
+      "speaker": "examiner",
+      "text": "Try a smaller version: what is one thing you are sure of here?"
+    }
+  ],
+  "log": [
+    {
+      "turn": 0,
+      "stateBefore": "CLAIM_LOCK",
+      "stateAfter": "CLAIM_LOCK",
+      "userText": null,
+      "silent": false,
+      "kind": null,
+      "signals": {},
+      "observation": null,
+      "observerFailed": false,
+      "move": {
+        "kind": "open"
+      },
+      "draft": "Here is the motion: Junior developers learn more in a large company than in a small one. Where do you stand, in one sentence?",
+      "final": "Here is the motion: Junior developers learn more in a large company than in a small one. Where do you stand, in one sentence?",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 0,
+        "write": 0,
+        "rewrite": 0,
+        "total": 0
+      },
+      "calls": []
+    },
+    {
+      "turn": 1,
+      "stateBefore": "CLAIM_LOCK",
+      "stateAfter": "CLAIM_LOCK",
+      "userText": "(said nothing)",
+      "silent": true,
+      "kind": "stuck",
+      "signals": {},
+      "observation": {
+        "summary": "The learner said nothing.",
+        "addresses_question": "no",
+        "engagement": "stuck",
+        "asks_examiner_opinion": false,
+        "repeats_without_new_support": false,
+        "stance": "none",
+        "thesis": null,
+        "support": "none",
+        "vague_terms": [],
+        "resolved_terms": [],
+        "new_claims": [],
+        "contradiction": null
+      },
+      "observerFailed": false,
+      "move": {
+        "kind": "simplify",
+        "pending": "Here is the motion: Junior developers learn more in a large company than in a small one. Where do you stand, in one sentence?"
+      },
+      "draft": "Try a smaller version: what is one thing you are sure of here?",
+      "final": "Try a smaller version: what is one thing you are sure of here?",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 0,
+        "write": 380,
+        "rewrite": 0,
+        "total": 380
+      },
+      "calls": [
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "writer"
+        }
+      ]
+    },
+    {
+      "turn": 2,
+      "stateBefore": "CLAIM_LOCK",
+      "stateAfter": "CLAIM_LOCK",
+      "userText": "Um, maybe.",
+      "silent": false,
+      "kind": "answered",
+      "signals": {},
+      "observation": {
+        "summary": "They said maybe.",
+        "addresses_question": "yes",
+        "engagement": "engaged",
+        "asks_examiner_opinion": false,
+        "repeats_without_new_support": false,
+        "stance": "none",
+        "thesis": null,
+        "support": "none",
+        "vague_terms": [],
+        "resolved_terms": [],
+        "new_claims": [],
+        "contradiction": null
+      },
+      "observerFailed": false,
+      "move": {
+        "kind": "lock_claim",
+        "attempt": 1
+      },
+      "draft": "What is the one claim you are prepared to defend here?",
+      "final": "What is the one claim you are prepared to defend here?",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 420,
+        "write": 380,
+        "rewrite": 0,
+        "total": 800
+      },
+      "calls": [
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "observer"
+        },
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "writer"
+        }
+      ]
+    },
+    {
+      "turn": 3,
+      "stateBefore": "CLAIM_LOCK",
+      "stateAfter": "CLAIM_LOCK",
+      "userText": "(said nothing)",
+      "silent": true,
+      "kind": "stuck",
+      "signals": {},
+      "observation": {
+        "summary": "The learner said nothing.",
+        "addresses_question": "no",
+        "engagement": "stuck",
+        "asks_examiner_opinion": false,
+        "repeats_without_new_support": false,
+        "stance": "none",
+        "thesis": null,
+        "support": "none",
+        "vague_terms": [],
+        "resolved_terms": [],
+        "new_claims": [],
+        "contradiction": null
+      },
+      "observerFailed": false,
+      "move": {
+        "kind": "simplify",
+        "pending": "What is the one claim you are prepared to defend here?"
+      },
+      "draft": "Try a smaller version: what is one thing you are sure of here?",
+      "final": "Try a smaller version: what is one thing you are sure of here?",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 0,
+        "write": 380,
+        "rewrite": 0,
+        "total": 380
+      },
+      "calls": [
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "writer"
+        }
+      ]
+    },
+    {
+      "turn": 4,
+      "stateBefore": "CLAIM_LOCK",
+      "stateAfter": "CLAIM_LOCK",
+      "userText": "I don't know.",
+      "silent": false,
+      "kind": "stuck",
+      "signals": {},
+      "observation": {
+        "summary": "They said they do not know.",
+        "addresses_question": "no",
+        "engagement": "stuck",
+        "asks_examiner_opinion": false,
+        "repeats_without_new_support": false,
+        "stance": "none",
+        "thesis": null,
+        "support": "none",
+        "vague_terms": [],
+        "resolved_terms": [],
+        "new_claims": [],
+        "contradiction": null
+      },
+      "observerFailed": false,
+      "move": {
+        "kind": "scaffold",
+        "level": 1,
+        "pending": "Try a smaller version: what is one thing you are sure of here?"
+      },
+      "draft": "Which matters more to your position: what it costs, or who it affects?",
+      "final": "Which matters more to your position: what it costs, or who it affects?",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 420,
+        "write": 380,
+        "rewrite": 0,
+        "total": 800
+      },
+      "calls": [
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "observer"
+        },
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "writer"
+        }
+      ]
+    },
+    {
+      "turn": 5,
+      "stateBefore": "CLAIM_LOCK",
+      "stateAfter": "CLAIM_LOCK",
+      "userText": "(said nothing)",
+      "silent": true,
+      "kind": "stuck",
+      "signals": {},
+      "observation": {
+        "summary": "The learner said nothing.",
+        "addresses_question": "no",
+        "engagement": "stuck",
+        "asks_examiner_opinion": false,
+        "repeats_without_new_support": false,
+        "stance": "none",
+        "thesis": null,
+        "support": "none",
+        "vague_terms": [],
+        "resolved_terms": [],
+        "new_claims": [],
+        "contradiction": null
+      },
+      "observerFailed": false,
+      "move": {
+        "kind": "scaffold",
+        "level": 2,
+        "pending": "Which matters more to your position: what it costs, or who it affects?"
+      },
+      "draft": "Can you finish this sentence: \"The main reason is...\"?",
+      "final": "Can you finish this sentence: \"The main reason is...\"?",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 0,
+        "write": 380,
+        "rewrite": 0,
+        "total": 380
+      },
+      "calls": [
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "writer"
+        }
+      ]
+    },
+    {
+      "turn": 6,
+      "stateBefore": "CLAIM_LOCK",
+      "stateAfter": "CLAIM_LOCK",
+      "userText": "(said nothing)",
+      "silent": true,
+      "kind": "stuck",
+      "signals": {},
+      "observation": {
+        "summary": "The learner said nothing.",
+        "addresses_question": "no",
+        "engagement": "stuck",
+        "asks_examiner_opinion": false,
+        "repeats_without_new_support": false,
+        "stance": "none",
+        "thesis": null,
+        "support": "none",
+        "vague_terms": [],
+        "resolved_terms": [],
+        "new_claims": [],
+        "contradiction": null
+      },
+      "observerFailed": false,
+      "move": {
+        "kind": "scaffold",
+        "level": 2,
+        "pending": "Can you finish this sentence: \"The main reason is...\"?"
+      },
+      "draft": "Can you finish this sentence: \"The main reason is...\"?",
+      "final": "Can you finish this sentence: \"The main reason is...\"?",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 0,
+        "write": 380,
+        "rewrite": 0,
+        "total": 380
+      },
+      "calls": [
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "writer"
+        }
+      ]
+    },
+    {
+      "turn": 7,
+      "stateBefore": "CLAIM_LOCK",
+      "stateAfter": "CLAIM_LOCK",
+      "userText": "(said nothing)",
+      "silent": true,
+      "kind": "stuck",
+      "signals": {},
+      "observation": {
+        "summary": "The learner said nothing.",
+        "addresses_question": "no",
+        "engagement": "stuck",
+        "asks_examiner_opinion": false,
+        "repeats_without_new_support": false,
+        "stance": "none",
+        "thesis": null,
+        "support": "none",
+        "vague_terms": [],
+        "resolved_terms": [],
+        "new_claims": [],
+        "contradiction": null
+      },
+      "observerFailed": false,
+      "move": {
+        "kind": "lock_claim",
+        "attempt": 2
+      },
+      "draft": "What is the one claim you are prepared to defend here?",
+      "final": "What is the one claim you are prepared to defend here?",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 0,
+        "write": 380,
+        "rewrite": 0,
+        "total": 380
+      },
+      "calls": [
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "writer"
+        }
+      ]
+    },
+    {
+      "turn": 8,
+      "stateBefore": "CLAIM_LOCK",
+      "stateAfter": "ASSUMPTION_DRILL",
+      "userText": "Big company. More people.",
+      "silent": false,
+      "kind": "answered",
+      "signals": {},
+      "observation": {
+        "summary": "They said a big company has more people.",
+        "addresses_question": "yes",
+        "engagement": "engaged",
+        "asks_examiner_opinion": false,
+        "repeats_without_new_support": false,
+        "stance": "none",
+        "thesis": null,
+        "support": "none",
+        "vague_terms": [],
+        "resolved_terms": [],
+        "new_claims": [],
+        "contradiction": null
+      },
+      "observerFailed": false,
+      "move": {
+        "kind": "drill_assumption",
+        "attempt": 1
+      },
+      "draft": "What evidence makes you confident in that claim?",
+      "final": "What evidence makes you confident in that claim?",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 420,
+        "write": 380,
+        "rewrite": 0,
+        "total": 800
+      },
+      "calls": [
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "observer"
+        },
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "writer"
+        }
+      ]
+    },
+    {
+      "turn": 9,
+      "stateBefore": "ASSUMPTION_DRILL",
+      "stateAfter": "ASSUMPTION_DRILL",
+      "userText": "(said nothing)",
+      "silent": true,
+      "kind": "stuck",
+      "signals": {},
+      "observation": {
+        "summary": "The learner said nothing.",
+        "addresses_question": "no",
+        "engagement": "stuck",
+        "asks_examiner_opinion": false,
+        "repeats_without_new_support": false,
+        "stance": "none",
+        "thesis": null,
+        "support": "none",
+        "vague_terms": [],
+        "resolved_terms": [],
+        "new_claims": [],
+        "contradiction": null
+      },
+      "observerFailed": false,
+      "move": {
+        "kind": "simplify",
+        "pending": "What evidence makes you confident in that claim?"
+      },
+      "draft": "Try a smaller version: what is one thing you are sure of here?",
+      "final": "Try a smaller version: what is one thing you are sure of here?",
+      "draftViolations": [],
+      "repair": "none",
+      "ms": {
+        "observe": 0,
+        "write": 380,
+        "rewrite": 0,
+        "total": 380
+      },
+      "calls": [
+        {
+          "model": "fixture",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          },
+          "latencyMs": 0,
+          "role": "writer"
+        }
+      ]
+    }
+  ],
+  "stats": {
+    "turns": 9,
+    "silentTurns": 6,
+    "words": 9,
+    "wordsPerTurn": 3,
+    "crutch": [
+      [
+        "um",
+        1
+      ]
+    ],
+    "hedge": [
+      [
+        "maybe",
+        1
+      ]
+    ],
+    "vague": [],
+    "flaggedPer100": 22.22222222222222
+  }
+}

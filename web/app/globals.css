@@ -1,0 +1,24 @@
+@layer theme, base, components, utilities;
+@import "./theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "../../design-system/tokens.css";
+@import "./ui.css" layer(components);
+
+@layer base {
+  html {
+    background: var(--color-paper);
+  }
+  body {
+    min-height: 100dvh;
+    background: var(--color-paper);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--leading-body);
+  }
+  :focus-visible {
+    outline: var(--border-strong) solid var(--color-focus);
+    outline-offset: var(--border-strong);
+  }
+}

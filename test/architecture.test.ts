@@ -151,7 +151,85 @@ test("the Anthropic SDK is imported in llm.ts and the entry points only", () => 
   assert.deepEqual(users, SDK_FILES, "model calls go through src/harness/llm.ts; see docs/ARCHITECTURE.md section 3");
 });
 
-const MODEL_ID_FILES = ["eval/judge.ts", "eval/sim-user.ts", "eval/summarize.ts", "src/cli/doctor.ts", "src/harness/config.ts"];
+/** Everything a file loads when it runs: itself, the files it imports and theirs, and the packages they name. Type-only imports load nothing. */
+function loaded(start: string): { files: string[]; packages: string[] } {
+  const files = new Set<string>([start]);
+  const packages = new Set<string>();
+  const queue: string[] = [start];
+  for (let file: string | undefined = queue.shift(); file !== undefined; file = queue.shift()) {
+    for (const i of imports(file)) {
+      if (i.typeOnly) continue;
+      if (!i.from.startsWith(".")) {
+        packages.add(i.from);
+        continue;
+      }
+      const to: string = relative(root, resolve(join(root, dirname(file)), i.from));
+      if (!files.has(to)) {
+        files.add(to);
+        queue.push(to);
+      }
+    }
+  }
+  return { files: [...files].sort(), packages: [...packages].sort() };
+}
+
+/** What a screen loads to run a round and to read its record. */
+const RUNS_IN_A_BROWSER = ["src/harness/engine.ts", "src/harness/record.ts", "src/harness/stats.ts"];
+
+test("a session and its record load no SDK and nothing from Node, so a browser can run them", () => {
+  // The walk itself: it has to see the SDK where the SDK is, and Node where Node is.
+  assert.ok(loaded("src/harness/brain.ts").packages.includes("@anthropic-ai/sdk"), "the walk does not follow brain.ts into llm.ts");
+  assert.ok(loaded("src/cli/spar.ts").packages.includes("node:fs"), "the walk does not see Node's own modules");
+
+  for (const start of RUNS_IN_A_BROWSER) {
+    const { files, packages } = loaded(start);
+    const others = packages.filter((name) => name !== "zod");
+    assert.deepEqual(others, [], `${start} loads ${others.join(", ")} through ${files.join(", ")}; see docs/ARCHITECTURE.md section 3`);
+    for (const file of files) {
+      const node = /\b(?:process|Buffer|__dirname|__filename)\b|\brequire\(/.exec(code(file))?.[0];
+      assert.equal(node, undefined, `${file} uses ${node}, which a browser does not have`);
+    }
+  }
+});
+
+/** The app's own source: pages, components and their logic. Not what is installed or built beside them. */
+function screenSources(): string[] {
+  const out: string[] = [];
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name === "node_modules" || entry.name.startsWith(".")) continue;
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (/\.tsx?$/.test(entry.name) && !entry.name.endsWith(".d.ts")) out.push(relative(root, path));
+    }
+  };
+  for (const dir of ["web/app", "web/components", "web/lib"]) walk(join(root, dir));
+  return out.sort();
+}
+
+test("the screens load no SDK, no model call, nothing from Node, the CLI or the eval", () => {
+  // A page is sent to the browser with everything it loads. A key, or code that expects one, must not be among it.
+  const screens = screenSources();
+  assert.ok(screens.includes("web/app/round/use-round.ts") && screens.includes("web/components/report-view.tsx"), "the walk does not find the screens");
+  for (const start of screens) {
+    const { files, packages } = loaded(start);
+    const kept = packages.filter((name) => name.startsWith("@anthropic-ai/") || name.startsWith("node:"));
+    assert.deepEqual(kept, [], `${start} loads ${kept.join(", ")}; see docs/ARCHITECTURE.md section 3`);
+    const reached = files.filter((file) => /^(?:eval|src\/cli|test|scripts)\//.test(file) || ["src/harness/llm.ts", "src/harness/brain.ts"].includes(file));
+    assert.deepEqual(reached, [], `${start} loads ${reached.join(", ")}; a screen uses the session, its record and the fixed lines, and a stand-in for the model`);
+  }
+});
+
+test("every script that starts Next switches its usage reporting off", () => {
+  // docs/SECURITY_PRIVACY.md, section 3: nothing leaves this machine because a screen was opened or built.
+  const scripts = (JSON.parse(read("web/package.json")) as { scripts: Record<string, string> }).scripts;
+  const starts = Object.entries(scripts).filter(([, command]) => /\bnext\b/.test(command));
+  assert.ok(starts.length >= 2, "web/package.json has no script that starts Next");
+  const reporting = starts.filter(([, command]) => !command.startsWith("NEXT_TELEMETRY_DISABLED=1 ")).map(([name]) => name);
+  assert.deepEqual(reporting, [], "start these scripts with NEXT_TELEMETRY_DISABLED=1");
+});
+
+const MODEL_ID_FILES =["eval/judge.ts", "eval/sim-user.ts", "eval/summarize.ts", "src/cli/doctor.ts", "src/harness/config.ts"];
 
 test("model ids are written in the config files only", () => {
   const users = sources("src", "eval").filter((file) => /["'`]claude-[a-z]+-\d/.test(code(file)));

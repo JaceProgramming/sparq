@@ -32,6 +32,35 @@ export type Support = "none" | "anecdote" | "concrete";
 /** What a learner turn did with the question it was asked. */
 export type TurnKind = "answered" | "evaded" | "asked_back" | "stuck" | "repeated";
 
+/**
+ * What a learner turn with no words in it is written as, in the transcript and
+ * in the turn log. It is the harness's mark, not something the learner said:
+ * nothing counts it as speech.
+ */
+export const SILENT_TURN = "(said nothing)";
+
+/** What kind of thing the learner did not do. */
+export type WeakKind = "no_claim" | "undefined_term" | "no_support" | "restated" | "unanswered";
+
+/**
+ * Something the learner had not done by a given turn. It stays in the ledger
+ * when they later do it; `resolvedTurn` then says when. A report shows open
+ * points as open and says of the others when they were closed.
+ */
+export interface WeakPoint {
+  kind: WeakKind;
+  /** The sentence the harness writes for it. */
+  note: string;
+  /** The learner turn at which it was recorded. */
+  turn: number;
+  /** The word that was not defined. Null for the other kinds. */
+  term: string | null;
+  /** The question that went unanswered. Null for the other kinds. */
+  question: string | null;
+  /** The learner turn at which they did it after all, or null while it is open. */
+  resolvedTurn: number | null;
+}
+
 export interface Claim {
   id: string;
   text: string;
@@ -71,21 +100,32 @@ export interface Ledger {
   topic: string;
   state: State;
   thesis: string | null;
-  thesisHistory: { turn: number; text: string }[];
+  /**
+   * Each position the round examined. `from` is "learner" when they stated it,
+   * and "motion" when they never committed and the motion stood in for it.
+   */
+  thesisHistory: { turn: number; text: string; from: "learner" | "motion" }[];
   claims: Claim[];
   definitions: { term: string; meaning: string; turn: number }[];
   /** Load-bearing terms the learner used and has not pinned down. */
   vagueQueue: string[];
   probedTerms: string[];
   contradictions: Contradiction[];
-  /** Things the learner failed to do. Ammunition for stress tests and for the session report. */
-  weakPoints: string[];
+  /** Things the learner had not done when the drill moved on. Material for the session report. */
+  weakPoints: WeakPoint[];
   /** Best support seen in the current cycle. */
   support: Support;
   /** One-line summary of each learner turn. */
   notes: { turn: number; summary: string }[];
   /** The question that is on the table. Interrupts re-ask this one. */
   pending: string | null;
+  /**
+   * The last question put by a move that is not an interrupt: a probe's, or
+   * the opening's. Help for a stuck learner (a smaller question, a choice, a
+   * sentence to finish) replaces `pending` but not this, so the ledger still
+   * knows which question the help was for.
+   */
+  asked: string | null;
   lastMove: Move | null;
   finalAsked: boolean;
   counters: Counters;
