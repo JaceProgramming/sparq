@@ -8,14 +8,14 @@ import type { InputMode } from "../../lib/round-machine.ts";
 
 const OWN = "own";
 
-/** Before a round: the motion and the length. A text round is the only kind there is so far. */
+/** Before a round: the motion, the length and the input. A text round is the only kind there is so far. */
 export function Setup({
   defaultTurns,
   voiceStandIn,
   onStart,
 }: {
   defaultTurns: number;
-  /** Development only: offer the voice stand-in. A learner is offered text alone, so there is nothing to choose and no choice is drawn. */
+  /** Development only: offer the voice stand-in. A learner is told the round is typed: there is nothing to choose, so no choice is drawn. */
   voiceStandIn: boolean;
   onStart: (motion: string, turns: number, input: InputMode) => void;
 }) {
@@ -110,7 +110,12 @@ export function Setup({
             </label>
           </fieldset>
         </Row>
-      ) : null}
+      ) : (
+        <Row ruled>
+          <p className="label">Input</p>
+          <p className="noted">Text. You type each answer.</p>
+        </Row>
+      )}
 
       <Row ruled>
         <button className="btn btn--primary" type="submit">

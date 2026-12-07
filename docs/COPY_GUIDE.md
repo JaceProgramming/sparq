@@ -66,6 +66,7 @@
 | 모션 고르기 | Motion, Write your own motion, Your motion | |
 | 직접 쓴 모션의 조건 | One statement, without a question mark. | 입력란 아래에 늘 보인다 |
 | 턴 수 | Turns (설정), Turns in a new round (Settings) | 숫자만 고른다 |
+| 입력 방식 (설정) | Input, 그 아래에 "Text. You type each answer." | 음성이 생기기 전에는 고를 것이 없으므로 선택지가 아니라 한 줄로 싣는다. 음성을 약속하는 말을 넣지 않는다 |
 | Home의 지난 라운드 | From your last round | 그 아래에 Motion과 One thing for next time |
 | Settings의 묶음 | Theme, Your rounds, Examiner | 테마의 지금 값: "The dark theme is on." |
 
