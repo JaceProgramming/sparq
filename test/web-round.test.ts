@@ -12,7 +12,7 @@ import { MIN_TURNS, MOTIONS, TURN_CHOICES, motionProblem } from "../web/lib/moti
 import { addRound, clearLeft, getRounds, leftRound, unsentWords } from "../web/lib/rounds.ts";
 import { type Phase, type RoundEvent, type RoundView, SILENT_TURNS_BEFORE_PAUSE, initialView, transition } from "../web/lib/round-machine.ts";
 import { StandInBrain, StandInFailure, read, standInPlan } from "../web/lib/standin-brain.ts";
-import { clockText, heardKey, speakingMs } from "../web/lib/voice-standin.ts";
+import { clockText, heardKey, micIsOn, speakingMs } from "../web/lib/voice-standin.ts";
 
 /** Play events from a view. Returns the last view and every effect on the way. */
 function play(view: RoundView, events: RoundEvent[]) {
@@ -401,16 +401,28 @@ test("the stand-in reads a first full sentence as the claim, and a few words as 
   assert.equal(seen("It depends.").thesis, null);
 });
 
-test("the stand-in's word rules: stuck, asking for a view, changing the subject, saying the same again", () => {
+test("the stand-in's word rules: stuck, asking for a view, changing the subject", () => {
   assert.equal(turnKind(seen("I don't know."), "ASSUMPTION_DRILL"), "stuck");
   assert.equal(turnKind(seen("What do you think about it?", withClaim), "ASSUMPTION_DRILL"), "asked_back");
   assert.equal(turnKind(seen("Let's talk about something else.", withClaim), "ASSUMPTION_DRILL"), "evaded");
-  const again = seen("Remote teams share fewer ideas!", withClaim, [{ speaker: "learner", text: "remote teams share fewer ideas" }]);
-  assert.equal(turnKind(again, "ASSUMPTION_DRILL"), "repeated");
-  // The same short answer to two different questions is two answers, not the claim said again.
-  for (const short of ["Yes.", "No.", "It depends."]) {
-    assert.equal(turnKind(seen(short, withClaim, [{ speaker: "learner", text: short }]), "ASSUMPTION_DRILL"), "answered", short);
+});
+
+test("the stand-in never decides by itself that a claim was only said again", () => {
+  // The harness asks some fixed questions twice running, and one of them asks for the position again. The same
+  // words twice can be the answer both times, and the stand-in cannot tell which question is on the table.
+  const said = ["Remote teams share fewer ideas.", "Yes, I think so.", "It depends on the team.", "Yes.", "Yes . . ."];
+  for (const text of said) {
+    assert.equal(turnKind(seen(text, withClaim, [{ speaker: "learner", text }]), "ASSUMPTION_DRILL"), "answered", text);
   }
+  // It is read that way only when the person at the dev panel says so.
+  const forced = read({ ledger: withClaim, userText: "Remote teams share fewer ideas.", recent: [] }, "claim_again");
+  assert.equal(turnKind(forced, "ASSUMPTION_DRILL"), "repeated");
+});
+
+test("the stand-in's microphone is off only for the question it was switched off on", () => {
+  assert.equal(micIsOn(null, 1), true);
+  assert.equal(micIsOn(1, 1), false);
+  assert.equal(micIsOn(1, 2), true, "a new question brings it back on");
 });
 
 test("the stand-in does not take a hesitant opening or a passing word for a turn that did not answer", () => {

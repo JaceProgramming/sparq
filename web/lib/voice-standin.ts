@@ -26,6 +26,11 @@ export function clockText(ms: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
+/** The microphone is on unless the learner switched it off on this question. A new question brings it back on. */
+export function micIsOn(offAtLine: number | null, lineNo: number): boolean {
+  return offAtLine !== lineNo;
+}
+
 /**
  * What one key press is in a voice round whose speech is typed: the event for
  * the round machine, if the key is one, and the words heard so far. Enter ends

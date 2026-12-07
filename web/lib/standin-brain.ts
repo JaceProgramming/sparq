@@ -36,11 +36,7 @@ const REVISES = /\b(?:i\s+(?:take\s+that\s+back|change\s+my\s+(?:mind|claim|posi
 /** Words a claim often leans on without saying what they mean. The first one found is asked about. */
 const LOOSE = ["creative", "efficient", "productive", "effective", "fair", "successful", "better", "worse", "important", "quality", "healthy", "flexible", "innovative"];
 
-/** Fewer words than this cannot be a claim said again. */
-const REPEAT_AT_LEAST_WORDS = 4;
-
 const words = (text: string) => text.trim().split(/\s+/).filter(Boolean);
-const same = (a: string, b: string) => a.trim().toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "") === b.trim().toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "");
 
 /** The first sentence of a turn, cut to a length a ledger line can hold. */
 function firstSentence(text: string): string {
@@ -49,11 +45,10 @@ function firstSentence(text: string): string {
 }
 
 /** What the word rules make of one turn. Exported for its tests. */
-export function read({ ledger, userText, recent }: ObserveInput, reading: Reading = "auto"): Observation {
+export function read({ ledger, userText }: ObserveInput, reading: Reading = "auto"): Observation {
   const text = userText.trim();
   const base = neutralObservation(firstSentence(text));
   const count = words(text).length;
-  const lastSaid = recent.filter((e) => e.speaker === "learner").at(-1)?.text ?? "";
 
   const forced = reading !== "auto";
   if (reading === "not_an_answer") return { ...base, addresses_question: "no" };
@@ -66,8 +61,8 @@ export function read({ ledger, userText, recent }: ObserveInput, reading: Readin
     if (STUCK.test(bare)) return { ...base, engagement: "stuck", addresses_question: "no", stance: "none" };
     if (ASKS_VIEW.test(bare)) return { ...base, asks_examiner_opinion: true };
     if (CHANGES_SUBJECT.test(bare)) return { ...base, addresses_question: "no" };
-    // A whole sentence said again is the claim again. "Yes." twice is two answers to two questions.
-    if (ledger.thesis !== null && lastSaid !== "" && count >= REPEAT_AT_LEAST_WORDS && same(text, lastSaid)) return { ...base, repeats_without_new_support: true };
+    // No rule reads a turn as the claim said again. The same words twice can be the answer both times (the harness
+    // asks some questions twice, and one asks for the position again), so only the dev panel can say so.
   }
 
   const obs: Observation = { ...base };

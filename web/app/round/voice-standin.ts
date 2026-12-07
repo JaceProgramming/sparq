@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { VoiceFacts } from "../../components/live-view.tsx";
 import type { RoundEvent, RoundView } from "../../lib/round-machine.ts";
-import { clockText, heardKey, speakingMs } from "../../lib/voice-standin.ts";
+import { clockText, heardKey, micIsOn, speakingMs } from "../../lib/voice-standin.ts";
 
 /** Typing in one of these is typing, not speech. */
 const FIELDS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
@@ -30,21 +30,18 @@ export function useVoiceStandIn({
   onHeard: (text: string) => void;
   silenceMs: number;
 }): VoiceFacts | undefined {
-  const [micOn, setMicOn] = useState(true);
+  // The question the learner switched the microphone off on, if they did.
+  const [micOffAt, setMicOffAt] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const voice = view.input === "voice";
   const { phase, line, lineNo } = view;
+  const micOn = micIsOn(micOffAt, lineNo);
 
   // The latest values, for the key listener, which is attached once.
   const now = useRef({ view, heard, micOn, dispatch, onHeard });
   useEffect(() => {
     now.current = { view, heard, micOn, dispatch, onHeard };
   });
-
-  // The microphone comes on with each new question; the learner's switch lasts for one turn.
-  useEffect(() => {
-    setMicOn(true);
-  }, [lineNo]);
 
   // The examiner's voice: the line is spoken after a while, unless the learner speaks over it first.
   useEffect(() => {
@@ -94,5 +91,5 @@ export function useVoiceStandIn({
   }, [voice]);
 
   if (!voice) return undefined;
-  return { micOn, clock: clockText(elapsed), onMic: () => setMicOn((on) => !on) };
+  return { micOn, clock: clockText(elapsed), onMic: () => setMicOffAt((at) => (at === lineNo ? null : lineNo)) };
 }
