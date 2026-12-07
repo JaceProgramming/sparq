@@ -4,7 +4,7 @@ import { SCRIPTS, build } from "../scripts/make-fixtures.ts";
 import { fallbackLine } from "../src/harness/guards.ts";
 import type { SessionRecord } from "../src/harness/record.ts";
 import type { Move, TurnKind, WeakPoint } from "../src/harness/types.ts";
-import { NO_WORDS, NOT_READ, TAKEN_AS, closedLabel, moveLabel, weakLabel } from "../web/lib/copy.ts";
+import { NO_WORDS, NOT_READ, SENT_NOT_READ, TAKEN_AS, closedLabel, moveLabel, weakLabel } from "../web/lib/copy.ts";
 import { buildReport, segments, summarize } from "../web/lib/report-model.ts";
 
 const fixture = async (name: string): Promise<SessionRecord> => {
@@ -144,6 +144,55 @@ test("counts are the record's counts, and a history line is drawn from the same 
   const fillers = report.counts.tallies[0];
   assert.equal(fillers?.total, normal.stats.crutch.reduce((sum, [, n]) => sum + n, 0));
   assert.deepEqual(summarize(normal), { motion: normal.motion, startedAt: normal.startedAt, turns: 8, open: 1 });
+});
+
+test("words that were sent and never read are shown as sent and not read, never as no reply", async () => {
+  const quiet = await fixture("quiet");
+  const words = "Um, a large company has more people to learn from.";
+  const report = buildReport(quiet, words);
+  const last = report.record.at(-1);
+  assert.equal(last?.turn, 10);
+  assert.equal(last?.learner?.segments.map((s) => s.text).join(""), words, "the words are the learner's, letter for letter");
+  assert.equal(last?.learner?.silent, false);
+  assert.equal(last?.learner?.taken, SENT_NOT_READ);
+  assert.equal(last?.learner?.segments[0]?.mark, "crutch", "flagged like any other turn in the record");
+  assert.equal(report.counts.words, buildReport(quiet).counts.words, "the counts are the record's and do not take in a turn the harness never had");
+
+  for (const none of [null, undefined, "", "   "]) assert.equal(buildReport(quiet, none).record.at(-1)?.learner, null);
+  const closed = await fixture("normal");
+  assert.deepEqual(buildReport(closed, words).record, buildReport(closed).record, "a round that reached its closing line has no question left to hang words on");
+});
+
+test("the report and the history line agree on what was left open when the ledger holds two entries for one thing", async () => {
+  const normal = await fixture("normal");
+  const point = (kind: WeakPoint["kind"], turn: number, extra: Partial<WeakPoint> = {}): WeakPoint => ({ kind, note: "", turn, term: null, question: null, resolvedTurn: null, ...extra });
+  const question = 'What exactly do you mean by "good ideas"?';
+  const record: SessionRecord = { ...normal, ledger: { ...normal.ledger, weakPoints: [point("no_support", 3), point("unanswered", 6, { question }), point("undefined_term", 6, { term: "good ideas" })] } };
+  const report = buildReport(record);
+  assert.deepEqual(
+    report.open.map((item) => item.kind),
+    ["no_support", "unanswered"],
+  );
+  assert.equal(report.open.length, summarize(record).open);
+  assert.equal(report.next?.item.kind, "unanswered");
+  assert.equal(report.next?.question, question);
+});
+
+test("the turns are counted under every way a turn can be taken, so a new kind cannot go missing from the report", async () => {
+  const normal = await fixture("normal");
+  const kinds = Object.keys(TAKEN_AS) as TurnKind[];
+  assert.ok(kinds.length < normal.log.length - 1, "the fixture has too few turns to give one to each kind");
+  // One turn taken each way, and one the observer could not read. A row with nothing to count is left out.
+  const log = normal.log.map((entry, index) => {
+    const kind = kinds[index - 1];
+    if (kind) return { ...entry, kind, observerFailed: false };
+    return index === kinds.length + 1 ? { ...entry, kind: "answered" as const, observerFailed: true } : entry;
+  });
+  const rows = buildReport({ ...normal, log }).distribution;
+  assert.deepEqual(
+    rows.filter((row) => row.count > 0).map((row) => row.label),
+    [...kinds.map((kind) => TAKEN_AS[kind]), NOT_READ],
+  );
 });
 
 test("a question the learner stuck on about a word counts once in the history line, though the ledger holds two entries for it", async () => {

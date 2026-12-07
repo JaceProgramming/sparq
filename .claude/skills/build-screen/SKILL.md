@@ -68,6 +68,16 @@ description: "Sparq의 화면을 만들거나 고칠 때 쓰는 절차: 라운�
 
 테스트는 겹침과 넘침을 잡지 못한다. 헤드리스 Chrome으로 찍고 그 이미지를 읽는다.
 
+`web/`의 화면은 `npm run web:dev`로 띄워 두고 `scripts/shoot.mjs`로 찍는다. 단계의 목록(크기, 열기, 누르기,
+글자 넣기, 찍기)을 JSON으로 주면 Chrome을 그대로 몰아서 라운드를 처음부터 끝까지 돌려 볼 수 있다.
+단계의 모양은 그 파일의 머리말에 있다.
+
+```sh
+node scripts/shoot.mjs /tmp/dir/steps.json --out /tmp/dir/shots --base http://localhost:3000
+```
+
+혼자 서는 HTML 파일(`design-system/preview.html`)은 Chrome의 `--screenshot`으로 찍어도 된다.
+
 ```sh
 CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 "$CHROME" --headless=new --hide-scrollbars --virtual-time-budget=6000 \
@@ -76,7 +86,11 @@ CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 - 1365px와 390px, 밝은 테마와 어두운 테마.
 - 헤드리스 Chrome에 `--window-size=390`을 주면 그보다 넓게(500px쯤) 배치한 화면을 잘라서 내놓는다
-  (2026-12-06에 확인). 390px는 폭 390px의 iframe에 페이지를 넣은 임시 HTML을 만들어, 넓은 창으로 찍는다.
+  (2026-12-06에 확인). 혼자 서는 HTML의 390px는 폭 390px의 iframe에 페이지를 넣은 임시 HTML을 만들어
+  넓은 창으로 찍는다. `web/`의 화면에는 이 방법이 통하지 않는다. 브라우저에서 그려지는 부분이 채워지기
+  전에 찍힌다(2026-12-07에 확인). `scripts/shoot.mjs`는 창 크기를 직접 정하므로 390px가 그대로 390px다.
+- 가로 넘침은 숫자로도 본다: 문서의 `scrollWidth`가 창의 `innerWidth`와 같아야 한다.
+- 포커스가 어디로 가는지는 `document.activeElement`를 찍어서 본다.
 - 고정 데이터 세 가지를 모두 본다.
 - 페이지가 길면 끝까지 찍는다. 창 높이를 넉넉히 주고, 읽을 때는 잘라서 본다. 잘린 캡처로
   "넘침 없음"이라고 적지 않는다.

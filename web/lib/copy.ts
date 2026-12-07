@@ -46,6 +46,17 @@ export const TAKEN_AS: Record<TurnKind, string> = {
 
 export const NO_WORDS = "No words this turn";
 export const NOT_READ = "Not read";
+/** The last question of a round that stopped before the learner sent anything. */
+export const NO_REPLY = "No reply. The round ended here.";
+/** Words the learner sent that the harness never took: the turn failed, or the round ended while it was on its way. */
+export const SENT_NOT_READ = "Not read. The round ended here.";
+
+/**
+ * Two numbers the wording carries. They are the reducer's (src/harness/reducer.ts), which does not name them:
+ * a test plays stuck turns and repeats through a session and fails if these differ from what the reducer does.
+ */
+export const STUCK_TURNS_NOTED = 5;
+export const REPEATS_NOTED = 2;
 
 /** What was left open, by kind. The ledger's own note is not shown. */
 export function weakLabel(point: WeakPoint): string {
@@ -57,9 +68,9 @@ export function weakLabel(point: WeakPoint): string {
     case "no_support":
       return "No specific evidence when asked";
     case "restated":
-      return "The claim again, 2 turns in a row";
+      return `The claim again, ${REPEATS_NOTED} turns in a row`;
     case "unanswered":
-      return "Stuck 5 turns in a row on this question:";
+      return `Stuck ${STUCK_TURNS_NOTED} turns in a row on this question:`;
   }
 }
 
@@ -85,6 +96,11 @@ export function turnOf(turn: number, of: number): string {
 
 export function stoppedAt(turn: number, of: number): string {
   return `This round stopped at turn ${turn} of ${of}.`;
+}
+
+/** The same, where the learner is told about a round they walked away from. */
+export function stoppedAndKept(turn: number, of: number): string {
+  return `${stoppedAt(turn, of)} Your record so far is kept.`;
 }
 
 export function noRoundsYet(turns: number): string {

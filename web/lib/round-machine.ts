@@ -27,6 +27,8 @@ export interface RoundView {
   input: InputMode;
   /** The examiner's line on screen. Null before the first line. */
   line: string | null;
+  /** How many lines the harness has given. The same words asked again are still a new line. */
+  lineNo: number;
   /** True once the harness has spoken its closing line. */
   closed: boolean;
   /**
@@ -35,7 +37,7 @@ export interface RoundView {
    * as it was. Null when no turn is waiting.
    */
   held: string | null;
-  /** Where to go back to from `paused` and `reconnecting`. */
+  /** Where the round was when it was held (`paused`, `reconnecting`, `mic_blocked`), moved on by whatever arrived meanwhile. */
   resume: Phase | null;
   /** Why the round is paused: the learner asked, or silence went on. */
   pausedBy: "learner" | "silence" | null;
@@ -83,11 +85,11 @@ export interface Step {
 export const SILENT_TURNS_BEFORE_PAUSE = 2;
 
 export function initialView(input: InputMode): RoundView {
-  return { phase: "idle", input, line: null, closed: false, held: null, resume: null, pausedBy: null, silentRun: 0 };
+  return { phase: "idle", input, line: null, lineNo: 0, closed: false, held: null, resume: null, pausedBy: null, silentRun: 0 };
 }
 
 const LEARNERS_TURN: Phase[] = ["listening", "learner_speaking"];
-/** Phases a round can be paused or ended from. */
+/** Phases in which a round is going on. It can be ended from any of them. */
 const LIVE: Phase[] = ["connecting", "examiner_speaking", "listening", "learner_speaking", "thinking", "turn_failed", "reconnecting", "mic_blocked"];
 
 function stay(view: RoundView): Step {
@@ -105,8 +107,8 @@ function afterLine(closed: boolean): Phase {
 
 export function transition(view: RoundView, event: RoundEvent): Step {
   const { phase } = view;
-  // While the round is held (paused, reconnecting), results that arrive are kept for when it goes on.
-  const held = phase === "paused" || phase === "reconnecting";
+  // While the round is held, results that arrive are kept for when it goes on.
+  const held = phase === "paused" || phase === "reconnecting" || phase === "mic_blocked";
 
   switch (event.type) {
     case "start":
@@ -114,7 +116,8 @@ export function transition(view: RoundView, event: RoundEvent): Step {
       return { view: { ...view, phase: view.input === "voice" ? "connecting" : "thinking" }, effect: { type: "open" } };
 
     case "line_ready": {
-      const next = { ...view, line: event.line, closed: event.closed, held: null };
+      if (phase === "report" || phase === "idle") return stay(view);
+      const next = { ...view, line: event.line, lineNo: view.lineNo + 1, closed: event.closed, held: null };
       if (held) return stay({ ...next, resume: afterLine(event.closed) });
       if (phase !== "thinking" && phase !== "connecting") return stay(view);
       return stay({ ...next, phase: afterLine(event.closed) });
@@ -164,7 +167,8 @@ export function transition(view: RoundView, event: RoundEvent): Step {
       return phase === "thinking" || phase === "turn_failed" || phase === "connecting" ? stay({ ...view, phase: "error" }) : stay(view);
 
     case "tap_pause":
-      if (!LIVE.includes(phase) || phase === "reconnecting") return stay(view);
+      // A round that is already held is not held a second time: its place would be lost.
+      if (!LIVE.includes(phase) || phase === "reconnecting" || phase === "mic_blocked") return stay(view);
       return stay({ ...view, phase: "paused", resume: phase, pausedBy: "learner" });
 
     case "tap_resume":
@@ -179,22 +183,25 @@ export function transition(view: RoundView, event: RoundEvent): Step {
       return phase === "closing" || phase === "error" ? stay({ ...view, phase: "report" }) : stay(view);
 
     case "connection_lost":
-      if (view.input !== "voice" || !LIVE.includes(phase) || phase === "reconnecting") return stay(view);
+      if (view.input !== "voice" || !LIVE.includes(phase) || phase === "reconnecting" || phase === "mic_blocked") return stay(view);
       return stay({ ...view, phase: "reconnecting", resume: phase });
 
     case "connection_back":
       return phase === "reconnecting" ? stay({ ...view, phase: view.resume ?? "listening", resume: null }) : stay(view);
 
     case "mic_denied":
-      return view.input === "voice" && (phase === "connecting" || LEARNERS_TURN.includes(phase)) ? stay({ ...view, phase: "mic_blocked" }) : stay(view);
+      // The browser can refuse at any point, and take back a permission it gave.
+      if (view.input !== "voice" || !LIVE.includes(phase) || phase === "mic_blocked") return stay(view);
+      return stay({ ...view, phase: "mic_blocked", resume: phase === "reconnecting" ? view.resume : phase });
 
     case "switch_to_text": {
       if (view.input !== "voice") return stay(view);
       const text: RoundView = { ...view, input: "text", resume: null, pausedBy: null, silentRun: 0 };
-      // Before the first line the opening is still on its way; after it, the learner answers the line on screen.
-      if (view.line === null) return stay({ ...text, phase: "thinking" });
-      if (view.closed) return stay({ ...text, phase: "closing" });
-      if (view.held !== null) return stay({ ...text, phase: (view.resume ?? phase) === "turn_failed" ? "turn_failed" : "thinking" });
+      // Where the round stands, whatever held it: the text round goes on from there.
+      const was = held ? (view.resume ?? "listening") : phase;
+      if (was === "error" || was === "turn_failed" || was === "closing" || was === "examiner_speaking") return stay({ ...text, phase: was });
+      // A turn, or the opening line, is still on its way.
+      if (view.held !== null || view.line === null) return stay({ ...text, phase: "thinking" });
       return stay({ ...text, phase: "listening" });
     }
   }

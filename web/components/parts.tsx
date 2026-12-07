@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import type { Segment } from "../lib/report-model.ts";
 
 /** Who a line belongs to. The mark's colour and its spoken name say the same thing. */
@@ -48,10 +48,16 @@ export function Row({
 
 /** The system speaking: a yellow strip with what happened, what is kept and what can be done. */
 export function Notice({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
+  const said = useId();
   return (
     <div className="strip" data-surface="notice" role="status">
-      <p>{children}</p>
-      {actions ? <div className="strip-actions">{actions}</div> : null}
+      <p id={said}>{children}</p>
+      {/* Focus may land on a button here before the sentence is read. The group carries the sentence as its name. */}
+      {actions ? (
+        <div className="strip-actions" role="group" aria-labelledby={said}>
+          {actions}
+        </div>
+      ) : null}
     </div>
   );
 }

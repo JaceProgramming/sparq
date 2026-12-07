@@ -1,0 +1,73 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { useSettings } from "../../components/hooks.ts";
+import { LiveView } from "../../components/live-view.tsx";
+import { Row } from "../../components/parts.tsx";
+import { DEV_TOOLS } from "../../lib/build.ts";
+import type { RoundEvent } from "../../lib/round-machine.ts";
+import { addRound, clearLeft } from "../../lib/rounds.ts";
+import { DevPanel } from "./dev-panel.tsx";
+import { Setup } from "./setup.tsx";
+import { useRound } from "./use-round.ts";
+
+export default function RoundPage() {
+  const router = useRouter();
+  const settings = useSettings();
+  const { view, facts, dispatch, start, record, phase, unsent, plan, log } = useRound();
+  const [answer, setAnswer] = useState("");
+  const saved = useRef(false);
+
+  // The round is over: keep its record in this tab and show the report.
+  useEffect(() => {
+    if (view.phase !== "report" || saved.current) return;
+    const finished = record();
+    if (!finished) return;
+    saved.current = true;
+    router.replace(`/report?id=${addRound(finished, { unsent: unsent() })}`);
+  }, [view.phase, record, unsent, router]);
+
+  // The learner went to another screen while the round was going on. A round cannot be picked up again
+  // (docs/UX_GUIDE.md, section 12), so it stops here and its record is kept, as it is when they end it themselves.
+  useEffect(
+    () => () => {
+      if (saved.current || phase() === "idle") return;
+      const stopped = record();
+      if (!stopped) return;
+      saved.current = true;
+      // A round that reached its closing line is finished, not stopped: it is kept without being pointed to.
+      addRound(stopped, { unsent: unsent(), left: stopped.ended === "stopped" });
+    },
+    [phase, record, unsent],
+  );
+
+  const begin = (motion: string, turns: number) => {
+    // A new round is under way: the one that was walked away from is in History and is no longer pointed to.
+    clearLeft();
+    start(motion, turns);
+  };
+
+  const send = (event: RoundEvent) => {
+    const before = view.phase;
+    dispatch(event);
+    // The words went out with the turn, so the field starts the next one empty. Stuck sends an empty turn:
+    // what was typed has gone nowhere, so it stays in the field (docs/UX_GUIDE.md, section 15).
+    const sent = event.type === "tap_done" && event.text.trim() !== "" && (before === "listening" || before === "learner_speaking");
+    if (sent) setAnswer("");
+  };
+
+  if (view.phase === "idle" || !facts) return <Setup defaultTurns={settings.turns} onStart={begin} />;
+  if (view.phase === "report") return <Row>{null}</Row>;
+
+  return (
+    <>
+      <LiveView view={view} facts={facts} answer={answer} onAnswer={setAnswer} dispatch={send} standIn />
+      {DEV_TOOLS ? (
+        <Row ruled>
+          <DevPanel plan={plan} log={log} />
+        </Row>
+      ) : null}
+    </>
+  );
+}

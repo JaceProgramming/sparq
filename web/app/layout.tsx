@@ -6,6 +6,7 @@ import "@fontsource/atkinson-hyperlegible-mono/500.css";
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { LeftRoundNotice } from "../components/left-round.tsx";
 import { SiteHeader } from "../components/site-header.tsx";
 import { THEME_SCRIPT } from "../lib/settings.ts";
 
@@ -26,7 +27,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <div className="page">
           <SiteHeader />
-          <main>{children}</main>
+          <main>
+            <LeftRoundNotice />
+            {children}
+          </main>
         </div>
       </body>
     </html>

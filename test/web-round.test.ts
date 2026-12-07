@@ -5,8 +5,11 @@ import { SparSession } from "../src/harness/engine.ts";
 import { check } from "../src/harness/guards.ts";
 import { createLedger } from "../src/harness/reducer.ts";
 import { turnKind } from "../src/harness/reducer.ts";
+import { sessionRecord } from "../src/harness/record.ts";
 import type { Exchange, Ledger } from "../src/harness/types.ts";
+import { REPEATS_NOTED, STUCK_TURNS_NOTED, weakLabel } from "../web/lib/copy.ts";
 import { MIN_TURNS, MOTIONS, TURN_CHOICES, motionProblem } from "../web/lib/motions.ts";
+import { addRound, clearLeft, getRounds, leftRound } from "../web/lib/rounds.ts";
 import { type Phase, type RoundEvent, type RoundView, SILENT_TURNS_BEFORE_PAUSE, initialView, transition } from "../web/lib/round-machine.ts";
 import { StandInBrain, StandInFailure, read, standInPlan } from "../web/lib/standin-brain.ts";
 
@@ -188,6 +191,121 @@ test("events that do not belong to a state leave it as it is", () => {
   assert.equal(play(report, [LINE]).view.line, "What is your evidence?", "a line that arrives after the round ended changes nothing");
 });
 
+test("a microphone refused at any point of a voice round blocks it, and what arrives meanwhile is there after switching to text", () => {
+  const asked = play(initialView("voice"), [{ type: "start" }, LINE]).view;
+  assert.equal(asked.phase, "examiner_speaking");
+  assert.equal(play(asked, [{ type: "mic_denied" }]).view.phase, "mic_blocked", "the refusal can come while the examiner is speaking");
+  assert.equal(play(textTurn(), [{ type: "mic_denied" }]).view.phase, "listening", "a text round has no microphone to refuse");
+
+  // Refused before the first line: the line is not lost, and text starts on it.
+  const blockedEarly = play(initialView("voice"), [{ type: "start" }, { type: "mic_denied" }, LINE]).view;
+  assert.equal(blockedEarly.phase, "mic_blocked");
+  assert.equal(blockedEarly.line, "What is your evidence?");
+  const onText = play(blockedEarly, [{ type: "switch_to_text" }]).view;
+  assert.equal(onText.phase, "examiner_speaking");
+  assert.equal(play(onText, [{ type: "line_spoken" }]).view.phase, "listening");
+
+  // Refused while a turn is with the harness: the turn's result is kept either way.
+  const sent = play(voiceTurn(), [{ type: "speech_start" }, { type: "tap_done", text: "My answer." }, { type: "mic_denied" }]).view;
+  assert.equal(sent.phase, "mic_blocked");
+  assert.equal(play(sent, [{ type: "switch_to_text" }]).view.phase, "thinking", "the turn is still with the harness");
+  const failed = play(sent, [{ type: "turn_failed" }, { type: "switch_to_text" }]).view;
+  assert.equal(failed.phase, "turn_failed");
+  assert.equal(failed.held, "My answer.");
+  assert.equal(play(sent, [{ type: "give_up" }, { type: "switch_to_text" }]).view.phase, "error");
+});
+
+test("an error that arrives while the connection is down is still an error after switching to text", () => {
+  const down = play(voiceTurn(), [{ type: "speech_start" }, { type: "tap_done", text: "My answer." }, { type: "connection_lost" }, { type: "give_up" }]).view;
+  assert.equal(down.phase, "reconnecting");
+  assert.equal(play(down, [{ type: "switch_to_text" }]).view.phase, "error");
+  assert.equal(play(down, [{ type: "connection_back" }]).view.phase, "error");
+});
+
+test("a round that is reconnecting or has its microphone blocked cannot be paused, only ended or switched", () => {
+  const lost = play(voiceTurn(), [{ type: "connection_lost" }]).view;
+  assert.deepEqual(transition(lost, { type: "tap_pause" }), { view: lost, effect: null });
+  const blocked = play(voiceTurn(), [{ type: "mic_denied" }]).view;
+  assert.deepEqual(transition(blocked, { type: "tap_pause" }), { view: blocked, effect: null });
+  assert.deepEqual(transition(blocked, { type: "connection_lost" }), { view: blocked, effect: null });
+});
+
+test("every line the harness gives is counted, so the same words asked again are still a new line", () => {
+  const first = play(initialView("text"), [{ type: "start" }, LINE, { type: "line_spoken" }]).view;
+  assert.equal(first.lineNo, 1);
+  const again = play(first, [{ type: "tap_done", text: "My answer." }, LINE]).view;
+  assert.equal(again.line, first.line);
+  assert.equal(again.lineNo, 2);
+  const failed = play(first, [{ type: "tap_done", text: "My answer." }, { type: "turn_failed" }]).view;
+  assert.equal(failed.lineNo, 1, "a failed turn brings no new line");
+  assert.equal(play(first, [{ type: "tap_pause" }, { type: "tap_resume" }]).view.lineNo, 1);
+});
+
+// ── Rounds kept in the tab ───────────────────────────────────────────────────
+
+test("a round the learner walked away from is kept, with the words that were on their way, and is pointed to until it is opened", async () => {
+  const plan = standInPlan();
+  plan.delayMs = 0;
+  const cfg = defaultConfig({ maxTurns: 6, resilient: true });
+  const session = new SparSession(new StandInBrain(plan, cfg.maxWords), cfg, MOTIONS[0] ?? "");
+  session.open();
+  await session.respond("I think remote teams share fewer new ideas.");
+  const record = sessionRecord(session, { input: "text", startedAt: "2026-12-08T09:00:00.000Z", endedAt: "2026-12-08T09:05:00.000Z" });
+
+  assert.equal(leftRound(), null);
+  const finished = addRound(record);
+  assert.equal(leftRound(), null, "a round that ended on its report is not pointed to");
+  assert.equal(getRounds().at(-1)?.unsent, null);
+
+  const left = addRound(record, { unsent: "Because they talk less.", left: true });
+  assert.notEqual(left, finished);
+  assert.equal(getRounds().at(-1)?.unsent, "Because they talk less.");
+  assert.equal(leftRound()?.id, left);
+  clearLeft();
+  assert.equal(leftRound(), null);
+  assert.equal(getRounds().at(-1)?.id, left, "the round itself stays in History");
+
+  assert.equal(addRound(record, { unsent: "   " }) !== left && getRounds().at(-1)?.unsent, null, "a turn with no words is not words on their way");
+});
+
+// ── Wording that carries the reducer's numbers ───────────────────────────────
+
+test("the two counts in what was left open are the reducer's: how many stuck turns move a question on, how many repeats are noted", async () => {
+  const round = () => {
+    const plan = standInPlan();
+    plan.delayMs = 0;
+    const cfg = defaultConfig({ maxTurns: 16, resilient: true });
+    const session = new SparSession(new StandInBrain(plan, cfg.maxWords), cfg, MOTIONS[0] ?? "");
+    session.open();
+    return { plan, session };
+  };
+
+  const stuck = round();
+  await stuck.session.respond("I think remote teams share fewer new ideas.");
+  let stuckTurns = 0;
+  while (!stuck.session.ledger.weakPoints.some((p) => p.kind === "unanswered")) {
+    await stuck.session.respond("");
+    stuckTurns += 1;
+    assert.ok(stuckTurns < 12, "the reducer never recorded a question the learner could not answer");
+  }
+  assert.equal(stuckTurns, STUCK_TURNS_NOTED, "web/lib/copy.ts counts stuck turns differently from src/harness/reducer.ts");
+  const unanswered = stuck.session.ledger.weakPoints.find((p) => p.kind === "unanswered");
+  assert.ok(unanswered && weakLabel(unanswered).includes(`Stuck ${STUCK_TURNS_NOTED} turns in a row`));
+
+  const circling = round();
+  await circling.session.respond("I think remote teams share fewer new ideas.");
+  let repeats = 0;
+  while (!circling.session.ledger.weakPoints.some((p) => p.kind === "restated")) {
+    circling.plan.reading = "claim_again";
+    await circling.session.respond("Remote teams share fewer new ideas.");
+    repeats += 1;
+    assert.ok(repeats < 12, "the reducer never recorded a claim said again");
+  }
+  assert.equal(repeats, REPEATS_NOTED, "web/lib/copy.ts counts repeats differently from src/harness/reducer.ts");
+  const restated = circling.session.ledger.weakPoints.find((p) => p.kind === "restated");
+  assert.ok(restated && weakLabel(restated).includes(`${REPEATS_NOTED} turns in a row`));
+});
+
 // ── The stand-in brain ───────────────────────────────────────────────────────
 
 const ledger = (over: Partial<Ledger> = {}): Ledger => ({ ...createLedger("Remote work makes teams less creative."), ...over });
@@ -208,6 +326,19 @@ test("the stand-in's word rules: stuck, asking for a view, changing the subject,
   assert.equal(turnKind(seen("Anyway, the real question is about offices.", withClaim), "ASSUMPTION_DRILL"), "evaded");
   const again = seen("Remote teams share fewer ideas!", withClaim, [{ speaker: "learner", text: "remote teams share fewer ideas" }]);
   assert.equal(turnKind(again, "ASSUMPTION_DRILL"), "repeated");
+});
+
+test("the stand-in does not take a hesitant opening or a passing word for a turn that did not answer", () => {
+  // A learner who is not a native speaker often opens an answer this way. What follows is the answer.
+  const hedged = seen("I am not sure, but in my team 3 of 5 new product ideas came from hallway talk.", withClaim);
+  assert.equal(turnKind(hedged, "ASSUMPTION_DRILL"), "answered");
+  assert.equal(hedged.support, "concrete");
+  assert.equal(turnKind(seen("I don't know exactly, but people stop sharing rough ideas when every talk is a meeting.", withClaim), "ASSUMPTION_DRILL"), "answered");
+  assert.equal(turnKind(seen("People still meet anyway, so the ideas come from those days.", withClaim), "ASSUMPTION_DRILL"), "answered");
+
+  assert.equal(turnKind(seen("I'm not sure.", withClaim), "ASSUMPTION_DRILL"), "stuck");
+  assert.equal(turnKind(seen("I don't know what to say.", withClaim), "ASSUMPTION_DRILL"), "stuck");
+  assert.equal(turnKind(seen("Anyway, offices cost too much.", withClaim), "ASSUMPTION_DRILL"), "evaded");
 });
 
 test("where the word rules see nothing, the stand-in takes the turn as an answer", () => {

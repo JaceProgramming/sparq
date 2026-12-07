@@ -3,7 +3,7 @@ import { fallbackLine } from "../../src/harness/guards.ts";
 import type { SessionRecord } from "../../src/harness/record.ts";
 import { type MarkKind, speechMarks } from "../../src/harness/stats.ts";
 import type { Move, TurnKind, WeakPoint } from "../../src/harness/types.ts";
-import { NO_WORDS, NOT_READ, TAKEN_AS, closedLabel, moveLabel, weakLabel } from "./copy.ts";
+import { NO_WORDS, NOT_READ, SENT_NOT_READ, TAKEN_AS, closedLabel, moveLabel, weakLabel } from "./copy.ts";
 
 /**
  * What the report screen draws, worked out from one session record with no
@@ -156,17 +156,36 @@ function askAgain(point: WeakPoint, record: SessionRecord): string {
   }
 }
 
-const DISTRIBUTION: TurnKind[] = ["answered", "evaded", "asked_back", "stuck", "repeated"];
+/** Every way a turn can be taken, in the order the wording lists them. A kind added to the core is here as soon as it has wording. */
+const DISTRIBUTION = Object.keys(TAKEN_AS) as TurnKind[];
 
-export function buildReport(record: SessionRecord): ReportModel {
+/**
+ * What was still open when the round ended, one entry for one thing. Five stuck turns on "what do you mean
+ * by X" leave two entries on one turn, the question and the word; the question stands for both
+ * (docs/UX_GUIDE.md, section 7.3).
+ */
+function stillOpen(points: WeakPoint[]): WeakPoint[] {
+  const open = points.filter((p) => p.resolvedTurn === null);
+  const stuckOn = new Set(open.filter((p) => p.kind === "unanswered").map((p) => p.turn));
+  return open.filter((p) => !(p.kind === "undefined_term" && stuckOn.has(p.turn)));
+}
+
+/**
+ * `unsent` is a turn the learner sent that the harness never took: it failed on the way, or the round
+ * ended while it was with the harness. The record does not hold it, so whoever kept the round passes it in.
+ */
+export function buildReport(record: SessionRecord, unsent?: string | null): ReportModel {
   const { log, ledger, stats, settings } = record;
+  const words = unsent?.trim() ? unsent : null;
 
   const rows: RecordTurn[] = log.map((asked, index) => {
     const reply = log[index + 1];
+    const open = asked.move.kind !== "close";
     return {
-      turn: asked.move.kind === "close" ? null : asked.turn + 1,
+      turn: open ? asked.turn + 1 : null,
       examiner: { label: moveLabel(asked.move), text: asked.final },
-      learner: reply ? learnerLine(reply) : null,
+      // The last question of a round that stopped: the learner's words if they sent any, said to be unread.
+      learner: reply ? learnerLine(reply) : open && words !== null ? { silent: false, segments: segments(words), taken: SENT_NOT_READ } : null,
     };
   });
 
@@ -178,8 +197,8 @@ export function buildReport(record: SessionRecord): ReportModel {
     question: point.kind === "unanswered" ? point.question : null,
     closed: closedLabel(point),
   });
-  const stillOpen = ledger.weakPoints.filter((p) => p.resolvedTurn === null);
-  const open = stillOpen.map(item);
+  const left = stillOpen(ledger.weakPoints);
+  const open = left.map(item);
   const closedLater = ledger.weakPoints.filter((p) => p.resolvedTurn !== null).map(item);
 
   const learnerTurns = log.filter((e) => e.turn > 0);
@@ -194,7 +213,7 @@ export function buildReport(record: SessionRecord): ReportModel {
   });
 
   // The rule for now: the open item recorded last. docs/UX_GUIDE.md, section 15.
-  const last = stillOpen.at(-1);
+  const last = left.at(-1);
 
   return {
     motion: record.motion,
@@ -233,14 +252,10 @@ export interface RoundSummary {
 }
 
 export function summarize(record: SessionRecord): RoundSummary {
-  const stillOpen = record.ledger.weakPoints.filter((p) => p.resolvedTurn === null);
-  // Five stuck turns on "what do you mean by X" leave two entries on one turn, the question and the word.
-  // They are one thing left open: docs/UX_GUIDE.md, section 7.3.
-  const stuckOn = new Set(stillOpen.filter((p) => p.kind === "unanswered").map((p) => p.turn));
   return {
     motion: record.motion,
     startedAt: record.startedAt,
     turns: record.ledger.counters.turn,
-    open: stillOpen.filter((p) => !(p.kind === "undefined_term" && stuckOn.has(p.turn))).length,
+    open: stillOpen(record.ledger.weakPoints).length,
   };
 }

@@ -18,7 +18,9 @@ export const STANDIN_MODEL = "stand-in";
 
 const STUCK = /^(?:i\s+)?(?:do\s*n[o']t|don't|dont)\s+know\b|^no\s+idea\b|^(?:i\s+am|i'm)\s+(?:stuck|not\s+sure)\b|^i\s+can(?:no|'|)t\s+(?:answer|say|think)\b|^(?:pass|skip)\b/i;
 const ASKS_VIEW = /\bwhat\s+(?:do|would)\s+you\s+(?:think|say)\b|\bwhat\s+is\s+your\s+(?:view|opinion|answer)\b|\b(?:tell|give)\s+me\s+the\s+answer\b|\bdo\s+you\s+agree\b/i;
-const CHANGES_SUBJECT = /\b(?:the\s+(?:real|bigger)\s+question\s+is|that\s+is\s+not\s+the\s+point|let\s+us\s+talk\s+about|let's\s+talk\s+about|anyway)\b/i;
+const CHANGES_SUBJECT = /\b(?:the\s+(?:real|bigger)\s+question\s+is|that\s+is\s+not\s+the\s+point|let\s+us\s+talk\s+about|let's\s+talk\s+about)\b|^anyway\b/i;
+/** "I'm not sure" opens many answers. It is a stuck turn only when little follows it. */
+const STUCK_AT_MOST_WORDS = 7;
 const CONCRETE = /\d|\bfor\s+(?:example|instance)\b|\b(?:study|survey|data|percent|research)\b/i;
 const ANECDOTE = /\b(?:my|our)\s+(?:team|company|manager|job|office|school|experience)\b|\bwhen\s+i\b|\bi\s+(?:saw|worked|once)\b/i;
 const REVISES = /\b(?:i\s+(?:take\s+that\s+back|change\s+my\s+(?:mind|claim|position))|let\s+me\s+(?:change|revise)|on\s+second\s+thought)\b/i;
@@ -47,7 +49,7 @@ export function read({ ledger, userText, recent }: ObserveInput, reading: Readin
   if (reading === "claim_again") return { ...base, repeats_without_new_support: true };
 
   if (!forced) {
-    if (STUCK.test(text)) return { ...base, engagement: "stuck", addresses_question: "no", stance: "none" };
+    if (STUCK.test(text) && count <= STUCK_AT_MOST_WORDS) return { ...base, engagement: "stuck", addresses_question: "no", stance: "none" };
     if (ASKS_VIEW.test(text)) return { ...base, asks_examiner_opinion: true };
     if (CHANGES_SUBJECT.test(text)) return { ...base, addresses_question: "no" };
     if (ledger.thesis !== null && lastSaid !== "" && same(text, lastSaid)) return { ...base, repeats_without_new_support: true };
