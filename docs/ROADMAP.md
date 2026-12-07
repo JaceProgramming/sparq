@@ -60,6 +60,10 @@
 
 ## 4단계: 실제 모델 연결과 기준선
 
+정해진 것: 모델은 Gemini다(D-027). 하니스와 평가가 `@google/genai`로 부르도록 바뀌었고, 실제로 부른 적은
+아직 없다. 순서는 `npm run doctor`, `npm run eval:judge-check`, `npm run eval:pilot`, `npm run eval`이고 모두
+소유자가 시작한다(`paid-run` 스킬). 평가 코드가 바뀌었으므로 첫 실제 실행 전에 소유자가 평가를 다시 승인한다.
+
 끝난 조건: 기준선 숫자가 [EVAL_GUIDE.md](EVAL_GUIDE.md) 8절에 측정값으로 적혀 있고, 목표에
 못 미치는 항목마다 다음 행동이 정해져 있다. 화면의 두뇌를 대역에서 실제 구현으로 바꾼다.
 

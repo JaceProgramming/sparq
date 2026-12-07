@@ -23,8 +23,8 @@ src/harness/        코어. 전송 수단과 화면을 모른다
   config.ts         역할별 모델 설정과 한도
   stats.ts          학습자 발화의 말버릇 표시와 집계
   failure.ts        LlmFailure: 호출은 돌아왔지만 쓸 수 없는 응답. SDK를 모른다
-  llm.ts            Anthropic SDK를 부르는 유일한 코어 파일
-  brain.ts          Brain의 실제 구현 (ClaudeBrain)
+  llm.ts            Gemini SDK를 부르는 유일한 코어 파일
+  brain.ts          Brain의 실제 구현 (ModelBrain)
 src/cli/            진입점. 터미널 세션(spar), 자격 점검(doctor)
 eval/               평가. 코어를 쓰지만 코어는 평가를 모른다
 test/               단위 테스트와 구조 테스트
@@ -56,7 +56,7 @@ eval/ , test/  ─────────────────────�
 - 평가의 정답지(`eval/cases.ts`, `eval/grade.ts`, `eval/mock-brain.ts`)는 실행될 때 reducer를 불러오지
   않는다. 다른 모듈을 거쳐서도 그렇다. `engine.ts`처럼 reducer를 쓰는 모듈을 불러오는 것도 여기에
   든다. 하나뿐인 예외는 `eval/grade.ts`가 가져오는 `turnKind`다. 이유는 [EVAL_GUIDE.md](EVAL_GUIDE.md) 2절.
-- Anthropic SDK는 `src/harness/llm.ts`와 진입점(`src/cli/spar.ts`, `src/cli/doctor.ts`,
+- 모델 SDK(`@google/genai`, D-027)는 `src/harness/llm.ts`와 진입점(`src/cli/spar.ts`, `src/cli/doctor.ts`,
   `eval/judge-check.ts`)에서만 import한다. 모델 호출 방식이 한 곳에 있어야 바꾸기 쉽다.
 - 세션과 그 기록(`src/harness/engine.ts`, `src/harness/record.ts`, `src/harness/stats.ts`)은 실행될 때
   SDK와 Node의 모듈을 불러오지 않는다. 다른 모듈을 거쳐서도 그렇고, 불러오는 패키지는 `zod`뿐이다.
@@ -72,9 +72,11 @@ eval/ , test/  ─────────────────────�
 - 모델 id 문자열은 `src/harness/config.ts`, `src/cli/doctor.ts`, `eval/judge.ts`, `eval/sim-user.ts`,
   그리고 가격표가 있는 `eval/summarize.ts`에만 둔다. `package.json`의 평가 스크립트가 `--model`로 적는
   값은 `config.ts`의 `BRAIN_MODEL`과 같아야 한다.
-- 요청에 `temperature`, `top_p`, `top_k`, `budget_tokens`를 넣지 않는다. 모델의 행동은 `effort`와
-  프롬프트로 조정하고, 일관되어야 하는 부분은 샘플링 값이 아니라 코드(reducer, guards)가 맡는다.
-  `budget_tokens`는 판정 모델로 쓰는 세대에서 400으로 거부된다.
+- 요청에 `temperature`, `topP`, `topK`, `thinkingBudget`을 넣지 않는다. 모델의 행동은 생각의 단계
+  (`thinkingLevel`, 설정의 `thinking`)와 프롬프트로 조정하고, 일관되어야 하는 부분은 샘플링 값이 아니라
+  코드(reducer, guards)가 맡는다. Gemini 3 이후의 모델은 토큰 수가 아니라 단계로 생각의 양을 정한다.
+- 구조화된 출력은 같은 zod 스키마를 JSON Schema로 바꿔 API에 주고, 돌아온 글을 다시 zod로 검사한다.
+  API가 스키마를 지켰다고 믿지 않는다.
 - 상대 경로 import는 `.ts` 확장자까지 적는다. 빌드 단계 없이 Node가 타입을 벗겨 바로 실행한다.
 
 ## 4. 포트
@@ -83,7 +85,7 @@ eval/ , test/  ─────────────────────�
 
 | 포트 | 상태 | 역할 | 구현 |
 |---|---|---|---|
-| `Brain` | 있음 (`src/harness/types.ts`) | `observe`, `write`. 하니스가 언어 모델을 필요로 하는 두 지점 | `ClaudeBrain`, 평가용 `MockBrain` |
+| `Brain` | 있음 (`src/harness/types.ts`) | `observe`, `write`. 하니스가 언어 모델을 필요로 하는 두 지점 | `ModelBrain`, 평가용 `MockBrain` |
 | `Transport` | 계획 | 학습자의 말을 텍스트로 들여오고 시험관의 한 줄을 내보낸다 | 터미널(지금은 `spar.ts` 안에 있음), 음성, 화면의 텍스트 입력 |
 | `Store` | 계획 | 세션 기록을 저장하고 불러온다 | 지금은 `sessions/`의 JSON 파일 |
 | `Critic` | 계획 | 세션이 끝난 뒤 리포트의 생성 구간을 만든다 | 모델 구현, 화면 개발용 고정 응답 |
@@ -158,7 +160,7 @@ src/store/     Store 구현. 화면의 저장은 `web/lib/rounds.ts`에 있다(D
 - Node 24 이상. TypeScript 파일을 빌드 없이 실행한다. 그래서 `enum`, `namespace`, 생성자 매개변수
   속성처럼 지워지지 않는 문법은 쓸 수 없다(`erasableSyntaxOnly`).
 - 테스트는 `node --test`, 타입 검사는 `tsc --noEmit`.
-- 런타임 의존성은 `@anthropic-ai/sdk`와 `zod` 둘이다. 의존성을 더하는 일은 결정 사항이다.
+- 런타임 의존성은 `@google/genai`와 `zod` 둘이다. 의존성을 더하는 일은 결정 사항이다.
 - `web/`은 따로 빌드한다(`npm run web:build`). 그 의존성(Next.js, React, Tailwind, 두 글자체 패키지)은
   `web/package.json`에 있고 루트의 것이 아니다(D-011). 화면은 코어를 빌드된 패키지가 아니라 소스로
   불러오고, 그래서 Next의 작업 디렉터리 뿌리를 저장소 맨 위로 잡는다(`web/next.config.ts`).

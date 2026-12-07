@@ -23,12 +23,16 @@ interface Row {
   turns?: TurnRecord[];
 }
 
-/** USD per million tokens, list price, for prompts under 100K tokens. */
-const PRICES: { prefix: string; input: number; output: number }[] = [
-  { prefix: "claude-haiku-5-5", input: 0.1, output: 0.5 },
-  { prefix: "claude-sonnet-5-5", input: 2, output: 10 },
-  { prefix: "claude-opus-5-5", input: 4, output: 20 },
-  { prefix: "claude-fable-5-2", input: 8, output: 40 },
+/**
+ * USD per million tokens, Gemini API paid tier, standard (not batch), text.
+ * Output includes thinking. Read from https://aistudio.google.com/docs/pricing
+ * on 2026-12-08; check it again before trusting a total. `cached` is the price
+ * of a cached prompt token; where the page gave none it is the full input
+ * price, so the total is an upper bound and not a guess.
+ */
+const PRICES: { prefix: string; input: number; cached: number; output: number }[] = [
+  { prefix: "gemini-3.5-flash-lite", input: 0.3, cached: 0.3, output: 2.5 },
+  { prefix: "gemini-4-hydrogen", input: 1.5, cached: 0.075, output: 7.5 },
 ];
 
 const METRICS: [id: string, label: string][] = [
@@ -97,9 +101,9 @@ function cost(model: string | null | undefined, usage: Usage | undefined): numbe
   if (!model || !usage) return null;
   const price = PRICES.find((p) => model.startsWith(p.prefix));
   if (!price) return null;
-  const input =
-    usage.input_tokens + 0.1 * (usage.cache_read_input_tokens ?? 0) + 1.25 * (usage.cache_creation_input_tokens ?? 0);
-  return (input * price.input + usage.output_tokens * price.output) / 1e6;
+  // Gemini's implicit cache has no write charge, so cache_creation_input_tokens is always 0.
+  const input = usage.input_tokens * price.input + (usage.cache_read_input_tokens ?? 0) * price.cached;
+  return (input + usage.output_tokens * price.output) / 1e6;
 }
 
 const [flow, variant = "baseline"] = process.argv.slice(2);

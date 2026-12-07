@@ -19,7 +19,7 @@
 
 **무료 게이트는 네트워크에 닿지 못한다.** 이 게이트는 비용이 없어야 하고, 턴이 끝날 때 훅이 묻지
 않고 돌린다. 그래서 `npm test`, `npm run verify:harness`, `npm run eval:selftest`는 node를
-`scripts/offline.mjs`와 함께 시작한다. 이 파일은 `fetch`를 던지는 함수로 바꿔 놓는다. Anthropic SDK는
+`scripts/offline.mjs`와 함께 시작한다. 이 파일은 `fetch`를 던지는 함수로 바꿔 놓는다. Gemini SDK는
 모든 요청을 `fetch`로 보내므로, 테스트가 실수로 실제 모델을 부르면 과금되는 대신 그 자리에서
 실패한다. 자가 점검이 띄우는 러너에도 같은 파일이 걸린다.
 

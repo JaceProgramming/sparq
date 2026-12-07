@@ -4,7 +4,7 @@
 // The gate is meant to cost nothing, and the stop hook runs it unasked at the
 // end of a turn. With this loaded, code that reaches for a real model by
 // mistake fails here instead of calling the API on the owner's account: the
-// Anthropic SDK sends every request through the global fetch.
+// Gemini SDK sends every request through the global fetch.
 //
 // It covers the processes started with it. `node --test` hands the flag to the
 // process it starts for each test file; a process a test starts on its own does

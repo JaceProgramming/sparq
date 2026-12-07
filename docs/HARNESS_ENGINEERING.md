@@ -152,7 +152,7 @@ here-document와 here-string은 누가 읽느냐에 따라 다르게 본다.
 | 유료 진입점을 실행 | `node`, `bun`, `deno`, `tsx`, `ts-node`의 인자에 `spar.ts`나 `judge-check.ts`가 파일 이름으로 있을 때, 또는 그 파일을 명령 자체로 적었을 때. `node -e "import('./eval/judge-check.ts')"`와 `node --test eval/judge-check.ts`도 걸린다. `node --check`는 실행이 아니므로 통과한다 |
 | 대역이 아닌 모델로 러너 실행 | `run-eval.mjs`에 `--model mock-…`이 정확히 하나가 아닐 때. `--help`만 붙인 것은 통과한다 |
 | 대역의 결과를 프로젝트의 흐름에 쓰기 | 대역 모델인데 `--flow`가 절대 경로로 적은 `.claude` 밖의 디렉터리가 아닐 때. 대역의 줄이 실제 결과 사이에 섞이면 측정값으로 읽힌다 |
-| API를 직접 호출 | `curl`, `wget`, `http`, `https`, `xh`의 인자에 `api.anthropic.com`. `ant` 뒤에 하위 명령이 올 때 |
+| API를 직접 호출 | `curl`, `wget`, `http`, `https`, `xh`의 인자에 `generativelanguage.googleapis.com`(Gemini API)이나 `api.anthropic.com`. `ant` 뒤에 하위 명령이 올 때 |
 | 셸에 넘긴 명령 | `sh -c "…"`(앞뒤에 다른 옵션과 인자가 있어도), `eval "…"`, 셸이 읽는 here-document와 here-string. 두 겹까지 |
 | 승인 플래그 | 패키지 관리자나 런타임의 인자에 `--approve-harness`가 있을 때 |
 | 승인 기록을 손으로 쓰기 | 명령에 `harness_sha`와 `_state.json`이 함께 있고, 쓰기 표시(`>`, `tee`, `sed -i`, `mv`, `cp` 등)가 있거나 코드를 받는 프로그램이 둘 중 하나를 언급할 때 |

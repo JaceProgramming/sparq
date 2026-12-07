@@ -2,8 +2,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { stdin, stdout } from "node:process";
 import readline from "node:readline/promises";
 import { parseArgs } from "node:util";
-import Anthropic from "@anthropic-ai/sdk";
-import { ClaudeBrain } from "../harness/brain.ts";
+import { ApiError } from "@google/genai";
+import { ModelBrain } from "../harness/brain.ts";
 import { defaultConfig } from "../harness/config.ts";
 import { SparSession, type TurnLog } from "../harness/engine.ts";
 import { sessionRecord } from "../harness/record.ts";
@@ -42,20 +42,28 @@ function debugLine(entry: TurnLog): string {
   return dim(`  [${entry.stateBefore} -> ${entry.stateAfter}] ${entry.move.kind} | ${facts}${guard}${ms}`);
 }
 
+/** The key was missing or refused. The Gemini API answers a missing or invalid key with 400, 401 or 403. */
+const KEY_STATUS = new Set([400, 401, 403]);
+
+/** No answer came back at all: the SDK's fetch failed before any status. */
+const unreachable = (error: unknown) => error instanceof TypeError && /fetch failed/i.test(error.message);
+
+/** The SDK gave up waiting: it aborts an attempt after `timeoutMs` and throws the abort. */
+const timedOut = (error: unknown) => error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError");
+
 function explain(error: unknown): string {
-  if (error instanceof Anthropic.AuthenticationError) {
-    return "No working Anthropic credentials. Run `ant auth login`, or set ANTHROPIC_API_KEY, then `npm run doctor`.";
+  if (error instanceof ApiError && KEY_STATUS.has(error.status) && /key/i.test(error.message)) {
+    return "No working Gemini API key. Set GEMINI_API_KEY to a key from a project with billing on, then `npm run doctor`.";
   }
-  if (error instanceof Anthropic.RateLimitError) return "Rate limited by the API. Wait a moment and send the turn again.";
-  if (error instanceof Anthropic.APIConnectionError) return "Could not reach the API. Check the network and try again.";
-  if (error instanceof Anthropic.APIError) return `API error ${error.status}: ${error.message}`;
-  // Anything else from the SDK happened before a request was sent, which in practice means no credentials.
-  if (error instanceof Anthropic.AnthropicError) return `${error.message}\nRun \`npm run doctor\` for how to sign in.`;
+  if (error instanceof ApiError && error.status === 429) return "Rate limited by the API. Wait a moment and send the turn again.";
+  if (unreachable(error)) return "Could not reach the API. Check the network and try again.";
+  if (timedOut(error)) return "The model did not answer in time. Send the turn again.";
+  if (error instanceof ApiError) return `API error ${error.status}: ${error.message}`;
   return error instanceof Error ? error.message : String(error);
 }
 
 const cfg = defaultConfig({ maxTurns: turns, resilient: true });
-const session = new SparSession(new ClaudeBrain(cfg), cfg, motion);
+const session = new SparSession(new ModelBrain(cfg), cfg, motion);
 const rl = readline.createInterface({ input: stdin, output: stdout });
 const startedAt = new Date().toISOString();
 let debug = values.debug;
@@ -84,10 +92,7 @@ while (!session.done) {
   } catch (error) {
     console.error(`\n${explain(error)}\n`);
     // The session is unchanged after a failed turn, so a passing fault can be retried by typing the turn again.
-    const passing =
-      error instanceof Anthropic.RateLimitError ||
-      error instanceof Anthropic.APIConnectionError ||
-      error instanceof Anthropic.InternalServerError;
+    const passing = unreachable(error) || timedOut(error) || (error instanceof ApiError && (error.status === 429 || error.status >= 500));
     if (!passing) break;
   }
 }

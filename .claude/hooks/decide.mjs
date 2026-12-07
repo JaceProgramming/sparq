@@ -27,6 +27,8 @@ const PACKAGE_MANAGERS = new Set(["npm", "pnpm", "yarn", "bun"]);
 const RUNTIMES = new Set(["node", "bun", "deno", "tsx", "ts-node"]);
 const SHELLS = new Set(["sh", "bash", "zsh", "dash", "ksh", "fish"]);
 const HTTP_CLIENTS = new Set(["curl", "wget", "http", "https", "xh"]);
+/** Model APIs the owner's keys open. The examiner runs on Gemini (D-027); the Anthropic host stays because the owner has an account there too. */
+const API_HOSTS = ["generativelanguage.googleapis.com", "api.anthropic.com"];
 /** Programs that are handed code in a language of their own. What that code does with a file cannot be read off the command. */
 const INTERPRETERS = new Set([...RUNTIMES, "python", "python3", "perl", "ruby", "php", "osascript"]);
 /**
@@ -326,7 +328,7 @@ function inspect(piece) {
     if (i === 0 && program === "eval") nested.push(rest.join(" "));
 
     if (program === "ant" && /^[a-z]/.test(rest[0] ?? "")) reasons.add("ant");
-    if (HTTP_CLIENTS.has(program) && rest.some((word) => word.includes("api.anthropic.com"))) reasons.add("api");
+    if (HTTP_CLIENTS.has(program) && rest.some((word) => API_HOSTS.some((host) => word.includes(host)))) reasons.add("api");
   }
   return { reasons, nested };
 }

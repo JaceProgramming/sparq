@@ -22,9 +22,8 @@ export interface SimUser {
 }
 
 export const SIM: RoleModel = {
-  model: "claude-haiku-5-5",
-  effort: "low",
-  thinking: "disabled",
+  model: "gemini-3.5-flash-lite",
+  thinking: "minimal",
   maxTokens: 300,
   timeoutMs: 30_000,
 };
@@ -69,8 +68,8 @@ function simInput({ persona, topic, behavior, transcript }: SimInput): string {
   ].join("\n\n");
 }
 
-/** A learner played by Claude. */
-export class ClaudeSim implements SimUser {
+/** A learner played by a language model. */
+export class ModelSim implements SimUser {
   role: RoleModel;
 
   constructor(role: RoleModel = SIM) {

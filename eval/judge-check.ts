@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { ApiError } from "@google/genai";
 import type { Exchange } from "../src/harness/types.ts";
 import type { LearnerKind } from "./grade.ts";
 import { JUDGE, type JudgedTurn, judgeDialog } from "./judge.ts";
@@ -114,9 +114,9 @@ try {
     for (const p of problems) console.log(p);
   }
 } catch (error) {
-  if (error instanceof Anthropic.AuthenticationError) {
-    console.error("No working Anthropic credentials. Run `npm run doctor` for what to do.");
-  } else if (error instanceof Anthropic.APIError) {
+  if (error instanceof ApiError && [400, 401, 403].includes(error.status) && /key/i.test(error.message)) {
+    console.error("No working Gemini API key. Run `npm run doctor` for what to do.");
+  } else if (error instanceof ApiError) {
     console.error(`API error ${error.status}: ${error.message}`);
   } else {
     console.error(error instanceof Error ? error.message : String(error));

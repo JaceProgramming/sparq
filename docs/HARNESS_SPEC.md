@@ -340,7 +340,8 @@ stateDiagram-v2
 - 세션 상태는 문장이 확정된 뒤에만 바뀐다. API 오류가 나면 예외를 던지고 세션은 그대로이므로
   같은 턴을 다시 보낼 수 있다.
 - `LlmFailure`는 호출이 돌아왔지만 쓸 수 없는 응답이라는 뜻이다(`src/harness/failure.ts`): 거절
-  (`refusal`), `max_tokens`에서 잘린 글(`truncated`), 글이 없는 응답(`empty`), JSON이 아니거나 스키마와
+  (`refusal`: 안전 필터나 프롬프트 차단으로 멈췄거나, 글 없이 `OTHER`로 멈춘 응답), 출력 한도
+  (`maxOutputTokens`, 생각 포함)에서 잘린 글(`truncated`), 글이 없는 응답(`empty`), JSON이 아니거나 스키마와
   맞지 않는 구조화 출력(`unparsed`). 실패에는 그 호출의 모델과 토큰이 함께 남는다. 이 파일은 SDK를
   불러오지 않으므로 세션은 SDK 없이 돌아간다([ARCHITECTURE.md](ARCHITECTURE.md) 3절).
 - 관측 호출이 `LlmFailure`로 실패하면 `resilient`가 켜진 경우에만 중립 관측으로 계속한다. 기본값은
@@ -406,14 +407,12 @@ stateBefore)`의 값이고 여는 문장에서는 null이다. 관측이 실패�
 | `stuckSilenceMs` | 4000 | 음성 계층이 침묵을 빈 턴으로 보고하기까지 기다리는 시간 |
 | `guards` | true | 발화 검사 |
 | `resilient` | false | 관측 실패 시 중립 관측으로 계속할지. CLI는 켠다 |
-| `observer.model` | claude-haiku-5-5 | 관측기 모델 |
-| `observer.effort` | low | |
-| `observer.thinking` | disabled | 지연 시간을 예측 가능하게 한다 |
+| `observer.model` | gemini-3.5-flash-lite | 관측기 모델 |
+| `observer.thinking` | minimal | 생각을 거의 끈 단계. 지연 시간을 예측 가능하게 한다 |
 | `observer.maxTokens` | 1024 | |
 | `observer.timeoutMs` | 30000 | 호출 하나의 제한 시간(ms) |
-| `writer.model` | claude-haiku-5-5 | 작성기 모델 |
-| `writer.effort` | low | |
-| `writer.thinking` | disabled | |
+| `writer.model` | gemini-3.5-flash-lite | 작성기 모델 |
+| `writer.thinking` | minimal | |
 | `writer.maxTokens` | 300 | |
 | `writer.timeoutMs` | 30000 | |
 

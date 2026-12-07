@@ -87,6 +87,7 @@ const FREE = [
   // A URL, a flag or a file name that is searched for, printed or committed is text.
   'grep -rn "https://api.anthropic.com" docs',
   'echo "see https://api.anthropic.com/v1/models"',
+  'grep -rn "generativelanguage.googleapis.com" docs',
   'grep -n -- "--approve-harness" eval/run-eval.mjs',
   'git commit -m "eval: run-eval.mjs refuses without --approve-harness"',
   "grep -n node eval/run-eval.mjs",
@@ -236,6 +237,8 @@ const GATED: [command: string, why: keyof typeof REASON][] = [
   ["python3 - <<'PY'\nimport json\np = '.claude/hillclimb/socratic/_state.json'\ns = json.load(open(p))\ns['harness_sha'] = 'x'\njson.dump(s, open(p, 'w'))\nPY", "record"],
   // The API without the project's code.
   ["curl -s https://api.anthropic.com/v1/messages -d @body.json", "api"],
+  ['curl -s "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent" -d @body.json', "api"],
+  ["wget -qO- https://generativelanguage.googleapis.com/v1beta/models", "api"],
   ["ant messages create --model claude-haiku-5-5", "ant"],
 ];
 

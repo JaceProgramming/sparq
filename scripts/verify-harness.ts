@@ -501,10 +501,10 @@ test("under the offline guard a test file cannot fetch, and the SDK cannot send 
 
   // The SDK, with a key that is not one and an address nothing listens on, so that a guard that failed would still reach nobody.
   const probe = [
-    'import Anthropic from "@anthropic-ai/sdk";',
-    'const client = new Anthropic({ apiKey: "not-a-key", baseURL: "http://127.0.0.1:9", maxRetries: 0 });',
+    'import { GoogleGenAI } from "@google/genai";',
+    'const client = new GoogleGenAI({ apiKey: "not-a-key", httpOptions: { baseUrl: "http://127.0.0.1:9", retryOptions: { attempts: 1 } } });',
     "try {",
-    '  await client.messages.create({ model: "none", max_tokens: 1, messages: [{ role: "user", content: "x" }] });',
+    '  await client.models.generateContent({ model: "none", contents: "x" });',
     '  console.log("SENT");',
     "} catch (error) {",
     "  console.log(String(error?.cause?.message ?? error?.message));",

@@ -458,14 +458,14 @@ async function main() {
           // 'foo-20250101', 'foo@20250101', or 'foo-2025-01-01'. Anything else - 
           // another snapshot of the requested pin, a sibling model, or the bare
           // base id ('foo-latest' served as 'foo', an unversioned echo that can
-          // hide snapshot drift across rounds) - fails the attempt. Non-Anthropic
-          // id schemes (e.g. Bedrock's 'anthropic.claude-...-v1:0') need their own
-          // rule here.
+          // hide snapshot drift across rounds) - fails the attempt. Gemini names
+          // a stable snapshot with a three-digit suffix ('foo-001'), which is
+          // accepted the same way.
           if (ctx.model && run.model && run.model !== ctx.model) {
             const base = ctx.model.replace(/-latest$|-0$/, '');
             const rest = String(run.model).startsWith(base)
               ? String(run.model).slice(base.length) : null;
-            if (!(rest != null && /^[-@](\d{8}|\d{4}-\d{2}-\d{2})$/.test(rest))) {
+            if (!(rest != null && /^[-@](\d{8}|\d{4}-\d{2}-\d{2})$|^-\d{3}$/.test(rest))) {
               const e = new Error(`served model ${run.model} != requested ${ctx.model}`);
               e.failure_class = 'serving_substitution';
               throw e;
