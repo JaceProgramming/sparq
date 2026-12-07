@@ -1,0 +1,120 @@
+# 아키텍처
+
+코드가 어떻게 나뉘어 있고 어느 방향으로만 의존하는지를 적는다. 규칙 중 기계로 검사할 수 있는
+것은 `test/architecture.test.ts`가 검사한다.
+
+## 1. 한 문장 요약
+
+코어(`src/harness/`)는 텍스트를 받아 시험관의 한 줄을 돌려주는 순수한 세션 로직이고,
+모델, 음성, 저장소, 화면은 모두 코어 바깥에서 꽂는 어댑터다. 그래서 **모델 연결은 마지막에
+꽂는 어댑터**이고, 화면과 나머지 시스템은 모델 없이 먼저 만들고 검사할 수 있다.
+
+## 2. 현재 구조
+
+```
+src/harness/        코어. 전송 수단과 화면을 모른다
+  types.ts          State, Move, Ledger, Brain 등 공용 타입
+  observation.ts    관측 스키마 (zod)
+  reducer.ts        상태 기계. 순수 함수
+  guards.ts         발화 검사와 고정 문장. 순수 함수
+  prompts.ts        프롬프트 문구와 입력 조립
+  engine.ts         SparSession: 한 턴을 조립하고 TurnLog를 남긴다
+  config.ts         역할별 모델 설정과 한도
+  stats.ts          학습자 발화의 말버릇 집계
+  llm.ts            Anthropic SDK를 부르는 유일한 코어 파일
+  brain.ts          Brain의 실제 구현 (ClaudeBrain)
+src/cli/            진입점. 터미널 세션(spar), 자격 점검(doctor)
+eval/               평가. 코어를 쓰지만 코어는 평가를 모른다
+test/               단위 테스트와 구조 테스트
+scripts/            개발 하니스 검사, 무료 게이트의 오프라인 가드
+design-system/      디자인 토큰과 미리보기
+docs/               내부 가이드
+```
+
+## 3. 의존 방향
+
+```
+진입점 (src/cli, 이후 web/)  ─>  어댑터 (brain, 이후 voice, store, critic)  ─>  코어 (reducer, guards, engine, types)
+eval/ , test/  ─────────────────────────────────────────────────────────────>  코어
+```
+
+- 코어는 진입점, 평가, 테스트를 import하지 않는다.
+- `reducer.ts`와 `guards.ts`는 타입 외에는 아무것도 import하지 않고, 비동기 코드, 시간, 난수,
+  파일, 네트워크, 환경 변수를 쓰지 않는다. 호출이 끝난 뒤에도 남는 상태를 두지 않는다: 모듈 맨 위에
+  다시 대입할 수 있는 변수를 두지 않고, 위치를 기억하는 정규식(`g`, `y` 플래그)은 `replace`나
+  `match`처럼 매번 처음부터 읽는 호출 안에서만 쓴다. 같은 입력에 같은 출력이 나와야 전이를 테스트로
+  고정할 수 있다.
+- 평가의 정답지(`eval/cases.ts`, `eval/grade.ts`, `eval/mock-brain.ts`)는 실행될 때 reducer를 불러오지
+  않는다. 다른 모듈을 거쳐서도 그렇다. `engine.ts`처럼 reducer를 쓰는 모듈을 불러오는 것도 여기에
+  든다. 하나뿐인 예외는 `eval/grade.ts`가 가져오는 `turnKind`다. 이유는 [EVAL_GUIDE.md](EVAL_GUIDE.md) 2절.
+- Anthropic SDK는 `src/harness/llm.ts`와 진입점(`src/cli/spar.ts`, `src/cli/doctor.ts`,
+  `eval/judge-check.ts`)에서만 import한다. 모델 호출 방식이 한 곳에 있어야 바꾸기 쉽다.
+- 모델 id 문자열은 `src/harness/config.ts`, `src/cli/doctor.ts`, `eval/judge.ts`, `eval/sim-user.ts`,
+  그리고 가격표가 있는 `eval/summarize.ts`에만 둔다. `package.json`의 평가 스크립트가 `--model`로 적는
+  값은 `config.ts`의 `BRAIN_MODEL`과 같아야 한다.
+- 요청에 `temperature`, `top_p`, `top_k`, `budget_tokens`를 넣지 않는다. 모델의 행동은 `effort`와
+  프롬프트로 조정하고, 일관되어야 하는 부분은 샘플링 값이 아니라 코드(reducer, guards)가 맡는다.
+  `budget_tokens`는 판정 모델로 쓰는 세대에서 400으로 거부된다.
+- 상대 경로 import는 `.ts` 확장자까지 적는다. 빌드 단계 없이 Node가 타입을 벗겨 바로 실행한다.
+
+## 4. 포트
+
+코어가 바깥 세계에 요구하는 인터페이스다. `Brain`만 지금 있고 나머지는 해당 단계에서 만든다.
+
+| 포트 | 상태 | 역할 | 구현 |
+|---|---|---|---|
+| `Brain` | 있음 (`src/harness/types.ts`) | `observe`, `write`. 하니스가 언어 모델을 필요로 하는 두 지점 | `ClaudeBrain`, 평가용 `MockBrain` |
+| `Transport` | 계획 | 학습자의 말을 텍스트로 들여오고 시험관의 한 줄을 내보낸다 | 터미널(지금은 `spar.ts` 안에 있음), 음성, 화면의 텍스트 입력 |
+| `Store` | 계획 | 세션 기록을 저장하고 불러온다 | 지금은 `sessions/`의 JSON 파일 |
+| `Critic` | 계획 | 세션이 끝난 뒤 리포트의 생성 구간을 만든다 | 모델 구현, 화면 개발용 고정 응답 |
+
+음성 계층은 `Transport`다. 시험관의 문장을 새로 짓지 않고, guards를 통과한 텍스트를 소리로
+전달만 한다. 그래야 평가가 잰 것과 실제로 말해지는 것이 같다. 음성 계층이 코어에 넘기는 것은
+인식된 텍스트와 `Signals`(침묵 시간, 발화 시간)이고, 침묵이 `stuckSilenceMs`를 넘으면 빈 턴을 넘긴다.
+
+## 5. 세션 기록
+
+`npm run spar`는 세션을 `sessions/<시각>.json`에 저장한다. 화면과 리포트는 이 모양을 입력으로 삼는다.
+
+| 키 | 내용 |
+|---|---|
+| `motion` | 모션 문장 |
+| `ledger` | 끝났을 때의 원장: thesis와 그 변천, 주장, 정의, 약점, 모순 |
+| `transcript` | `{speaker, text}`의 배열 |
+| `log` | 턴별 `TurnLog` |
+| `stats` | `speechStats` 결과: 턴 수, 단어 수, 턴당 단어, 말버릇 집계 |
+
+이 파일은 학습자 본인의 발화를 담는다. git에 올리지 않는다([SECURITY_PRIVACY.md](SECURITY_PRIVACY.md)).
+
+## 6. 화면을 모델 없이 만드는 법
+
+화면 작업은 실제 모델을 부르지 않는다.
+
+- 리포트, 기록, 진행 화면은 저장된 세션 기록 모양의 고정 데이터로 만든다.
+- 라운드 화면은 `eval/mock-brain.ts`의 대역 시험관과 같은 방식의 `Brain` 대역으로 `SparSession`을
+  돌려 만든다. 상태 전이와 발화 규칙은 실제와 같고 비용이 없다.
+- 리포트의 생성 구간은 `Critic` 포트 뒤에 두고, 화면은 고정 응답으로 만든다.
+- 음성은 `Transport` 대역(키 입력을 발화로, 타이머를 침묵으로)으로 흉내 낸다.
+
+화면이 코어의 타입을 그대로 쓰면 코어가 바뀔 때 타입 검사가 화면의 어긋남을 잡는다.
+화면 쪽에서 `Move`나 `State`의 문자열을 다시 선언하지 않는다.
+
+## 7. 계획된 구조 (제안)
+
+아직 결정되지 않은 것은 [DECISIONS.md](DECISIONS.md)에 "제안"이나 "미정"으로 적혀 있다.
+결정 전에는 아래 디렉터리를 만들지 않는다.
+
+```
+src/voice/     Transport 구현 (음성)
+src/critic/    Critic 구현
+src/store/     Store 구현
+web/           화면
+```
+
+## 8. 실행 환경
+
+- Node 24 이상. TypeScript 파일을 빌드 없이 실행한다. 그래서 `enum`, `namespace`, 생성자 매개변수
+  속성처럼 지워지지 않는 문법은 쓸 수 없다(`erasableSyntaxOnly`).
+- 테스트는 `node --test`, 타입 검사는 `tsc --noEmit`.
+- 런타임 의존성은 `@anthropic-ai/sdk`와 `zod` 둘이다. 의존성을 더하는 일은 결정 사항이다.
+- 자격 증명은 SDK가 찾는다(`client()`는 인자 없이 만든다). 코드가 키를 읽거나 넘기지 않는다.

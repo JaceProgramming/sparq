@@ -1,0 +1,932 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sparq design system preview</title>
+    <!-- Preview only. The product self-hosts its fonts; see docs/DESIGN_GUIDE.md. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:ital,wght@0,200..800;1,200..800&family=Atkinson+Hyperlegible+Mono:wght@200..800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="tokens.css" />
+    <style>
+      /*
+       * Layout for this page only. Colour, font size and space come from tokens.css.
+       * The sizes of the mock frames (a 390px phone, the basis of the report sheet) are this page's own.
+       * The copy is from docs/COPY_GUIDE.md, and the examiner's lines are the fixed lines in src/harness/guards.ts.
+       */
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--color-paper);
+        color: var(--color-text);
+        font-family: var(--font-sans);
+        font-size: var(--text-base);
+        line-height: var(--leading-body);
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      ul,
+      figure {
+        margin: 0;
+        padding: 0;
+      }
+      ul {
+        list-style: none;
+      }
+      :focus-visible {
+        outline: var(--border-strong) solid var(--color-focus);
+        outline-offset: var(--border-strong);
+      }
+      /* For names a screen reader needs and the eye does not. */
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+
+      .pv-page {
+        max-width: var(--page-max);
+        margin: 0 auto;
+        padding: var(--space-8) var(--space-4) var(--space-16);
+      }
+      .pv-top {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: var(--space-4);
+        padding-bottom: var(--space-6);
+        border-bottom: var(--border-hair) solid var(--color-rule);
+      }
+      .pv-top h1 {
+        font-size: var(--text-xl);
+        font-weight: var(--weight-bold);
+        line-height: var(--leading-tight);
+      }
+      .pv-section {
+        padding-top: var(--space-12);
+      }
+      .pv-section > h2 {
+        font-size: var(--text-lg);
+        font-weight: var(--weight-bold);
+        padding-bottom: var(--space-4);
+      }
+      .pv-note {
+        color: var(--color-text-soft);
+        font-size: var(--text-sm);
+        max-width: var(--measure);
+      }
+      .pv-caption {
+        color: var(--color-text-soft);
+        font-size: var(--text-sm);
+        padding-bottom: var(--space-2);
+      }
+
+      /* Buttons */
+      .btn {
+        min-height: var(--button-height);
+        padding: 0 var(--space-4);
+        border-radius: var(--radius-control);
+        border: var(--border-hair) solid var(--color-rule-strong);
+        background: transparent;
+        color: var(--color-text);
+        font: inherit;
+        font-weight: var(--weight-medium);
+        cursor: pointer;
+        transition: border-color var(--duration-fast) var(--ease-out);
+      }
+      .btn:hover {
+        border-color: var(--color-text);
+      }
+      .btn:active {
+        transform: translateY(var(--border-hair));
+      }
+      .btn--primary {
+        background: var(--color-action);
+        border-color: var(--color-action);
+        color: var(--color-on-action);
+      }
+      .btn--primary:hover {
+        border-color: var(--color-action);
+        text-decoration: underline;
+        text-underline-offset: 0.2em;
+      }
+      .btn--quiet {
+        border-color: transparent;
+        text-decoration: underline;
+        text-underline-offset: 0.2em;
+      }
+      .btn--quiet:hover {
+        border-color: var(--color-rule-strong);
+      }
+      .btn:disabled {
+        background: transparent;
+        border-color: var(--color-rule);
+        color: var(--color-text-muted);
+        text-decoration: none;
+        transform: none;
+        cursor: default;
+      }
+      .btn--primary:disabled {
+        background: var(--color-rule);
+      }
+      .btn--quiet:disabled {
+        border-color: transparent;
+      }
+
+      /* Colour roles: a ruled list. */
+      .pv-roles li {
+        display: grid;
+        grid-template-columns: var(--space-12) minmax(0, 1fr);
+        gap: var(--space-4);
+        align-items: center;
+        padding: var(--space-3) 0;
+        border-bottom: var(--border-hair) solid var(--color-rule);
+      }
+      .pv-chip {
+        width: var(--space-12);
+        height: var(--space-12);
+        border: var(--border-hair) solid var(--color-rule-strong);
+      }
+      .pv-roles b {
+        font-weight: var(--weight-medium);
+      }
+      .pv-roles code {
+        font-family: var(--font-mono);
+        font-size: var(--text-sm);
+        color: var(--color-text-muted);
+        padding-left: var(--space-2);
+      }
+      .pv-roles span {
+        display: block;
+        font-size: var(--text-sm);
+        color: var(--color-text-soft);
+      }
+
+      /* Type scale */
+      .pv-scale li {
+        display: grid;
+        grid-template-columns: var(--margin-col) minmax(0, 1fr);
+        align-items: baseline;
+        padding: var(--space-2) 0;
+        border-bottom: var(--border-hair) solid var(--color-rule);
+      }
+      .pv-scale span:first-child {
+        font-family: var(--font-mono);
+        font-size: var(--text-sm);
+        color: var(--color-text-muted);
+      }
+
+      /* The margin layout: a narrow left column for turn numbers and speaker marks. */
+      .row {
+        display: grid;
+        grid-template-columns: var(--margin-col) minmax(0, 1fr);
+      }
+      .row > .gutter {
+        position: relative;
+        border-right: var(--border-hair) solid var(--color-rule);
+        padding: var(--space-4) var(--space-2) var(--space-4) 0;
+        font-family: var(--font-mono);
+        font-size: var(--text-sm);
+        color: var(--color-text-muted);
+        text-align: right;
+      }
+      .row > .body {
+        padding: var(--space-4);
+        min-width: 0;
+      }
+      .mark {
+        position: absolute;
+        right: calc(-1 * (var(--mark-width) + var(--border-hair)) / 2);
+        top: var(--space-4);
+        width: var(--mark-width);
+        height: var(--mark-length);
+        background: var(--color-examiner);
+      }
+      .mark--voice {
+        background: var(--color-voice);
+      }
+      /* The learner's mark while the mic is on. In the product its length follows the input level. */
+      .mark--live {
+        height: var(--mark-length-live);
+      }
+      /* Room for the mark at its longest, so the rows below do not move while the learner speaks. */
+      .row--live > .body {
+        min-height: calc(var(--mark-length-live) + var(--space-8));
+      }
+      .mark--busy {
+        animation: pv-busy calc(var(--duration-slow) * 3) var(--ease-out) infinite alternate;
+      }
+      @keyframes pv-busy {
+        to {
+          opacity: 0.25;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .mark--busy {
+          animation: none;
+        }
+      }
+
+      /* Frames */
+      .pv-frames {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-8);
+        align-items: flex-start;
+      }
+      .pv-frames > figure {
+        max-width: 100%;
+      }
+      .frame,
+      .phone,
+      .wide {
+        max-width: 100%;
+        border: var(--border-hair) solid var(--color-rule-strong);
+        background: var(--color-paper);
+      }
+      .frame,
+      .phone {
+        /* A small screen, whatever the width of this page. */
+        --margin-col: var(--margin-col-narrow);
+        --question-size: var(--text-2xl);
+        width: 390px;
+      }
+      .phone,
+      .wide {
+        display: flex;
+        flex-direction: column;
+      }
+      .phone {
+        min-height: 700px;
+      }
+      /* The round as wide as the page lets it be. From 64rem tokens.css widens the margin and enlarges the question. */
+      .wide {
+        min-height: 560px;
+      }
+      .head .body {
+        padding-bottom: var(--space-3);
+      }
+      .motion {
+        font-size: var(--text-sm);
+        color: var(--color-text-soft);
+      }
+      .turn {
+        padding-top: var(--space-2);
+        font-size: var(--text-sm);
+        color: var(--color-text-soft);
+      }
+      .ticks {
+        display: flex;
+        gap: var(--space-1);
+        padding-top: var(--space-2);
+      }
+      .ticks i {
+        width: var(--space-4);
+        height: var(--mark-width);
+        background: var(--color-rule);
+      }
+      .ticks i.on {
+        background: var(--color-text);
+      }
+      .question {
+        font-size: var(--question-size);
+        font-weight: var(--question-weight);
+        line-height: var(--leading-tight);
+        max-width: var(--measure);
+        text-wrap: balance;
+      }
+      .label {
+        font-size: var(--text-sm);
+        color: var(--color-text-muted);
+        padding-bottom: var(--space-1);
+      }
+      /* The learner's words as they were said: the record. */
+      .record {
+        font-family: var(--font-mono);
+        font-size: var(--record-size);
+        line-height: var(--leading-record);
+        max-width: var(--measure);
+      }
+      /* What the harness noted: the product's face, because these are not the learner's words. */
+      .noted {
+        max-width: var(--measure);
+      }
+      /* The status line stands beside the mark of whoever has the floor. */
+      .status {
+        color: var(--color-text-soft);
+      }
+      .clock {
+        padding-left: var(--space-2);
+        font-family: var(--font-mono);
+        font-size: var(--text-sm);
+      }
+      .grow {
+        flex: 1;
+      }
+      .controls {
+        border-top: var(--border-hair) solid var(--color-rule);
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        gap: var(--space-4);
+        padding: var(--space-4);
+      }
+      .controls .btn--start {
+        justify-self: start;
+      }
+      .controls .btn--end {
+        justify-self: end;
+      }
+      .mic {
+        width: var(--mic-size);
+        height: var(--mic-size);
+        border-radius: var(--radius-round);
+        border: var(--border-strong) solid var(--color-voice);
+        background: var(--color-voice);
+        color: var(--color-on-voice);
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+      }
+      .mic:active {
+        transform: translateY(var(--border-hair));
+      }
+      .mic--off {
+        background: transparent;
+        border-color: var(--color-rule-strong);
+        color: var(--color-text);
+      }
+      .mic:disabled {
+        background: transparent;
+        border-color: var(--color-rule);
+        color: var(--color-text-muted);
+        transform: none;
+        cursor: default;
+      }
+      .minor {
+        grid-column: 1 / -1;
+        display: flex;
+        justify-content: space-between;
+      }
+      /* On a wide screen the controls start where the text starts, in the same order as on a small one. */
+      @media (min-width: 64rem) {
+        .wide .controls {
+          grid-template-columns: auto auto auto 1fr;
+          padding-left: calc(var(--margin-col) + var(--space-4));
+        }
+        .wide .minor {
+          grid-column: auto;
+          justify-content: flex-end;
+          gap: var(--space-2);
+        }
+      }
+
+      /* Text mode */
+      .textbar {
+        padding: var(--space-4);
+      }
+      .field {
+        display: block;
+        width: 100%;
+        min-height: var(--button-height);
+        padding: var(--space-3);
+        background: var(--color-desk);
+        color: var(--color-text);
+        border: var(--border-hair) solid var(--color-rule-strong);
+        border-radius: var(--radius-control);
+        font-family: var(--font-mono);
+        font-size: var(--record-size);
+        line-height: var(--leading-record);
+        resize: vertical;
+      }
+      .textbar-actions {
+        display: flex;
+        justify-content: space-between;
+        padding-top: var(--space-4);
+      }
+
+      /* Report excerpt */
+      .sheet {
+        border: var(--border-hair) solid var(--color-rule-strong);
+        flex: 1 1 24rem;
+        min-width: 0;
+      }
+      .sheet .row + .row {
+        border-top: var(--border-hair) solid var(--color-rule);
+      }
+      .part {
+        font-size: var(--text-xl);
+        font-weight: var(--weight-bold);
+        line-height: var(--leading-tight);
+      }
+      /* The line under a section's title that says what the section holds. */
+      .lede {
+        padding-top: var(--space-2);
+        font-size: var(--text-sm);
+        color: var(--color-text-soft);
+        max-width: var(--measure);
+      }
+      .part ~ .label {
+        padding-top: var(--space-4);
+      }
+      .move {
+        font-size: var(--text-sm);
+        color: var(--color-text-muted);
+        padding-bottom: var(--space-1);
+      }
+      .said {
+        font-size: var(--text-lg);
+        line-height: var(--leading-snug);
+        max-width: var(--measure);
+      }
+      .taken {
+        padding-top: var(--space-2);
+        font-size: var(--text-sm);
+        color: var(--color-text-soft);
+      }
+      /* Marks on the record. The shape of the line tells them apart; the colour does not have to. */
+      .m-filler,
+      .m-hedge,
+      .m-vague {
+        text-decoration-line: underline;
+        text-decoration-color: var(--color-examiner);
+        text-decoration-thickness: var(--border-strong);
+        text-underline-offset: 0.28em;
+      }
+      .m-filler {
+        text-decoration-style: dotted;
+      }
+      .m-hedge {
+        text-decoration-style: double;
+        text-decoration-thickness: var(--border-hair);
+      }
+      .m-vague {
+        text-decoration-style: solid;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-4);
+        font-size: var(--text-sm);
+        color: var(--color-text-soft);
+      }
+      .figures {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-8);
+        padding-top: var(--space-4);
+      }
+      .figures b {
+        display: block;
+        font-family: var(--font-mono);
+        font-size: var(--text-2xl);
+        font-weight: var(--weight-medium);
+        line-height: var(--leading-tight);
+      }
+      .figures span {
+        font-size: var(--text-sm);
+        color: var(--color-text-soft);
+      }
+
+      /* System strip. data-surface="notice" re-points text, borders and the focus ring at the strip's ink. */
+      .strip {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-3);
+        padding: var(--space-3) var(--space-4);
+        background: var(--color-notice);
+        color: var(--color-text);
+        border: var(--strip-border) solid var(--color-text);
+        max-width: var(--measure);
+      }
+      .strip + .strip {
+        margin-top: var(--space-4);
+      }
+      .strip > p {
+        flex: 1 1 60%;
+      }
+      .strip-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-3);
+      }
+      .pv-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-3);
+        padding-top: var(--space-6);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="pv-page">
+      <header class="pv-top">
+        <h1>Sparq design system preview</h1>
+        <button class="btn" id="theme" type="button">Switch to dark</button>
+      </header>
+
+      <section class="pv-section">
+        <h2>Colour roles</h2>
+        <ul class="pv-roles">
+          <li>
+            <div class="pv-chip" style="background: var(--color-paper)"></div>
+            <p><b>Paper</b><code>--color-paper</code><span>The page. Sections are divided by rules and space.</span></p>
+          </li>
+          <li>
+            <div class="pv-chip" style="background: var(--color-desk)"></div>
+            <p><b>Desk</b><code>--color-desk</code><span>Fields and recessed strips.</span></p>
+          </li>
+          <li>
+            <div class="pv-chip" style="background: var(--color-text)"></div>
+            <p><b>Ink</b><code>--color-text</code><span>All text, and the one primary button.</span></p>
+          </li>
+          <li>
+            <div class="pv-chip" style="background: var(--color-examiner)"></div>
+            <p><b>Examiner blue</b><code>--color-examiner</code><span>The examiner's marks. Never text.</span></p>
+          </li>
+          <li>
+            <div class="pv-chip" style="background: var(--color-voice)"></div>
+            <p><b>Voice red</b><code>--color-voice</code><span>Your channel: the microphone, your lines. Never an error.</span></p>
+          </li>
+          <li>
+            <div class="pv-chip" style="background: var(--color-notice)"></div>
+            <p><b>Notice yellow</b><code>--color-notice</code><span>The system only. Never feedback.</span></p>
+          </li>
+        </ul>
+      </section>
+
+      <section class="pv-section">
+        <h2>Type</h2>
+        <ul class="pv-scale">
+          <li>
+            <span>40</span>
+            <span style="font-size: var(--text-3xl); font-weight: var(--weight-medium); line-height: var(--leading-tight)"
+              >What is your position now, in two sentences, conclusion first?</span
+            >
+          </li>
+          <li>
+            <span>28</span>
+            <span style="font-size: var(--text-2xl); font-weight: var(--weight-medium); line-height: var(--leading-tight)"
+              >What exactly do you mean by "creative"?</span
+            >
+          </li>
+          <li>
+            <span>22</span><span style="font-size: var(--text-xl); font-weight: var(--weight-bold)">Left open</span>
+          </li>
+          <li>
+            <span>18</span
+            ><span style="font-size: var(--text-lg)"
+              >Earlier you said "meetings waste time". How does that fit with what you just said?</span
+            >
+          </li>
+          <li><span>16</span><span>Body text, buttons, and what the examiner noted.</span></li>
+          <li><span>14</span><span style="font-size: var(--text-sm)">Labels, counters and the smallest text allowed.</span></li>
+          <li>
+            <span>mono</span
+            ><span class="record">um I think remote work is basically bad for creative teams, you know</span>
+          </li>
+        </ul>
+        <p class="pv-note" style="padding-top: var(--space-4)">
+          The fixed-width face is for your words as you said them, and for numbers that count. Anything the examiner
+          wrote down about your words, and everything the product says, is set in the other face.
+        </p>
+      </section>
+
+      <section class="pv-section">
+        <h2>A round, your turn</h2>
+        <div class="pv-frames">
+          <div class="phone">
+            <div class="row head">
+              <div class="gutter"></div>
+              <div class="body">
+                <p class="motion">Remote work makes teams less creative.</p>
+                <p class="turn">Turn 4 of 12</p>
+                <div class="ticks" aria-hidden="true">
+                  <i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i
+                  ><i></i><i></i><i></i><i></i>
+                </div>
+              </div>
+            </div>
+            <div class="row">
+              <div class="gutter">
+                4<span class="mark"><span class="sr-only">Examiner</span></span>
+              </div>
+              <div class="body">
+                <p class="question">What evidence makes you confident in that claim?</p>
+              </div>
+            </div>
+            <div class="row row--live">
+              <div class="gutter">
+                <span class="mark mark--voice mark--live"><span class="sr-only">You</span></span>
+              </div>
+              <div class="body">
+                <p class="status">Your turn<span class="clock" aria-hidden="true">0:23</span></p>
+              </div>
+            </div>
+            <div class="row grow">
+              <div class="gutter"></div>
+              <div class="body">
+                <p class="label">Your claim, as noted</p>
+                <p class="noted">Remote teams come up with fewer new ideas.</p>
+              </div>
+            </div>
+            <div class="controls">
+              <button class="btn btn--start" type="button">Stuck</button>
+              <button class="mic" type="button" aria-label="Microphone, on" aria-pressed="true">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" />
+                  <path d="M6 11a6 6 0 0 0 12 0M12 17v4" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                </svg>
+              </button>
+              <button class="btn btn--primary btn--end" type="button">Done</button>
+              <div class="minor">
+                <button class="btn btn--quiet" type="button">Pause</button>
+                <button class="btn btn--quiet" type="button">End round</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="sheet">
+            <div class="row">
+              <div class="gutter"></div>
+              <div class="body"><h3 class="part">Record</h3></div>
+            </div>
+            <div class="row">
+              <div class="gutter">
+                3<span class="mark"><span class="sr-only">Examiner</span></span>
+              </div>
+              <div class="body">
+                <p class="move">Asked what a word means</p>
+                <p class="said">What exactly do you mean by "creative"?</p>
+              </div>
+            </div>
+            <div class="row">
+              <div class="gutter">
+                <span class="mark mark--voice"><span class="sr-only">You</span></span>
+              </div>
+              <div class="body">
+                <p class="record">
+                  <span class="m-filler">um</span> <span class="m-hedge">I think</span> it is
+                  <span class="m-filler">basically</span> when people make <span class="m-vague">good</span> new
+                  <span class="m-vague">things</span>, <span class="m-filler">you know</span>, ideas nobody had before
+                </p>
+              </div>
+            </div>
+            <div class="row">
+              <div class="gutter">
+                4<span class="mark"><span class="sr-only">Examiner</span></span>
+              </div>
+              <div class="body">
+                <p class="move">Asked for evidence</p>
+                <p class="said">What evidence makes you confident in that claim?</p>
+              </div>
+            </div>
+            <div class="row">
+              <div class="gutter">
+                <span class="mark mark--voice"><span class="sr-only">You</span></span>
+              </div>
+              <div class="body">
+                <p class="record">
+                  well the bigger question is whether offices even make sense any more,
+                  <span class="m-hedge">I guess</span>
+                </p>
+                <p class="taken">Taken as: not an answer to the question</p>
+              </div>
+            </div>
+            <div class="row">
+              <div class="gutter"></div>
+              <div class="body">
+                <div class="legend">
+                  <span><span class="m-filler">Filler word</span></span>
+                  <span><span class="m-hedge">Hedge</span></span>
+                  <span><span class="m-vague">Vague word</span></span>
+                </div>
+                <p class="taken">Lines without "Taken as" were taken as answers.</p>
+              </div>
+            </div>
+            <div class="row">
+              <div class="gutter"></div>
+              <div class="body">
+                <h3 class="part">Notes</h3>
+                <p class="lede">
+                  What the examiner noted during the round. A note is a reading of your words. It may not match what
+                  you meant.
+                </p>
+                <p class="label">Left open</p>
+                <p class="noted">No specific evidence when asked</p>
+              </div>
+            </div>
+            <div class="row">
+              <div class="gutter"></div>
+              <div class="body">
+                <h3 class="part">Counts</h3>
+                <div class="figures">
+                  <p><b>412</b><span>Words</span></p>
+                  <p><b>34</b><span>Words per turn</span></p>
+                  <p><b>6.3</b><span>Flagged per 100 words</span></p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="pv-section">
+        <h2>The same round on a wide screen</h2>
+        <p class="pv-caption">
+          From 1024px the margin widens, the question is set at 40px and the controls start where the text starts.
+          Below that width this frame is the small layout again.
+        </p>
+        <div class="wide">
+          <div class="row head">
+            <div class="gutter"></div>
+            <div class="body">
+              <p class="motion">Remote work makes teams less creative.</p>
+              <p class="turn">Turn 4 of 12</p>
+              <div class="ticks" aria-hidden="true">
+                <i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i
+                ><i></i><i></i><i></i><i></i>
+              </div>
+            </div>
+          </div>
+          <div class="row">
+            <div class="gutter">
+              4<span class="mark"><span class="sr-only">Examiner</span></span>
+            </div>
+            <div class="body">
+              <p class="question">What evidence makes you confident in that claim?</p>
+            </div>
+          </div>
+          <div class="row row--live">
+            <div class="gutter">
+              <span class="mark mark--voice mark--live"><span class="sr-only">You</span></span>
+            </div>
+            <div class="body">
+              <p class="status">Your turn<span class="clock" aria-hidden="true">0:23</span></p>
+            </div>
+          </div>
+          <div class="row grow">
+            <div class="gutter"></div>
+            <div class="body">
+              <p class="label">Your claim, as noted</p>
+              <p class="noted">Remote teams come up with fewer new ideas.</p>
+            </div>
+          </div>
+          <div class="controls">
+            <button class="btn btn--start" type="button">Stuck</button>
+            <button class="mic" type="button" aria-label="Microphone, on" aria-pressed="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" />
+                <path d="M6 11a6 6 0 0 0 12 0M12 17v4" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+              </svg>
+            </button>
+            <button class="btn btn--primary btn--end" type="button">Done</button>
+            <div class="minor">
+              <button class="btn btn--quiet" type="button">Pause</button>
+              <button class="btn btn--quiet" type="button">End round</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="pv-section">
+        <h2>Round states</h2>
+        <div class="pv-frames">
+          <figure>
+            <figcaption class="pv-caption">The examiner is reading the turn, and the controls wait</figcaption>
+            <div class="frame">
+              <div class="row">
+                <div class="gutter">
+                  <span class="mark mark--busy"><span class="sr-only">Examiner</span></span>
+                </div>
+                <div class="body"><p class="status" role="status">Reading your turn</p></div>
+              </div>
+              <div class="controls">
+                <button class="btn btn--start" type="button" disabled>Stuck</button>
+                <button class="mic" type="button" aria-label="Microphone, off" aria-pressed="false" disabled>
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" />
+                    <path
+                      d="M6 11a6 6 0 0 0 12 0M12 17v4M4 4l16 16"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                    />
+                  </svg>
+                </button>
+                <button class="btn btn--primary btn--end" type="button" disabled>Done</button>
+                <div class="minor">
+                  <button class="btn btn--quiet" type="button">Pause</button>
+                  <button class="btn btn--quiet" type="button">End round</button>
+                </div>
+              </div>
+            </div>
+          </figure>
+          <figure>
+            <figcaption class="pv-caption">Text mode: the field takes the microphone's place</figcaption>
+            <div class="frame">
+              <div class="textbar">
+                <label class="label" for="answer">Your answer</label>
+                <textarea class="field" id="answer" rows="3">Remote teams share fewer unfinished ideas, because</textarea>
+                <div class="textbar-actions">
+                  <button class="btn" type="button">Stuck</button>
+                  <button class="btn btn--primary" type="button">Done</button>
+                </div>
+              </div>
+            </div>
+          </figure>
+          <figure>
+            <figcaption class="pv-caption">Your turn, with the microphone switched off</figcaption>
+            <div class="frame">
+              <div class="row">
+                <div class="gutter">
+                  <span class="mark mark--voice"><span class="sr-only">You</span></span>
+                </div>
+                <div class="body">
+                  <p class="status">Your turn<span class="clock" aria-hidden="true">0:41</span></p>
+                </div>
+              </div>
+              <div class="controls">
+                <button class="btn btn--start" type="button">Stuck</button>
+                <button class="mic mic--off" type="button" aria-label="Microphone, off" aria-pressed="false">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" />
+                    <path
+                      d="M6 11a6 6 0 0 0 12 0M12 17v4M4 4l16 16"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                    />
+                  </svg>
+                </button>
+                <button class="btn btn--primary btn--end" type="button">Done</button>
+                <div class="minor">
+                  <button class="btn btn--quiet" type="button">Pause</button>
+                  <button class="btn btn--quiet" type="button">End round</button>
+                </div>
+              </div>
+            </div>
+          </figure>
+        </div>
+      </section>
+
+      <section class="pv-section">
+        <h2>System notices and buttons</h2>
+        <div class="strip" data-surface="notice" role="status">
+          <p>
+            The microphone is blocked. Your round is kept. Allow the microphone in the browser's site settings, or switch
+            to text.
+          </p>
+          <button class="btn" type="button">Switch to text</button>
+        </div>
+        <div class="strip" data-surface="notice" role="status">
+          <p>No sound for 2 turns. The round is paused.</p>
+          <div class="strip-actions">
+            <button class="btn" type="button">Resume</button>
+            <button class="btn btn--quiet" type="button">Switch to text</button>
+          </div>
+        </div>
+        <div class="strip" data-surface="notice" role="status">
+          <p>Your turn did not reach the examiner. Your words are kept.</p>
+          <button class="btn" type="button">Send again</button>
+        </div>
+        <div class="pv-buttons">
+          <button class="btn btn--primary" type="button">Start round</button>
+          <button class="btn" type="button">Choose another motion</button>
+          <button class="btn btn--quiet" type="button">End round</button>
+          <button class="btn btn--primary" type="button" disabled>Start round</button>
+          <button class="btn" type="button" disabled>Choose another motion</button>
+          <button class="btn btn--quiet" type="button" disabled>End round</button>
+        </div>
+        <p class="pv-note" style="padding-top: var(--space-6)">
+          One primary button to a screen. It is ink, not a colour, because blue and red already mean who is speaking.
+        </p>
+      </section>
+    </div>
+
+    <script>
+      const root = document.documentElement;
+      const button = document.getElementById("theme");
+      if (new URLSearchParams(location.search).get("theme") === "dark") root.dataset.theme = "dark";
+      const label = () => (button.textContent = root.dataset.theme === "dark" ? "Switch to light" : "Switch to dark");
+      button.addEventListener("click", () => {
+        root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+        label();
+      });
+      label();
+    </script>
+  </body>
+</html>

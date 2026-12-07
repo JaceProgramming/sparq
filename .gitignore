@@ -1,0 +1,18 @@
+node_modules/
+sessions/
+
+# local secrets and per-machine Claude Code state
+.env
+.env.*
+.claude/settings.local.json
+.claude/.cache/
+
+# eval output: keep results.jsonl + _state.json, drop bulk and derived files
+**/traces/
+**/progress.txt
+report.html
+state.json
+trajectory/
+
+# macOS
+.DS_Store

@@ -1,0 +1,222 @@
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { BRAIN_MODEL, defaultConfig } from "../src/harness/config.ts";
+import { neutralObservation } from "../src/harness/observation.ts";
+import { commitUtterance, createLedger, step } from "../src/harness/reducer.ts";
+
+// The structural rules in docs/ARCHITECTURE.md, checked. Each one protects a
+// property the product depends on, named in the test.
+
+const root = dirname(dirname(fileURLToPath(import.meta.url)));
+
+function sources(...dirs: string[]): string[] {
+  const out: string[] = [];
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (/\.(?:ts|mjs)$/.test(entry.name)) out.push(relative(root, path));
+    }
+  };
+  for (const dir of dirs) walk(join(root, dir));
+  return out.sort();
+}
+
+const read = (file: string) => readFileSync(join(root, file), "utf8");
+
+/** Source text without comments, so a rule can be explained in a comment without breaking it. */
+const code = (file: string) =>
+  read(file)
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1");
+
+interface Import {
+  from: string;
+  /** True for `import type`, which loads nothing when the file runs. */
+  typeOnly: boolean;
+  /** The values taken: each name, "*" for a namespace or a re-export of everything, "default" for a default import. */
+  names: string[];
+}
+
+/** Every module a file imports or re-exports from. */
+function imports(file: string, text = code(file)): Import[] {
+  const found: Import[] = [];
+  for (const m of text.matchAll(/^\s*(?:import|export)\s+(type\s+)?([^;]*?)\sfrom\s+["']([^"']+)["']/gm)) {
+    const clause = (m[2] ?? "").trim();
+    const named = (/\{([^}]*)\}/.exec(clause)?.[1] ?? "")
+      .split(",")
+      .map((name) => name.trim())
+      .filter((name) => name && !name.startsWith("type "))
+      .map((name) => name.split(/\s+as\s+/)[0] ?? name);
+    const whole = clause.includes("*") ? ["*"] : [];
+    const byDefault = /^[A-Za-z_$][\w$]*\s*(?:,|$)/.test(clause) ? ["default"] : [];
+    found.push({ from: m[3] ?? "", typeOnly: Boolean(m[1]), names: [...byDefault, ...whole, ...named] });
+  }
+  // An import for its effect alone, and an import made while the code runs.
+  for (const m of text.matchAll(/^\s*import\s+["']([^"']+)["']/gm)) found.push({ from: m[1] ?? "", typeOnly: false, names: [] });
+  for (const m of text.matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/g)) found.push({ from: m[1] ?? "", typeOnly: false, names: ["*"] });
+  return found;
+}
+
+test("the import reader sees every way a module is brought in", () => {
+  const source = [
+    'import type { T } from "./types.ts";',
+    'import fallback, { a, type B, c as d } from "./mixed.ts";',
+    'import * as everything from "./namespace.ts";',
+    'import {\n  one,\n  two,\n} from "./lines.ts";',
+    'import "./effect.ts";',
+    'export * from "./barrel.ts";',
+    'export { kept } from "./named.ts";',
+    'const later = await import("./lazy.ts");',
+  ].join("\n");
+  assert.deepEqual(imports("made-up.ts", source), [
+    { from: "./types.ts", typeOnly: true, names: ["T"] },
+    { from: "./mixed.ts", typeOnly: false, names: ["default", "a", "c"] },
+    { from: "./namespace.ts", typeOnly: false, names: ["*"] },
+    { from: "./lines.ts", typeOnly: false, names: ["one", "two"] },
+    { from: "./barrel.ts", typeOnly: false, names: ["*"] },
+    { from: "./named.ts", typeOnly: false, names: ["kept"] },
+    { from: "./effect.ts", typeOnly: false, names: [] },
+    { from: "./lazy.ts", typeOnly: false, names: ["*"] },
+  ]);
+});
+
+const PURE = ["src/harness/reducer.ts", "src/harness/guards.ts"];
+
+/** What would make the same input give a different output: waiting, the clock, chance, the machine, the network, anything outside. */
+const IMPURE =
+  /\b(?:await|async|Date|Math\.random|crypto|randomUUID|performance\.|process\.|console\.|globalThis|fetch\(|setTimeout|setInterval|setImmediate|queueMicrotask|require\(|import\()/;
+/** A regular expression with the g or y flag remembers where it stopped. These calls start it from the beginning each time. */
+const RESETS_REGEX = /\.(?:replace|replaceAll|match|matchAll|split)\(\s*$/;
+
+/** What makes a source text impure, or null. */
+function impurity(text: string): string | null {
+  const used = IMPURE.exec(text)?.[0];
+  if (used) return `uses ${used}`;
+  // State that outlives a call: a variable at the top of the module that can be assigned again.
+  const variable = /^(?:export\s+)?(?:let|var)\s+\w+/m.exec(text)?.[0];
+  if (variable) return `keeps module-level state (${variable})`;
+  for (const m of text.matchAll(/\/(?![*/\s])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/[dimsuv]*[gy][dgimsuvy]*/g)) {
+    if (!RESETS_REGEX.test(text.slice(0, m.index))) return `keeps a regular expression that remembers its position (${m[0]})`;
+  }
+  return null;
+}
+
+test("the reducer and the guards are pure: type-only imports, no I/O, time, randomness or state", () => {
+  // The check itself, on made-up lines: each of the first group has to be caught, and the second group has to pass.
+  for (const impure of [
+    "const now = Date.now();",
+    "const started = new Date();",
+    "const id = crypto.randomUUID();",
+    "const t = performance.now();",
+    "const here = process.cwd();",
+    "let calls = 0;",
+    "export var cache = {};",
+    "const WORD = /\\w+/g;\nexport const has = (s: string) => WORD.test(s);",
+  ]) {
+    assert.notEqual(impurity(impure), null, `the purity check misses: ${impure}`);
+  }
+  for (const pure of ['const clean = (s: string) => s.replace(/\\s+/g, " ").match(/\\?/g);', "function count() {\n  let n = 0;\n  return n;\n}"]) {
+    assert.equal(impurity(pure), null, `the purity check stops: ${pure}`);
+  }
+
+  for (const file of PURE) {
+    for (const i of imports(file)) {
+      assert.ok(i.typeOnly, `${file} imports ${i.from} at runtime; it may import types only`);
+    }
+    assert.equal(impurity(code(file)), null, `${file} ${impurity(code(file))}; the same input has to give the same output`);
+  }
+});
+
+test("the core does not know about its entry points, the eval or the tests", () => {
+  for (const file of sources("src/harness")) {
+    for (const i of imports(file)) {
+      assert.doesNotMatch(i.from, /(?:^|\/)(?:eval|test|cli|web|scripts)\//, `${file} imports ${i.from}`);
+    }
+  }
+  for (const file of sources("src")) {
+    for (const i of imports(file)) {
+      assert.doesNotMatch(i.from, /(?:^|\/)(?:eval|test|scripts)\//, `${file} imports ${i.from}`);
+    }
+  }
+});
+
+const SDK_FILES = ["eval/judge-check.ts", "src/cli/doctor.ts", "src/cli/spar.ts", "src/harness/llm.ts"];
+
+test("the Anthropic SDK is imported in llm.ts and the entry points only", () => {
+  const users = sources("src", "eval").filter((file) => imports(file).some((i) => i.from.startsWith("@anthropic-ai/")));
+  assert.deepEqual(users, SDK_FILES, "model calls go through src/harness/llm.ts; see docs/ARCHITECTURE.md section 3");
+});
+
+const MODEL_ID_FILES = ["eval/judge.ts", "eval/sim-user.ts", "eval/summarize.ts", "src/cli/doctor.ts", "src/harness/config.ts"];
+
+test("model ids are written in the config files only", () => {
+  const users = sources("src", "eval").filter((file) => /["'`]claude-[a-z]+-\d/.test(code(file)));
+  assert.deepEqual(users, MODEL_ID_FILES, "a model id anywhere else will be missed when the model changes");
+});
+
+test("no request sets sampling parameters or a thinking budget", () => {
+  for (const file of sources("src", "eval")) {
+    const hit = /\b(?:temperature|top_p|top_k|budget_tokens)\b/.exec(code(file));
+    assert.equal(hit, null, `${file} uses ${hit?.[0]}; see docs/ARCHITECTURE.md section 3`);
+  }
+});
+
+test("relative imports name the .ts or .mjs file, so Node can run them without a build", () => {
+  for (const file of sources("src", "eval", "test", "scripts")) {
+    for (const i of imports(file)) {
+      if (i.from.startsWith(".")) assert.match(i.from, /\.(?:ts|mjs|json)$/, `${file} imports ${i.from} without an extension`);
+    }
+  }
+});
+
+/** The files that hold the eval's answer key: the scripts, the table of accepted moves, and the stand-in examiners. */
+const ANSWER_KEY = ["eval/cases.ts", "eval/grade.ts", "eval/mock-brain.ts"];
+/** What the answer key takes from the reducer: how the harness classified a turn (seen_as), and nothing else. */
+const KEY_TAKES: Record<string, string[]> = { "eval/grade.ts": ["turnKind"] };
+
+test("the eval's answer key does not come from the reducer, directly or through another module", () => {
+  // Scoring a dialog against the reducer's own decisions would only show that the reducer agrees with itself.
+  const REDUCER = "src/harness/reducer.ts";
+  const taken: Record<string, string[]> = {};
+  for (const start of ANSWER_KEY) {
+    // Everything the file loads when it runs: its imports, and theirs. Type-only imports load nothing.
+    const cameFrom = new Map<string, string>([[start, ""]]);
+    const queue: string[] = [start];
+    for (let file: string | undefined = queue.shift(); file !== undefined; file = queue.shift()) {
+      for (const i of imports(file)) {
+        if (i.typeOnly || !i.from.startsWith(".")) continue;
+        const to: string = relative(root, resolve(join(root, dirname(file)), i.from));
+        if (to === REDUCER) {
+          const path: string[] = [file];
+          for (let via: string | undefined = cameFrom.get(file); via; via = cameFrom.get(via)) path.unshift(via);
+          assert.deepEqual(i.names, KEY_TAKES[file] ?? [], `the answer key reaches the reducer: ${[...path, REDUCER].join(" -> ")}`);
+          taken[file] = i.names;
+        } else if (!cameFrom.has(to)) {
+          cameFrom.set(to, file);
+          queue.push(to);
+        }
+      }
+    }
+  }
+  assert.deepEqual(taken, KEY_TAKES, "the imports were not followed, or KEY_TAKES lists an import that is gone");
+});
+
+test("the package scripts run the eval with the examiner's model", () => {
+  const scripts = (JSON.parse(read("package.json")) as { scripts: Record<string, string> }).scripts;
+  const models = Object.entries(scripts).flatMap(([name, script]) => [...script.matchAll(/--model (\S+)/g)].map((m) => `${name}: ${m[1]}`));
+  assert.deepEqual(models, [`eval:pilot: ${BRAIN_MODEL}`, `eval: ${BRAIN_MODEL}`], "package.json names a model that src/harness/config.ts does not use for the examiner");
+});
+
+test("a ledger survives a JSON round trip, so a session can be saved, resumed and shown", () => {
+  const cfg = defaultConfig();
+  let ledger = commitUtterance(createLedger("Remote work makes teams less creative."), { kind: "open" }, "Where do you stand?");
+  for (const said of ["It makes teams less creative.", "Because people stop meeting by chance."]) {
+    const next = step(ledger, { ...neutralObservation(said), thesis: said, stance: "states", vague_terms: ["creative"] }, cfg);
+    ledger = commitUtterance(next.ledger, next.move, "What do you mean?");
+  }
+  assert.deepEqual(JSON.parse(JSON.stringify(ledger)), ledger);
+});

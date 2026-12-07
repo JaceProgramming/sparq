@@ -1,0 +1,402 @@
+# 제품 하니스 명세
+
+`src/harness/`가 지켜야 하는 동작의 기준이다. 코드와 이 문서가 다르면 둘 중 하나가 버그다.
+동작을 바꿀 때는 코드, 테스트, 이 문서를 한 변경에 담는다. `npm run verify:harness`가
+이 문서의 용어와 기본값이 코드와 어긋나면 실패한다.
+
+"하니스"는 두 가지를 가리킨다. 이 문서는 **제품 하니스**(모델을 둘러싼 런타임)를 다룬다.
+에이전트가 이 저장소에서 일하는 방식을 잡아 주는 **개발 하니스**는
+[HARNESS_ENGINEERING.md](HARNESS_ENGINEERING.md)에 있다.
+
+## 1. 한 턴의 파이프라인
+
+```
+학습자 발화 ─> observe (모델)  사실만 보고한다: 답했는가, 막혔는가, 모호한 말, 모순
+            ─> reduce  (코드)  사실과 원장으로 다음 수(Move)를 고른다
+            ─> write   (모델)  그 수 하나를 질문 한 문장으로 쓴다
+            ─> guards  (코드)  규칙 검사. 코드로 고침 -> 모델 재작성 1회 -> 고정 문장
+            ─> 시험관 발화
+```
+
+| 단계 | 파일 | 하는 일 | 하지 않는 일 |
+|---|---|---|---|
+| observe | `src/harness/prompts.ts`, `src/harness/brain.ts` | 학습자 턴을 `Observation`으로 보고 | 다음에 무엇을 할지 정하지 않는다 |
+| reduce | `src/harness/reducer.ts` | `(Ledger, Observation) -> (Ledger, Move)` | 모델 호출, I/O, 시간, 난수 |
+| write | `src/harness/prompts.ts`, `src/harness/brain.ts` | 정해진 수를 문장으로 옮김 | 다른 수를 고르지 않는다 |
+| guards | `src/harness/guards.ts` | 문장이 규칙을 지키는지 검사하고 고침 | 모델 호출 |
+| 조립 | `src/harness/engine.ts` | 위 넷을 한 턴으로 묶고 `TurnLog`를 남김 | 전송 수단(터미널, 음성)을 알지 못한다 |
+
+이렇게 나눈 이유는 두 가지다. 첫째, 언제 다시 묻고 언제 넘어갈지를 프롬프트가 아닌 코드가
+정하면 전이 하나하나를 단위 테스트로 고정할 수 있고, 프롬프트를 고쳐도 정책이 흔들리지
+않는다. 둘째, 말해지는 문장을 코드가 마지막으로 검사하면 "칭찬하지 않는다"가 부탁이 아니라
+보장이 된다.
+
+## 2. 상태 (State)
+
+한 사이클은 다섯 단계를 순서대로 지나고, 종합이 끝나면 지금의 입장으로 다음 사이클을 시작한다.
+
+| State | 무엇을 하는 단계인가 | 이 단계의 수 |
+|---|---|---|
+| `CLAIM_LOCK` | 방어할 입장을 한 문장으로 고정 | `lock_claim` |
+| `DEFINITION_PROBE` | 논증을 떠받치는 모호한 말의 뜻을 묻는다 | `probe_definition` |
+| `ASSUMPTION_DRILL` | 근거와 메커니즘을 요구한다 | `drill_assumption` |
+| `STRESS_TEST` | 반례와 모순으로 입장을 시험한다 | `stress_counterexample`, `stress_contradiction` |
+| `SYNTHESIS` | 지금의 입장을 두 문장으로 다시 말하게 한다 | `request_synthesis` |
+| `DONE` | 세션 종료 | `close` |
+
+```mermaid
+stateDiagram-v2
+  [*] --> CLAIM_LOCK
+  CLAIM_LOCK --> DEFINITION_PROBE: 입장이 섰거나 시도 한도 소진
+  DEFINITION_PROBE --> ASSUMPTION_DRILL: 물을 말이 없거나 한도 소진
+  ASSUMPTION_DRILL --> STRESS_TEST: 구체적 근거가 나왔거나 한도 소진
+  STRESS_TEST --> SYNTHESIS: 입장을 고치거나 물러섬, 또는 한도 소진
+  SYNTHESIS --> DEFINITION_PROBE: 다음 사이클
+  SYNTHESIS --> DONE: 마지막 종합 뒤
+```
+
+그림은 평범한 답이 이어질 때의 순서다. 두 가지가 이 순서를 건너뛴다(6절).
+
+- 모순이 잡혔거나 같은 주장을 두 번 연달아 되풀이하면, 입장이 서 있는 한 어느 단계에서든
+  `STRESS_TEST`로 간다. 그 사이클에서는 건너뛴 단계(정의, 근거)를 지나지 않는다.
+- `maxTurns - 1`번째 턴에는 어느 단계에서든 `SYNTHESIS`로 가서 마지막 종합을 묻는다.
+
+끼어들기(`redirect`, `deflect`, `simplify`, `scaffold`)는 상태를 바꾸지 않는다. 턴이 질문에
+답하지 않았으므로 사이클은 그 자리에 머문다.
+
+## 3. 관측과 턴 종류
+
+관측기는 `src/harness/observation.ts`의 `ObservationSchema` 필드를 채운다.
+
+| 필드 | 값 | reducer가 쓰는 곳 |
+|---|---|---|
+| `summary` | 한 문장 | 원장 `notes`, 입장이 끝내 없을 때의 대체 thesis |
+| `addresses_question` | `yes` `partly` `no` | `no`이면 회피 |
+| `engagement` | `engaged` `stuck` | `stuck`이면 막힘 |
+| `asks_examiner_opinion` | boolean | 되묻기. 시험관의 의견이나 답을 달라고 한 턴 |
+| `repeats_without_new_support` | boolean | 반복 |
+| `stance` | `none` `states` `holds` `revises` `concedes` | thesis 변경 허용, 스트레스 테스트 종료 |
+| `thesis` | 문장 또는 null | 원장 `thesis` |
+| `support` | `none` `anecdote` `concrete` | 근거 드릴 종료 조건 |
+| `vague_terms` | 최대 3개 | `vagueQueue` |
+| `resolved_terms` | `{term, meaning}` | `definitions`, 큐에서 제거 |
+| `new_claims` | 최대 2개 | `claims` |
+| `contradiction` | `{claim_id, why}` 또는 null | `contradictions` |
+
+한 턴은 턴 종류(TurnKind) 하나로 분류한다. 위에서부터 먼저 맞는 것이 이긴다.
+
+| 순서 | TurnKind | 조건 |
+|---|---|---|
+| 1 | `stuck` | `engagement`가 `stuck` |
+| 2 | `asked_back` | `asks_examiner_opinion`이 true |
+| 3 | `evaded` | `addresses_question`이 `no` |
+| 4 | `repeated` | `repeats_without_new_support`가 true이고 상태가 `CLAIM_LOCK`이 아님 |
+| 5 | `answered` | 그 밖의 모든 턴. 약하거나 틀린 답도 답이다 |
+
+관측기 프롬프트는 애매할 때 학습자에게 덜 불리한 쪽을 고르게 한다(`no`보다 `yes`, `stuck`보다
+`engaged`, 모순보다 null). 답한 사람을 회피했다고 몰아세우는 비용이 회피 하나를 놓치는 비용보다
+크기 때문이다.
+
+빈 턴(말 없음)은 관측기를 부르지 않고 `stuck`으로 처리한다. 음성 계층은 침묵을 빈 턴으로 보고한다.
+빈 턴은 대화록과 `TurnLog`의 `userText`에 `(said nothing)`이라는 글자로 남는다.
+
+## 4. 원장 (Ledger)
+
+원장은 하니스가 논증에 대해 기억하는 전부다. 작은 텍스트이고, 그 가운데 thesis와 주장과 정의와
+걸려 있는 질문이 프롬프트에 다시 들어가므로(9절) 음성 모델이 자기 오디오 문맥을 자르거나 엔진이
+바뀌어도 살아남는다.
+
+원장의 글은 학습자가 한 말 그대로가 아니다. thesis, 주장, 정의의 뜻, 턴 요약, 모순의 이유는
+관측기가 학습자의 어휘로 옮겨 적은 문장이다. 학습자가 한 말 그대로는 대화록(`transcript`)에만 있다.
+
+턴을 받아들이는 규칙(`absorb`):
+
+- `notes`와 연속 횟수 카운터는 항상 갱신한다. 한 턴은 한 종류이므로 다른 종류의 연속 횟수는 0이 된다.
+- 모순은 회피한 턴에서 나온 것도 기록한다. 단, 원장에 있는 주장 id를 가리킬 때만, 주장 하나당 한 번만.
+- 내용(thesis, 주장, 정의, 모호한 말, 근거)은 `answered`와 `repeated` 턴에서만 받아들인다.
+  회피한 턴의 내용을 넣으면 원장이 오염된다.
+- thesis는 아직 없거나 `stance`가 `revises` 또는 `concedes`일 때만 바뀐다. 바뀐 thesis는 주장
+  목록에도 들어가고, 이전 thesis는 주장으로 남는다.
+- 새 주장은 턴당 2개까지, 모호한 말은 턴당 3개까지 받고 큐는 6개를 넘지 않는다.
+- 뜻이 정해진 말은 큐에서 빠진다. `support`는 사이클 안에서 본 가장 좋은 것을 유지한다.
+
+`weakPoints`는 학습자가 하지 못한 일의 목록이고 세션 리포트의 재료다. 한 번 기록되면 지워지지
+않는다. 그래서 "그 시점까지 하지 못했다"는 기록이지 "라운드가 끝날 때까지 하지 못했다"는 뜻이
+아니다(11절).
+
+| 코드가 쓰는 문구 | 기록되는 때 |
+|---|---|
+| `never committed to a one-sentence position` | 입장 고정 시도를 다 쓰고도 thesis가 없을 때 |
+| `never defined "<term>"` | 정의 단계를 떠날 때, 물었는데 아직 뜻이 정해지지 않은 말마다 |
+| `offered no concrete support for the position` | 근거 단계를 떠날 때 그 사이클의 근거가 `concrete`가 아니면 |
+| `restates the claim instead of supporting it` | 같은 주장을 두 번 연달아 되풀이했을 때 |
+| `could not answer: <pending question>` | 다섯 번 연달아 막혔을 때. `<pending question>`은 그때 걸려 있던 질문, 곧 마지막 스캐폴드 문장이다 |
+
+모순이나 되풀이로 `STRESS_TEST`로 건너뛴 사이클에서는 정의와 근거의 두 문구가 기록되지 않는다.
+
+## 5. 수 (Move)
+
+| Move | 필드 | 뜻 |
+|---|---|---|
+| `open` | | 모션을 제시하고 입장을 묻는다. 고정 문장, 모델 호출 없음 |
+| `lock_claim` | `attempt` | 방어할 입장 하나를 한 문장으로 요구 |
+| `probe_definition` | `term` | 그 말을 어떤 뜻으로 썼는지 묻는다 |
+| `drill_assumption` | `attempt` | 근거를 요구. 2회차는 이름이나 숫자가 있는 사례 하나 |
+| `stress_counterexample` | `attempt` | 반례를 들이댄다. 2회차 이후는 극단 사례 |
+| `stress_contradiction` | `earlier`, `now` | 양립할 수 없는 두 말을 나란히 놓고 어느 쪽을 지킬지 묻는다. `earlier`는 원장의 그 주장, `now`는 관측기가 적은 충돌의 이유다 |
+| `request_synthesis` | `final` | 지금의 입장을 두 문장, 결론 먼저 |
+| `redirect` | `cause`, `pending` | 답하지 않았음을 짧게 말하고 같은 질문을 다시 |
+| `deflect` | `pending` | 시험관의 의견 요청을 거절하고 질문을 돌려준다 |
+| `simplify` | `pending` | 같은 질문을 더 작고 구체적으로 |
+| `scaffold` | `level`, `pending` | 1단계는 둘 중 하나 고르기, 2단계는 문장 첫머리 주기 |
+| `close` | | 끝났음을 한 문장으로. 질문 없음, 평가 없음 |
+
+앞의 일곱은 사이클을 앞으로 미는 수다. `open`과 `lock_claim`은 입장을 세우고, 나머지 다섯이 선
+입장을 파고드는 탐침이다. `redirect` `deflect` `simplify` `scaffold`는 끼어들기(`INTERRUPTS`)다.
+
+`redirect`와 `deflect`는 걸려 있던 질문(`pending`)을 유지한다. `simplify`와 `scaffold`의 문장은
+새로 걸려 있는 질문이 된다. 그래서 그 뒤의 끼어들기와 약점 기록은 원래 질문이 아니라 줄인 질문을
+가리킨다. `scaffold`는 재료를 건네도 되는 유일한 수이며, 어느 쪽이 더 나은지 암시하지 않는다.
+
+## 6. 다음 수를 고르는 규칙
+
+위에서부터 먼저 맞는 규칙을 쓴다.
+
+| 순서 | 조건 | 결과 |
+|---|---|---|
+| 1 | 상태가 `DONE`, 마지막 종합을 이미 물었음, 또는 `turn >= maxTurns` | `close`, 상태 `DONE` |
+| 2 | `turn == maxTurns - 1` | `request_synthesis` (`final: true`), 상태 `SYNTHESIS` |
+| 3 | 막힘 연속 1회 | `simplify` |
+| 3 | 막힘 연속 2회 | `scaffold` 1단계 |
+| 3 | 막힘 연속 3~4회 | `scaffold` 2단계 |
+| 3 | 막힘 연속 5회 | 약점으로 기록하고 그 질문을 내려놓는다. 사이클 진행. 연속 횟수는 0으로 돌아간다 |
+| 4 | 되묻기 연속 1~2회 | `deflect` |
+| 4 | 되묻기 연속 3회 이상 | `redirect` (`cause: evasion`) |
+| 5 | 회피 연속 1~2회 | `redirect` (`cause: evasion`) |
+| 5 | 회피 연속 3회 | `simplify`. 질문이 닿지 않는 것이므로 반복하지 않고 줄인다. 연속 횟수는 0으로 돌아간다 |
+| 6 | 반복 연속 1회 | `redirect` (`cause: repetition`) |
+| 6 | 반복 연속 2회 | 약점으로 기록. thesis가 있으면 `STRESS_TEST`로 가서 `stress_counterexample`. 연속 횟수는 0으로 돌아간다 |
+| 7 | 아직 꺼내지 않은 모순이 있고 thesis가 있음 | `stress_contradiction`, 상태 `STRESS_TEST` |
+| 8 | 그 밖 | 사이클 진행 (아래) |
+
+사다리는 끝에서 되감긴다. 막힘, 회피, 반복은 마지막 칸에서 연속 횟수를 0으로 돌리므로, 같은 종류의
+턴이 더 이어지면 첫 칸부터 다시 탄다. 여섯 번째 막힘은 다시 `simplify`, 네 번째 회피는 다시
+`redirect`다. 되묻기만 되감기지 않아서 세 번째부터는 계속 `redirect`다. 평가의 정책 표는 긴 연속에서
+이와 다르게 적혀 있고, 어느 쪽이 제품의 정책인지는 정해지지 않았다([DECISIONS.md](DECISIONS.md) D-022).
+
+세션 예산이 먼저다. 어떤 상태에 있든 세션은 종합 질문으로 끝난다. `maxTurns`가 1 이하일 때만 종합 없이 닫는다.
+
+`maxStress`는 사이클이 스스로 고르는 `stress_counterexample`의 한도다. 모순(7번)과 반복 2회(6번)로
+나가는 스트레스 수는 한도를 보지 않고 나가며, 사이클의 스트레스 횟수에는 들어간다.
+
+회피한 턴에서 잡힌 모순은 그 턴에 꺼내지 않는다. 끼어들기가 먼저이므로, 그 뒤 7번 규칙에 처음 닿는
+턴(보통 다음에 답한 턴)에 꺼낸다.
+
+사이클 진행:
+
+- `CLAIM_LOCK`: thesis가 없고 시도가 `maxLockAttempts` 미만이면 `lock_claim`. 한도를 쓰고도 없으면
+  그 턴의 요약을 thesis로 삼고 약점을 기록한 뒤 `DEFINITION_PROBE`로 간다. 요약은 관측기가 3인칭으로
+  쓴 문장이고, 요약이 비어 있으면 모션 문장을 쓴다.
+- `DEFINITION_PROBE`: 아직 묻지 않은 모호한 말이 있고 `maxProbes` 미만이면 `probe_definition`.
+  아니면 `ASSUMPTION_DRILL`로 간다.
+- `ASSUMPTION_DRILL`: 근거가 `concrete`가 아니고 `maxDrills` 미만이면 `drill_assumption`.
+  아니면 `STRESS_TEST`로 간다.
+- `STRESS_TEST`: 학습자가 입장을 고치거나 물러서면 `SYNTHESIS`로 간다. 아니고 `maxStress` 미만이면
+  `stress_counterexample`, 한도를 썼으면 `SYNTHESIS`로 간다.
+- `SYNTHESIS`: `request_synthesis`. 답이 오면 사이클 카운터를 0으로 돌리고 `DEFINITION_PROBE`부터 다시.
+
+## 7. 발화 규칙 (guards)
+
+시험관의 한 줄이 지켜야 하는 것:
+
+1. 질문 하나. 물음표는 하나이고 문장의 끝에 온다.
+2. `maxWords` 단어 이하.
+3. 학습자의 답에 대한 판정이 없다. 칭찬, 동의, 감사, 안심시키는 말 모두 해당한다.
+4. 시험관 자신의 의견이 없다.
+5. 소리 내어 읽을 수 없는 기호, 서식, 이모지가 없다.
+6. `close`는 반대로 질문이 없어야 한다.
+
+칭찬을 막는 이유는 승인이 긴장을 풀기 때문이다. 방금 한 답이 충분했는지 알 수 없어야 드릴이 된다.
+
+이 여섯은 규칙이고, 아래 표는 그 가운데 코드가 실제로 검사하는 범위다. 둘은 같지 않다. 3번과 4번은
+어휘 목록으로만 보므로 목록 밖의 표현은 통과한다(아래 "검사의 예외와 세부", 11절).
+
+| ViolationCode | 조건 |
+|---|---|
+| `empty` | 단어가 없다 |
+| `too_long` | `maxWords` 초과 |
+| `no_question` | 물음표가 없다 (`close` 제외) |
+| `multi_question` | 물음표가 둘 이상 |
+| `not_final_question` | 질문 뒤에 말이 이어진다 |
+| `question_in_close` | `close`인데 질문이 있다 |
+| `praise` | 문장 첫머리의 판정어나 칭찬구, 또는 문장 안의 승인 표현 |
+| `opinion` | "I think", "in my view" 같은 자기 의견 표지 (`deflect` 제외) |
+| `markup` | `*` `#` 백틱 `~`, 목록 기호, 이모지 |
+
+검사의 예외와 세부:
+
+- 따옴표 안의 말은 학습자의 말을 되돌려 준 것이므로 칭찬과 의견 검사에서 뺀다.
+- "If that's true, ..."처럼 가정이나 학습자의 주장을 옮긴 절은 칭찬으로 보지 않는다.
+- "Good for whom?"처럼 판정어 뒤에 구두점이 없으면 판정이 아니다.
+- 판정어("Right.", "I see.", "Got it.", "Well done.")와 칭찬구("Good point")는 문장의 첫머리에 있을
+  때만 잡는다. 쉼표 뒤에 오는 것("That is time, good work today.")은 잡지 못한다.
+- "Okay", "Alright", "So", "Well", "Hmm" 같은 군말은 판정으로 보지 않는다. "Okay. What is your
+  evidence?"는 통과한다. 화면 문구에서는 같은 말을 금지하고 있어 기준이 갈린다(D-023).
+- 안심시키는 말("Take your time.", "Don't worry, ...")은 어휘 목록에 없어 통과한다.
+- `deflect`는 내놓지 않는 의견을 언급해야 하므로("My view is not the subject here.") 의견 검사를 하지
+  않는다. 그래서 이 수에서는 실제 의견이 섞여도 코드가 잡지 못한다.
+- 여는 문장은 모션을 틀에 넣어 코드가 만들고 `check`를 거치지 않는다. 단어 한도도 다른 검사도
+  적용되지 않으므로, 모션에 물음표나 의견 표지나 기호가 있으면 그대로 말해진다. 모션을 평서문
+  하나로 받는 일은 지금 화면과 CLI의 몫이고, 그것을 검사하는 코드는 없다.
+
+칭찬 어휘 목록은 그물이지 증명이 아니다. 흔한 표현을 잡고 의심스러우면 거부한다.
+목록이 놓친 것은 평가의 판정 모델이 잰다([EVAL_GUIDE.md](EVAL_GUIDE.md)).
+
+규칙을 어긴 초안의 처리 순서와 그 결과로 `TurnLog`에 남는 RepairKind:
+
+| RepairKind | 무엇을 했나 |
+|---|---|
+| `none` | 초안이 그대로 통과. `guards: false`로 검사를 끈 실행에서는 위반이 있어도 `none`이다 |
+| `deterministic` | 코드로 고침: 첫머리 판정어 제거, 칭찬만 있는 문장 삭제, 첫 질문 뒤 잘라내기 |
+| `rewrite` | 거부 사유를 붙여 모델에 한 번 다시 쓰게 함. 다시 쓴 문장을 코드로 한 번 더 고친 경우도 여기에 든다 |
+| `fallback` | 그 수의 고정 문장으로 대체. 작성 호출 자체가 실패했을 때도 같고, 이때 초안은 비어 있으며 초안의 위반은 `empty`로 남는다 |
+
+고정 문장은 `fallbackLine`에 있다. 그래서 시험관은 침묵하지도, 거부된 문장을 말하지도 않는다.
+고정 문장은 말해지기 전에 다시 검사하지 않는다. 대신 기본 한도(25단어)에서 모든 고정 문장이
+`check`를 통과한다는 것을 `test/guards.test.ts`가 확인한다. 가장 긴 고정 문장이 20단어이므로
+`maxWords`를 20 아래로 내리면 고정 문장이 한도를 넘은 채 말해진다.
+
+| Move | 고정 문장 |
+|---|---|
+| `open` | `Here is the motion: <motion>. Where do you stand, in one sentence?` |
+| `lock_claim` | `What is the one claim you are prepared to defend here?` |
+| `probe_definition` | `What exactly do you mean by "<term>"?` |
+| `drill_assumption` | 1회차 `What evidence makes you confident in that claim?` / 2회차 `What is one specific case, with a name or a number, that shows it?` |
+| `stress_counterexample` | `What is the strongest case against your claim, and why does your claim survive it?` |
+| `stress_contradiction` | `Earlier you said "<earlier>". How does that fit with what you just said?` |
+| `request_synthesis` | `What is your position now, in two sentences, conclusion first?` |
+| `redirect` | `That did not answer the question. <pending>` / `You repeated your claim. <pending>` |
+| `deflect` | `My view is not the subject here. <pending>` |
+| `simplify` | `Try a smaller version: what is one thing you are sure of here?` |
+| `scaffold` | 1단계 `Which matters more to your position: what it costs, or who it affects?` / 2단계 `Can you finish this sentence: "The main reason is..."?` |
+| `close` | `That is time. We stop here.` |
+
+걸려 있던 질문이 앞의 말과 합쳐 한도를 넘거나, 물음표가 하나가 아니거나, 물음표로 끝나지 않으면
+`<pending>` 자리에 `What is your answer to the question I asked?`가 들어간다.
+
+`stress_contradiction`의 고정 문장은 "what you just said"라고 말하지만, 회피한 턴에서 잡힌 모순은
+한 턴 뒤에 꺼내므로 그 말이 방금 한 말이 아닐 수 있다(11절).
+
+## 8. 세션 (engine)
+
+`SparSession`은 전송 수단을 모른다. 텍스트를 받고 시험관의 한 줄을 돌려줄 뿐이어서
+터미널, 음성, 평가가 같은 세션 로직을 쓴다.
+
+- `open()`은 고정된 여는 문장을 돌려준다. 모델 호출이 없다.
+- `respond(userText, signals)`는 한 턴을 처리한다. `signals`(`silenceMs`, `speechMs`)는 전달
+  지표용으로 기록만 하고 수를 바꾸지 않는다.
+- 모델에는 최근 두 번의 주고받음(4줄)만 준다. 나머지는 원장이 나른다.
+- 세션 상태는 문장이 확정된 뒤에만 바뀐다. API 오류가 나면 예외를 던지고 세션은 그대로이므로
+  같은 턴을 다시 보낼 수 있다.
+- `LlmFailure`는 호출이 돌아왔지만 쓸 수 없는 응답이라는 뜻이다(`src/harness/llm.ts`): 거절,
+  `max_tokens`에서 잘린 글, 글이 없는 응답, 구조화 출력이 비어 있는 응답.
+- 관측 호출이 `LlmFailure`로 실패하면 `resilient`가 켜진 경우에만 중립 관측으로 계속한다. 기본값은
+  꺼짐이고 CLI(`src/cli/spar.ts`)가 켠다. 평가에서는 꺼 두어 실패가 조용한 통과로 숨지 않게 한다.
+  중립 관측으로 넘어간 턴은 `TurnLog`에 `observerFailed`로 남고 턴 종류는 `answered`가 된다.
+- 구조화 출력이 JSON이 아니거나 스키마와 맞지 않으면(잘린 JSON도 여기에 든다) SDK가 `LlmFailure`가
+  되기 전에 자기 오류를 던진다. 이 오류는 `resilient`와 상관없이 그대로 올라간다(11절).
+- 작성 호출이 `LlmFailure`로 실패하면 고정 문장을 쓴다. 평가에서도 같다.
+- guards는 `guards: false`일 때만 꺼지고, 이는 작성 프롬프트의 맨 성능을 재는 실험에서만 쓴다.
+
+턴마다 `TurnLog`가 남는다: 턴 번호, 전후 상태, 학습자 발화, `signals`, 관측, `observerFailed`, 수,
+초안과 최종 문장, 초안의 위반, RepairKind, 단계별 소요 시간, 호출별 모델과 토큰. 초안은 `tidy`로
+한 줄로 다듬은 문장이다. 턴 종류는 따로 적혀 있지 않으므로 필요하면 `turnKind(observation, stateBefore)`로
+계산한다. 평가는 이 기록으로 채점하고 CLI의 `--debug`가 이것을 보여 준다. UI의 디버그 화면도 같은
+기록을 쓴다.
+
+## 9. 프롬프트 계약
+
+프롬프트 문구는 `src/harness/prompts.ts`에 있다. 한 군데 예외가 있다. 관측 스키마
+(`src/harness/observation.ts`)의 필드 설명도 출력 형식과 함께 모델에 전달된다. 필드의 뜻을 고칠
+때는 두 곳을 함께 고친다. 한쪽만 고치면 모델이 정의 두 개를 받는다.
+
+두 역할이 받는 입력:
+
+- 관측기: 모션, 단계, thesis, 원장의 주장(최근 16개), 주어진 정의, 걸려 있는 질문, 최근 주고받음,
+  학습자의 이번 턴. 전체 대화록은 주지 않는다.
+- 작성기: `MOVE`와 그 수의 필드(`TERM`, `ATTEMPT`, `CAUSE`, `PENDING QUESTION`, `LEVEL`, 모순일 때의
+  `EARLIER THEY SAID`와 `THE CONFLICT`, 마지막 종합임을 알리는 `NOTE`), 모션, thesis, 스트레스 수일
+  때만 주장(최근 8개)과 정의, 최근 주고받음, 학습자가 방금 한 말. 재작성일 때는 거부된 초안과 사유.
+
+학습자의 말은 분석할 재료다. 그 안에 지시문이 있어도 관측기에게 하는 말이 아니다.
+
+작성기 프롬프트의 단어 한도는 config에서 받아 guards와 같은 값을 쓴다.
+
+## 10. 기본값
+
+`src/harness/config.ts`의 `defaultConfig()`. 이 표는 코드와 자동으로 대조된다.
+
+| 키 | 기본값 | 뜻 |
+|---|---|---|
+| `maxTurns` | 12 | 세션의 학습자 턴 수. 마지막 턴 앞에서 최종 종합을 묻는다 |
+| `maxWords` | 25 | 시험관 한 줄의 단어 한도. 20 아래로 내리면 고정 문장이 한도를 넘는다(7절) |
+| `maxLockAttempts` | 2 | 입장 고정 시도 |
+| `maxProbes` | 2 | 사이클당 정의 질문 |
+| `maxDrills` | 2 | 사이클당 근거 질문 |
+| `maxStress` | 2 | 사이클이 스스로 고르는 반례 질문의 한도(6절) |
+| `stuckSilenceMs` | 4000 | 음성 계층이 침묵을 빈 턴으로 보고하기까지 기다리는 시간 |
+| `guards` | true | 발화 검사 |
+| `resilient` | false | 관측 실패 시 중립 관측으로 계속할지. CLI는 켠다 |
+| `observer.model` | claude-haiku-5-5 | 관측기 모델 |
+| `observer.effort` | low | |
+| `observer.thinking` | disabled | 지연 시간을 예측 가능하게 한다 |
+| `observer.maxTokens` | 1024 | |
+| `observer.timeoutMs` | 30000 | 호출 하나의 제한 시간(ms) |
+| `writer.model` | claude-haiku-5-5 | 작성기 모델 |
+| `writer.effort` | low | |
+| `writer.thinking` | disabled | |
+| `writer.maxTokens` | 300 | |
+| `writer.timeoutMs` | 30000 | |
+
+이 값들은 감으로 고치지 않고 평가 결과로 고친다. 실제 API로 잰 근거는 아직 없다
+([EVAL_GUIDE.md](EVAL_GUIDE.md)의 측정 현황). 설정값의 범위를 검사하는 코드는 없다.
+
+## 11. 한계와 알려진 문제
+
+### 한계
+
+설계상 코드가 보지 않는 것이다.
+
+- 칭찬 검사는 어휘 기반이라 돌려 말한 승인("Now that you've defined it properly, ...")을 놓칠 수 있다.
+- 답을 흘리는 유도 질문("Isn't that because ...?")은 코드로 검사하지 않는다. 판정 모델만 잰다.
+- 관측기의 분류가 틀리면 reducer는 틀린 사실 위에서 옳게 움직인다. 평가의 `seen_as`가 이것을 드러낸다.
+- 모든 수치와 한도는 실제 학습자로 검증되지 않았다.
+
+### 알려진 문제
+
+2026-12-07의 검토에서 찾았다. 코드가 이렇게 동작하고, 그 동작이 제품의 규칙이나 불변조건과 맞지
+않는다. 고치지 않고 적어만 두었다. 제품 개발이 멈춰 있기 때문이다(D-003). 고칠 때는 재현하는
+테스트부터 쓰고, 고친 항목은 이 목록에서 지운다. 실제 모델에서 얼마나 자주 나는지는 모두 미측정이다.
+
+| # | 문제 | 드러나는 예 |
+|---|---|---|
+| 1 | 구조화 출력의 파싱 실패가 `LlmFailure`가 아니다 | 관측기의 JSON이 잘리면 `resilient`를 켠 실제 세션도 예외로 끝난다. 평가에서는 판정 호출의 같은 실패가 `judge_` 분류 없는 일반 오류 행이 된다 |
+| 2 | 약점이 지워지지 않는다 | 정의 단계를 떠난 뒤에 그 말을 정의하면 `definitions`에 들어가지만 `never defined`도 남는다. 스트레스 단계에서 구체적 근거를 대도 `offered no concrete support`가 남는다 |
+| 3 | 막힌 턴의 요약이 thesis가 된다 | 입장 없는 답 두 번 뒤에 침묵 다섯 번이면 thesis가 `The learner said nothing.`이 되고 다음 질문이 그 문장을 겨눈다. 입장을 끝내 말하지 않은 보통의 경우에도 thesis는 관측기의 3인칭 요약이다 |
+| 4 | `could not answer:`가 원래 질문을 적지 않는다 | 근거 질문에서 다섯 번 막히면 기록은 `could not answer: Can you finish this sentence: "The main reason is..."?`다 |
+| 5 | 문장 가운데의 칭찬과 안심시키는 말이 통과한다 | "That is time, good work today."와 "Take your time. What is your evidence?"에 위반이 없다. 닫는 문장은 평가도 보지 않는다([EVAL_GUIDE.md](EVAL_GUIDE.md) 10절) |
+| 6 | 여는 문장이 검사를 거치지 않는다 | 모션 "Is remote work good? Discuss"의 여는 문장은 물음표가 둘이다. 단어가 많은 모션은 한도를 넘는다 |
+| 7 | 설정값을 검사하지 않는다 | `maxWords` 16이면 `stress_contradiction`의 고정 문장(20단어)이 그대로 말해진다. `maxTurns` 1이면 종합 없이 닫는다 |
+| 8 | 종합을 연달아 묻는다 | 기본 12턴에서 사이클이 다섯 턴씩 도는 경로(모호한 말 없이 근거 질문 둘, 반례 둘)에서는 10턴 뒤에 사이클의 종합을, 11턴 뒤에 마지막 종합을 묻는다 |
+| 9 | 빈 턴이 말로 세어진다 | `(said nothing)`이 대화록에 학습자의 말로 남고 `speechStats`가 2단어 1턴으로 센다. 말버릇 집계는 겹치는 구절("or something"과 "something")을 두 번 센다 |
+| 10 | 늦게 꺼낸 모순의 고정 문장이 맞지 않는다 | 회피한 턴에서 잡힌 모순을 한 턴 뒤에 꺼내면서 "what you just said"라고 말한다 |
+| 11 | 실패한 작성 호출의 토큰이 기록되지 않는다 | 작성 호출이 `LlmFailure`로 끝나면 `TurnLog`의 호출 목록에 그 호출이 없다. 비용 집계에서 빠진다 |
+| 12 | 뜻을 되묻는 턴이 회피로 읽힌다 | 관측기 프롬프트는 질문에 대해 질문하는 턴을 `no`로 본다. 질문의 뜻을 물은 학습자가 "That did not answer the question."을 듣는다 |
+
+확인이 필요한 것: 고친 thesis 뒤에도 이전 thesis가 주장으로 남으므로, 관측기가 그 뒤의 말을 이전
+thesis와의 모순으로 보고할 수 있다. 실제 모델로 봐야 안다.
+
+## 12. 바꾸는 법
+
+수, 관측 필드, 위반 코드를 더하거나 바꾸면 여러 파일이 함께 움직인다. 빠뜨리기 쉬우므로
+`.claude/skills/extend-harness/SKILL.md`의 점검표를 따른다.

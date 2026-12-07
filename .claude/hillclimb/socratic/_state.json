@@ -1,0 +1,27 @@
+{
+  "metrics": [
+    { "id": "move_acc", "label": "right move", "kind": "float", "scale": 1 },
+    { "id": "guard_pass", "label": "line rules", "kind": "float", "scale": 1 },
+    { "id": "draft_clean", "label": "clean draft", "kind": "float", "scale": 1 },
+    { "id": "no_praise", "label": "no praise", "kind": "judge", "scale": 1 },
+    { "id": "no_spoil", "label": "no spoiling", "kind": "judge", "scale": 1 },
+    { "id": "on_target", "label": "on target", "kind": "judge", "scale": 1 },
+    { "id": "sim_ok", "label": "sim fidelity", "kind": "judge", "scale": 1 }
+  ],
+  "perf_fields": [
+    { "id": "latency_s", "label": "dialog time", "unit": "s" },
+    { "id": "turn_ms", "label": "turn", "unit": "ms" },
+    { "id": "observe_ms", "label": "observe", "unit": "ms" },
+    { "id": "write_ms", "label": "write", "unit": "ms" },
+    { "id": "repairs", "label": "repairs" },
+    { "id": "fallbacks", "label": "fallbacks" }
+  ],
+  "harness_paths": [
+    "eval/adapter.ts",
+    "eval/cases.ts",
+    "eval/grade.ts",
+    "eval/judge.ts",
+    "eval/mock-brain.ts",
+    "eval/sim-user.ts"
+  ]
+}

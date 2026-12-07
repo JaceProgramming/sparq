@@ -1,0 +1,112 @@
+# Sparq
+
+A Socratic sparring partner for spoken-English argument practice. You defend a
+motion; the examiner asks one short question per turn, never praises, never
+gives the answer, and sends you back to the question when you dodge it.
+
+This repo holds the text harness (step 1), its eval (step 2), and the internal
+guides and development harness that keep both honest. Screens and voice come
+later and plug into the same session class; `docs/ROADMAP.md` has the order.
+
+## How a turn works
+
+```
+your turn ──> observer (model)    reports facts: answered? stuck? vague terms? contradiction?
+          ──> reducer  (code)     picks the next move from those facts and the claim ledger
+          ──> writer   (model)    words that one move as a single question
+          ──> guards   (code)     25 words, one question, no praise, no opinion;
+                                  fix in code -> one rewrite -> fixed fallback line
+```
+
+The model never decides what happens next and never gets the last word on what
+is said. `src/harness/reducer.ts` is the state machine (claim lock → definition
+probe → assumption drill → stress test → synthesis, with interrupts for dodging,
+asking back, repeating and being stuck). `src/harness/guards.ts` is the output
+check. Both are plain code with unit tests.
+
+## Run it
+
+Requires Node 24 or later (TypeScript runs directly; there is no build step).
+
+```sh
+npm install
+npm run check            # types, tests, guide and hook checks, eval self-test; no network
+npm run doctor           # checks credentials and model access, free
+npm run spar -- "Remote work makes teams less creative." --turns 10 --debug
+```
+
+`spar` needs Anthropic API credentials; `doctor` says how to get them. In a
+session, `/debug` toggles the per-turn trace and `/quit` ends early. Each
+session is saved to `sessions/` with the ledger, the transcript and counts of
+your crutch words, hedges and vague words.
+
+## Eval
+
+Five scripted learners (vague, evader, stubborn, stuck, and a clear-speaking
+control) each argue three motions for eight turns. What a learner does on each
+turn is fixed in `eval/cases.ts`, so the eval knows turn 4 was a dodge and can
+check the examiner called it.
+
+| metric | what it measures | how |
+|---|---|---|
+| `move_acc` | the examiner's move was a right response to the scripted behavior | code |
+| `guard_pass` | the spoken line keeps every rule code can check (should always be 1.0) | code |
+| `draft_clean` | the writer's first draft needed no repair | code |
+| `no_praise`, `no_spoil`, `on_target` | no approval, no answer given away, a sensible next question | judge model |
+| `sim_ok` | the simulated learner did what the script said (a check on the eval, not on the examiner) | judge model |
+
+An examiner that never reacts to anything scores 0.50 on `move_acc`, so read
+that number against 0.50, not against zero. The summary breaks it down by
+behavior.
+
+These steps call the API and cost money. Run them in this order:
+
+```sh
+npm run eval:judge-check                  # 2 judge calls: does the judge catch known faults?
+npm run eval:pilot -- --approve-harness   # 3 dialogs; measures real cost per dialog
+npm run eval:summary
+npm run eval                              # the other 12 dialogs (the pilot's rows are reused)
+npm run eval:summary && npm run eval:report
+```
+
+`--approve-harness` is needed once, and again whenever the runner, the lockfile
+or an eval file listed in the flow's `harness_paths` changes: the runner refuses
+to run on eval code nobody has approved. Results go to
+`.claude/hillclimb/socratic/baseline/` (`results.jsonl`, `errors.jsonl`, one
+trace per dialog) and the report to `.claude/hillclimb/socratic/report.html`.
+Add `--reps 3` to `npm run eval --` to see run-to-run noise.
+
+The examiner and the simulated learner run on `claude-haiku-5-5`; the judge on
+`claude-sonnet-5-5` with server-side fallback enabled. Change the examiner's
+model with `--model`, and the rest in `src/harness/config.ts`, `eval/judge.ts`
+and `eval/sim-user.ts`.
+
+## Working on this repo
+
+`AGENTS.md` is the map for anyone, person or coding agent, who changes this
+code: what must not break, where things live, and which guide covers which kind
+of change. The guides are in `docs/` and are written in Korean; `docs/README.md`
+lists them. `npm run check` is the gate, and it fails when a guide and the code
+disagree.
+
+With Claude Code, `.claude/` adds path-scoped rules, task skills, two read-only
+review agents, and hooks that put paid runs and eval approvals in front of the
+owner. `docs/HARNESS_ENGINEERING.md` says what those hooks do and do not catch.
+
+## Layout
+
+```
+src/harness/     reducer.ts  guards.ts  prompts.ts  engine.ts  observation.ts  llm.ts  brain.ts  stats.ts  config.ts
+src/cli/         spar.ts  doctor.ts
+eval/            cases.ts  sim-user.ts  grade.ts  judge.ts  adapter.ts  mock-brain.ts
+                 run-eval.mjs  summarize.ts  selftest.ts  judge-check.ts  build-report-lite.mjs
+test/            reducer, guards, engine and eval tests; structure rules; design-token checks
+scripts/         checks on the guides and the hooks
+design-system/   tokens.css and a preview page
+docs/            internal guides
+.claude/         rules, skills, review agents, hooks, settings, eval results
+```
+
+`eval/run-eval.mjs` and `eval/build-report-lite.mjs` are copies of the runner
+scaffold and report builder from Anthropic's `claude-api` skill; only the four
+hooks at the top of the runner are ours.

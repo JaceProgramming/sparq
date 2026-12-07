@@ -1,0 +1,195 @@
+/*
+ * Sparq design tokens: the single source of truth for colour, type, space and motion.
+ *
+ * Three layers. Primitive tokens are raw values. Semantic tokens give a value a job
+ * and are what themes change. Component tokens size the few signature components.
+ *
+ * Colour: UI code uses the semantic `--color-*` tokens only, never a colour primitive
+ * (`--ink-*`, `--blue-*`, `--red-*`, `--yellow-*`) and never a raw value, so a theme
+ * can change every colour in one place. A colour is written once, as a six-digit hex
+ * in a primitive; every `--color-*` token refers to another token. The type, space,
+ * radius and motion scales are already a closed vocabulary and are used directly.
+ *
+ * docs/DESIGN_GUIDE.md explains every choice here. test/design-tokens.test.ts checks
+ * the contrast pairs and the type scale, so a change that breaks them fails `npm run check`.
+ */
+
+:root {
+  /* ── Primitive: colour ──────────────────────────────────────────────── */
+
+  /* Ink: one blue-black family, from paper white to the dark canvas. */
+  --ink-0: #ffffff;
+  --ink-50: #f2f4f7;
+  --ink-100: #dde1e8;
+  --ink-200: #c3c9d6;
+  --ink-300: #9aa2b4;
+  --ink-400: #8a92a3;
+  --ink-500: #646c7e;
+  --ink-600: #454d60;
+  --ink-700: #2b3349;
+  --ink-800: #171e31;
+  --ink-900: #141b2d;
+  --ink-950: #0e1424;
+
+  /* The examiner's pencil. */
+  --blue-300: #8fa4ff;
+  --blue-600: #2343d9;
+
+  /* The learner's voice. */
+  --red-300: #ff7b66;
+  --red-600: #cc2b18;
+
+  /* System notices only. */
+  --yellow-400: #ffd23f;
+
+  /* ── Primitive: type ────────────────────────────────────────────────── */
+
+  /* What the product and the examiner say. Korean falls through to Pretendard. */
+  --font-sans:
+    "Atkinson Hyperlegible Next", "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", system-ui,
+    sans-serif;
+  /* What the learner said, verbatim, and running counters. */
+  --font-mono: "Atkinson Hyperlegible Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Six sizes. Nothing smaller than 14px, nothing in between. */
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.5rem;
+
+  /* Three weights. */
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-bold: 700;
+
+  --leading-tight: 1.2;
+  --leading-snug: 1.35;
+  --leading-body: 1.5;
+  --leading-record: 1.65;
+
+  /* Longest comfortable line for questions and for the record. */
+  --measure: 64ch;
+
+  /* ── Primitive: space, shape, motion ────────────────────────────────── */
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+
+  /* Sheets are square, controls are rounded, the mic is a circle. */
+  --radius-sheet: 0;
+  --radius-control: 0.5rem;
+  --radius-round: 999px;
+
+  --border-hair: 1px;
+  --border-strong: 2px;
+
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+
+  /* ── Semantic: colour (light) ───────────────────────────────────────── */
+
+  --color-paper: var(--ink-0);
+  --color-desk: var(--ink-50);
+  --color-rule: var(--ink-100);
+  --color-rule-strong: var(--ink-400);
+
+  --color-text: var(--ink-900);
+  --color-text-soft: var(--ink-600);
+  --color-text-muted: var(--ink-500);
+
+  /* Blue marks are the examiner's: the margin mark on the examiner's lines and the underlines on the
+     record. Never text, buttons or links. */
+  --color-examiner: var(--blue-600);
+  /* Red is the learner's channel: the live mic, the level, their own lines. */
+  --color-voice: var(--red-600);
+  /* Yellow is the system talking: mic blocked, connection lost. Never feedback. */
+  --color-notice: var(--yellow-400);
+  --color-on-notice: var(--ink-900);
+
+  --color-action: var(--ink-900);
+  --color-on-action: var(--ink-0);
+  --color-on-voice: var(--ink-0);
+  --color-focus: var(--ink-900);
+
+  /* ── Semantic: layout ───────────────────────────────────────────────── */
+
+  /* The margin: a narrow left column that holds turn numbers and speaker marks. */
+  --margin-col-narrow: 3.5rem;
+  --margin-col-wide: 5.5rem;
+  --margin-col: var(--margin-col-narrow);
+  --page-max: 60rem;
+  --touch-min: 2.75rem;
+
+  /* ── Component ──────────────────────────────────────────────────────── */
+
+  --question-size: var(--text-2xl);
+  --question-weight: var(--weight-medium);
+  --record-size: var(--text-base);
+  --mark-width: 0.25rem;
+  --mark-length: 1.125rem;
+  /* The learner's mark is the level meter while the mic is on. This is as long as it gets. */
+  --mark-length-live: 3.25rem;
+  --mic-size: 4.5rem;
+  --button-height: var(--touch-min);
+  --strip-border: var(--border-strong);
+}
+
+@media (min-width: 64rem) {
+  :root {
+    --margin-col: var(--margin-col-wide);
+    --question-size: var(--text-3xl);
+  }
+}
+
+/* Dark theme: the same roles on the blue-black canvas. Set data-theme="dark" on the root element. */
+:root[data-theme="dark"] {
+  --color-paper: var(--ink-950);
+  --color-desk: var(--ink-800);
+  --color-rule: var(--ink-700);
+  --color-rule-strong: var(--ink-500);
+
+  --color-text: var(--ink-50);
+  --color-text-soft: var(--ink-200);
+  --color-text-muted: var(--ink-300);
+
+  --color-examiner: var(--blue-300);
+  --color-voice: var(--red-300);
+
+  --color-action: var(--ink-50);
+  --color-on-action: var(--ink-950);
+  --color-on-voice: var(--ink-950);
+  --color-focus: var(--ink-50);
+}
+
+/* The notice strip is its own surface: yellow in both themes. Every ink and line role is set again here for
+   that yellow, so a component placed in the strip needs no change and does not follow the theme. It is the
+   light theme's ladder one step darker; rule-strong stays lighter than text so a hover on a border shows. */
+[data-surface="notice"] {
+  --color-text: var(--color-on-notice);
+  --color-text-soft: var(--ink-700);
+  --color-text-muted: var(--ink-600);
+  --color-rule: var(--ink-400);
+  --color-rule-strong: var(--ink-500);
+  --color-focus: var(--color-on-notice);
+  --color-action: var(--color-on-notice);
+  --color-on-action: var(--color-notice);
+}
+
+/* Durations only. Showing the question all at once is the screen's job; see docs/DESIGN_GUIDE.md. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+    --duration-slow: 0ms;
+  }
+}
