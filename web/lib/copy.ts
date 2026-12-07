@@ -98,9 +98,17 @@ export function stoppedAt(turn: number, of: number): string {
   return `This round stopped at turn ${turn} of ${of}.`;
 }
 
-/** The same, where the learner is told about a round they walked away from. */
-export function stoppedAndKept(turn: number, of: number): string {
-  return `${stoppedAt(turn, of)} Your record so far is kept.`;
+/**
+ * What the learner is told on other screens about a round they walked away from. "This round" would point at
+ * whatever is on the screen, which may be another round's report.
+ */
+export function leftAndKept(turn: number, of: number): string {
+  return `The round you left stopped at turn ${turn} of ${of}. Your record so far is kept.`;
+}
+
+/** The turn a round is on: one past the turns the harness has taken, and never past the last. */
+export function turnNow(taken: number, of: number): number {
+  return Math.min(taken + 1, of);
 }
 
 export function noRoundsYet(turns: number): string {

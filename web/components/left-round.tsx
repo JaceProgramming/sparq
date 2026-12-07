@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
-import { stoppedAndKept } from "../lib/copy.ts";
+import { leftAndKept, turnNow } from "../lib/copy.ts";
 import { clearLeft } from "../lib/rounds.ts";
 import { useLeftRound } from "./hooks.ts";
 import { Notice, Row } from "./parts.tsx";
@@ -37,7 +37,7 @@ function LeftRound() {
           </Link>
         }
       >
-        {stoppedAndKept(Math.min(counters.turn + 1, maxTurns), maxTurns)}
+        {leftAndKept(turnNow(counters.turn, maxTurns), maxTurns)}
       </Notice>
     </Row>
   );

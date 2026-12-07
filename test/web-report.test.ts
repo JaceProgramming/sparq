@@ -155,7 +155,7 @@ test("words that were sent and never read are shown as sent and not read, never 
   assert.equal(last?.learner?.segments.map((s) => s.text).join(""), words, "the words are the learner's, letter for letter");
   assert.equal(last?.learner?.silent, false);
   assert.equal(last?.learner?.taken, SENT_NOT_READ);
-  assert.equal(last?.learner?.segments[0]?.mark, "crutch", "flagged like any other turn in the record");
+  assert.ok(last?.learner?.segments.every((s) => s.mark === null), "nothing in them is underlined: the counts below do not take them in, and what is underlined is what was counted");
   assert.equal(report.counts.words, buildReport(quiet).counts.words, "the counts are the record's and do not take in a turn the harness never had");
 
   for (const none of [null, undefined, "", "   "]) assert.equal(buildReport(quiet, none).record.at(-1)?.learner, null);

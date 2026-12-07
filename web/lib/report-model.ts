@@ -3,7 +3,7 @@ import { fallbackLine } from "../../src/harness/guards.ts";
 import type { SessionRecord } from "../../src/harness/record.ts";
 import { type MarkKind, speechMarks } from "../../src/harness/stats.ts";
 import type { Move, TurnKind, WeakPoint } from "../../src/harness/types.ts";
-import { NO_WORDS, NOT_READ, SENT_NOT_READ, TAKEN_AS, closedLabel, moveLabel, weakLabel } from "./copy.ts";
+import { NO_WORDS, NOT_READ, SENT_NOT_READ, TAKEN_AS, closedLabel, moveLabel, turnNow, weakLabel } from "./copy.ts";
 
 /**
  * What the report screen draws, worked out from one session record with no
@@ -185,7 +185,8 @@ export function buildReport(record: SessionRecord, unsent?: string | null): Repo
       turn: open ? asked.turn + 1 : null,
       examiner: { label: moveLabel(asked.move), text: asked.final },
       // The last question of a round that stopped: the learner's words if they sent any, said to be unread.
-      learner: reply ? learnerLine(reply) : open && words !== null ? { silent: false, segments: segments(words), taken: SENT_NOT_READ } : null,
+      // Nothing in them is underlined. The counts are the record's, and what is underlined is what was counted.
+      learner: reply ? learnerLine(reply) : open && words !== null ? { silent: false, segments: [{ text: words, mark: null }], taken: SENT_NOT_READ } : null,
     };
   });
 
@@ -221,7 +222,7 @@ export function buildReport(record: SessionRecord, unsent?: string | null): Repo
     input: record.input,
     turns: ledger.counters.turn,
     maxTurns: settings.maxTurns,
-    stoppedAtTurn: record.ended === "stopped" ? Math.min(ledger.counters.turn + 1, settings.maxTurns) : null,
+    stoppedAtTurn: record.ended === "stopped" ? turnNow(ledger.counters.turn, settings.maxTurns) : null,
     record: rows,
     hasMarks: rows.some((row) => row.learner?.segments.some((s) => s.mark !== null)),
     claim: claimNote(record),

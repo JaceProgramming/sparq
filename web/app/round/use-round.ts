@@ -5,7 +5,9 @@ import { defaultConfig } from "../../../src/harness/config.ts";
 import { SparSession } from "../../../src/harness/engine.ts";
 import { type SessionRecord, sessionRecord } from "../../../src/harness/record.ts";
 import { SLOW_AFTER_MS } from "../../lib/build.ts";
+import { turnNow } from "../../lib/copy.ts";
 import { type Effect, type Phase, type RoundEvent, type RoundView, initialView, transition } from "../../lib/round-machine.ts";
+import { unsentWords } from "../../lib/rounds.ts";
 import { StandInBrain, StandInFailure, type StandInPlan, standInPlan } from "../../lib/standin-brain.ts";
 
 /** What the live screen shows that comes from the session and not from the round machine. */
@@ -90,10 +92,7 @@ export function useRound() {
    */
   const unsent = useCallback((): string | null => {
     const session = sessionRef.current;
-    const { held } = viewRef.current;
-    if (!session || held === null || held.trim() === "") return null;
-    // The turn may have been taken after the round left the state that would have shown its line.
-    return session.log.length > sentAtRef.current ? null : held;
+    return session ? unsentWords(viewRef.current.held, sentAtRef.current, session.log.length) : null;
   }, []);
 
   const start = useCallback(
@@ -118,7 +117,7 @@ export function useRound() {
   const facts: RoundFacts | null = session
     ? {
         motion: session.ledger.topic,
-        turn: Math.min(session.ledger.counters.turn + 1, session.cfg.maxTurns),
+        turn: turnNow(session.ledger.counters.turn, session.cfg.maxTurns),
         maxTurns: session.cfg.maxTurns,
         claim: stated ? session.ledger.thesis : null,
         slow,

@@ -88,7 +88,7 @@ export function ReportView({ report }: { report: ReportModel }) {
             </span>
           </div>
         ) : null}
-        <p className="lede">{'Lines without "Taken as" were taken as answers.'}</p>
+        <p className="lede">A line of yours with nothing under it was taken as an answer.</p>
       </Row>
 
       <Row ruled id="notes">

@@ -29,15 +29,14 @@ export default function RoundPage() {
   }, [view.phase, record, unsent, router]);
 
   // The learner went to another screen while the round was going on. A round cannot be picked up again
-  // (docs/UX_GUIDE.md, section 12), so it stops here and its record is kept, as it is when they end it themselves.
+  // (docs/UX_GUIDE.md, section 7.3), so it stops here and its record is kept, as it is when they end it themselves.
   useEffect(
     () => () => {
       if (saved.current || phase() === "idle") return;
       const stopped = record();
       if (!stopped) return;
       saved.current = true;
-      // A round that reached its closing line is finished, not stopped: it is kept without being pointed to.
-      addRound(stopped, { unsent: unsent(), left: stopped.ended === "stopped" });
+      addRound(stopped, { unsent: unsent(), left: true });
     },
     [phase, record, unsent],
   );

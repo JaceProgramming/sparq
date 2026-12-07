@@ -7,9 +7,9 @@ import { createLedger } from "../src/harness/reducer.ts";
 import { turnKind } from "../src/harness/reducer.ts";
 import { sessionRecord } from "../src/harness/record.ts";
 import type { Exchange, Ledger } from "../src/harness/types.ts";
-import { REPEATS_NOTED, STUCK_TURNS_NOTED, weakLabel } from "../web/lib/copy.ts";
+import { REPEATS_NOTED, STUCK_TURNS_NOTED, turnNow, weakLabel } from "../web/lib/copy.ts";
 import { MIN_TURNS, MOTIONS, TURN_CHOICES, motionProblem } from "../web/lib/motions.ts";
-import { addRound, clearLeft, getRounds, leftRound } from "../web/lib/rounds.ts";
+import { addRound, clearLeft, getRounds, leftRound, unsentWords } from "../web/lib/rounds.ts";
 import { type Phase, type RoundEvent, type RoundView, SILENT_TURNS_BEFORE_PAUSE, initialView, transition } from "../web/lib/round-machine.ts";
 import { StandInBrain, StandInFailure, read, standInPlan } from "../web/lib/standin-brain.ts";
 
@@ -107,9 +107,19 @@ test("pause holds the round where it was, and a line that arrives meanwhile is s
 
   const midTurn = play(textTurn(), [{ type: "tap_done", text: "My answer." }, { type: "tap_pause" }, { type: "line_ready", line: "Next question?", closed: false }]).view;
   assert.equal(midTurn.phase, "paused");
+  assert.equal(midTurn.line, "What is your evidence?", "a paused screen does not change under the learner");
+  assert.equal(midTurn.lineNo, 1);
   const resumed = play(midTurn, [{ type: "tap_resume" }]).view;
   assert.equal(resumed.phase, "examiner_speaking");
   assert.equal(resumed.line, "Next question?");
+  assert.equal(resumed.lineNo, 2);
+  assert.equal(resumed.held, null);
+
+  const closedMeanwhile = play(textTurn(), [{ type: "tap_done", text: "My answer." }, { type: "tap_pause" }, { type: "line_ready", line: "We stop here.", closed: true }]).view;
+  assert.equal(closedMeanwhile.closed, false, "the round is not shown as over while it is paused");
+  const closing = play(closedMeanwhile, [{ type: "tap_resume" }]).view;
+  assert.equal(closing.phase, "closing");
+  assert.equal(closing.line, "We stop here.");
 
   const failedMeanwhile = play(textTurn(), [{ type: "tap_done", text: "My answer." }, { type: "tap_pause" }, { type: "turn_failed" }, { type: "tap_resume" }]).view;
   assert.equal(failedMeanwhile.phase, "turn_failed");
@@ -187,6 +197,10 @@ test("events that do not belong to a state leave it as it is", () => {
   }
   const thinking = play(textTurn(), [{ type: "tap_done", text: "My answer." }]).view;
   assert.deepEqual(play(thinking, [{ type: "tap_done", text: "again" }, { type: "tap_stuck" }]).effects, [], "one turn at a time");
+  for (const phase of ["idle", "report", "closing", "error"] as Phase[]) {
+    const over = { ...voiceTurn(), phase };
+    assert.deepEqual(transition(over, { type: "switch_to_text" }), { view: over, effect: null }, `switch_to_text in ${phase}`);
+  }
   const report = play(textTurn(), [{ type: "tap_end" }]).view;
   assert.equal(play(report, [LINE]).view.line, "What is your evidence?", "a line that arrives after the round ended changes nothing");
 });
@@ -200,9 +214,9 @@ test("a microphone refused at any point of a voice round blocks it, and what arr
   // Refused before the first line: the line is not lost, and text starts on it.
   const blockedEarly = play(initialView("voice"), [{ type: "start" }, { type: "mic_denied" }, LINE]).view;
   assert.equal(blockedEarly.phase, "mic_blocked");
-  assert.equal(blockedEarly.line, "What is your evidence?");
   const onText = play(blockedEarly, [{ type: "switch_to_text" }]).view;
   assert.equal(onText.phase, "examiner_speaking");
+  assert.equal(onText.line, "What is your evidence?");
   assert.equal(play(onText, [{ type: "line_spoken" }]).view.phase, "listening");
 
   // Refused while a turn is with the harness: the turn's result is kept either way.
@@ -213,6 +227,21 @@ test("a microphone refused at any point of a voice round blocks it, and what arr
   assert.equal(failed.phase, "turn_failed");
   assert.equal(failed.held, "My answer.");
   assert.equal(play(sent, [{ type: "give_up" }, { type: "switch_to_text" }]).view.phase, "error");
+
+  // Refused while the round is paused. Silence that paused it is most often a microphone that was never allowed.
+  const silent = play(voiceTurn(), [{ type: "silence_timeout" }, LINE, { type: "line_spoken" }, { type: "silence_timeout" }, LINE, { type: "line_spoken" }, { type: "silence_timeout" }]).view;
+  assert.equal(silent.phase, "paused");
+  const blockedWhilePaused = play(silent, [{ type: "mic_denied" }]).view;
+  assert.equal(blockedWhilePaused.phase, "mic_blocked");
+  assert.equal(blockedWhilePaused.pausedBy, null);
+  assert.equal(play(blockedWhilePaused, [{ type: "switch_to_text" }]).view.phase, "listening");
+  const byLearner = play(voiceTurn(), [{ type: "tap_pause" }, { type: "mic_denied" }]).view;
+  assert.equal(byLearner.phase, "mic_blocked");
+});
+
+test("a paused round stays paused when the connection drops: nothing starts it again but the learner", () => {
+  const paused = play(voiceTurn(), [{ type: "tap_pause" }]).view;
+  assert.deepEqual(transition(paused, { type: "connection_lost" }), { view: paused, effect: null });
 });
 
 test("an error that arrives while the connection is down is still an error after switching to text", () => {
@@ -266,6 +295,26 @@ test("a round the learner walked away from is kept, with the words that were on 
   assert.equal(getRounds().at(-1)?.id, left, "the round itself stays in History");
 
   assert.equal(addRound(record, { unsent: "   " }) !== left && getRounds().at(-1)?.unsent, null, "a turn with no words is not words on their way");
+
+  // A round that reached its closing line is finished. Walking away from its last screen does not make it a stopped round.
+  for (const said of ["It costs less.", "It is cheaper to run.", "Because of rent.", "Rent is the largest cost.", "My claim is the same."]) await session.respond(said);
+  assert.ok(session.done);
+  const closed = sessionRecord(session, { input: "text", startedAt: "2026-12-08T09:00:00.000Z", endedAt: "2026-12-08T09:09:00.000Z" });
+  addRound(closed, { left: true });
+  assert.equal(leftRound(), null);
+});
+
+test("words count as sent and unread only while the harness has not taken the turn", () => {
+  assert.equal(unsentWords("My answer.", 3, 3), "My answer.", "the turn failed or is still on its way");
+  assert.equal(unsentWords("My answer.", 3, 4), null, "the harness took the turn after the screen stopped waiting for it");
+  assert.equal(unsentWords("", 3, 3), null, "Stuck sends no words");
+  assert.equal(unsentWords(null, 3, 3), null);
+});
+
+test("the turn a round is on is counted one way everywhere: one past the turns taken, never past the last", () => {
+  assert.equal(turnNow(0, 6), 1);
+  assert.equal(turnNow(3, 6), 4);
+  assert.equal(turnNow(6, 6), 6);
 });
 
 // ── Wording that carries the reducer's numbers ───────────────────────────────
@@ -336,9 +385,34 @@ test("the stand-in does not take a hesitant opening or a passing word for a turn
   assert.equal(turnKind(seen("I don't know exactly, but people stop sharing rough ideas when every talk is a meeting.", withClaim), "ASSUMPTION_DRILL"), "answered");
   assert.equal(turnKind(seen("People still meet anyway, so the ideas come from those days.", withClaim), "ASSUMPTION_DRILL"), "answered");
 
-  assert.equal(turnKind(seen("I'm not sure.", withClaim), "ASSUMPTION_DRILL"), "stuck");
-  assert.equal(turnKind(seen("I don't know what to say.", withClaim), "ASSUMPTION_DRILL"), "stuck");
+  // Every one of these says something about the claim. The word rules are crude; they do not get to call that a dodge.
+  const answers = [
+    "I'm not sure, but 3 of 5.",
+    "I'm not sure that is true.",
+    "I can't say it is always true.",
+    "I cannot say that every team suffers.",
+    "I don't know any creative remote team.",
+    "Pass rates fell at my school.",
+    "Skip the commute and people talk less.",
+    "No idea survives a video call.",
+    "Anyway, my evidence is a 2021 study of 60,000 staff.",
+    "Anyway, in my team 3 of 5 new ideas came from hallway talk.",
+    "The real question is whether ideas are shared, and in my team 3 of 5 came from hallway talk.",
+    "Speed matters too, but that is not the point of my claim: a 2021 study found fewer links between groups.",
+    "Let's talk about my team: 3 of our 5 product ideas last year came from hallway talk.",
+    "Let us talk about what creative means: I mean ideas that change the product.",
+    "What would you say counts as creative? I would say new product ideas that ship.",
+    "Do you agree that a 2021 study of 60,000 staff is evidence? I do.",
+  ];
+  for (const text of answers) assert.equal(turnKind(seen(text, withClaim), "ASSUMPTION_DRILL"), "answered", text);
+  assert.equal(seen("Anyway, my evidence is a 2021 study of 60,000 staff.", withClaim).support, "concrete");
+
+  for (const text of ["I'm not sure.", "I don't know what to say.", "I don’t know.", "I’m not sure", "No idea.", "Pass.", "I really do not know"]) {
+    assert.equal(turnKind(seen(text, withClaim), "ASSUMPTION_DRILL"), "stuck", text);
+  }
   assert.equal(turnKind(seen("Anyway, offices cost too much.", withClaim), "ASSUMPTION_DRILL"), "evaded");
+  assert.equal(turnKind(seen("I am not sure. What do you think?", withClaim), "ASSUMPTION_DRILL"), "asked_back");
+  assert.equal(turnKind(seen("Just tell me the answer.", withClaim), "ASSUMPTION_DRILL"), "asked_back");
 });
 
 test("where the word rules see nothing, the stand-in takes the turn as an answer", () => {

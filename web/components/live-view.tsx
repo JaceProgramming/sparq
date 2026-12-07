@@ -73,7 +73,10 @@ export function LiveView({
   const pausedBySilence = paused && view.pausedBy === "silence";
   // A turn that is with the harness, or failed on the way. The words stay on screen for as long as it is.
   const heldWords = view.held !== null && view.held.trim() !== "" ? view.held : null;
-  const shown = view.held ?? answer;
+  // Stuck sends a turn with no words. What was typed has gone nowhere and stays where it was typed.
+  const shown = heldWords ?? answer;
+  // When the round stops, the field goes. The words that were in it, sent or not, stay in sight.
+  const kept = heldWords ?? (answer.trim() !== "" ? answer : null);
   const micOn = voice?.micOn === true && learnersTurn;
   // The machine is asked, so a button is never drawn that it would not act on.
   const canPause = !paused && transition(view, { type: "tap_pause" }).view.phase === "paused";
@@ -244,10 +247,10 @@ export function LiveView({
       ) : null}
 
       {/* The round stopped with a turn on its way. The words are still the learner's and stay in sight. */}
-      {phase === "error" && heldWords !== null ? (
+      {phase === "error" && kept !== null ? (
         <Row mark={<Mark speaker="learner" />}>
           <p className="label">Your answer</p>
-          <p className="record">{heldWords}</p>
+          <p className="record">{kept}</p>
         </Row>
       ) : null}
 

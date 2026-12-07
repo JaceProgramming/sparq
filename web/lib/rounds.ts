@@ -32,9 +32,20 @@ function changed(): void {
 export function addRound(record: SessionRecord, more: { unsent?: string | null; left?: boolean } = {}): string {
   const round: StoredRound = { id: `round-${rounds.length + 1}`, record, unsent: more.unsent?.trim() ? more.unsent : null };
   rounds = [...rounds, round];
-  if (more.left) left = round;
+  // A round that reached its closing line is finished, wherever the learner went next. Only a stopped round is pointed to.
+  if (more.left && record.ended === "stopped") left = round;
   changed();
   return round.id;
+}
+
+/**
+ * The words of a turn the harness has not taken, or null. `held` is the turn the screen is holding;
+ * the session's log is longer than it was when the turn went out once the harness has taken it,
+ * which can happen after the screen stopped waiting for the answer.
+ */
+export function unsentWords(held: string | null, logWhenSent: number, logNow: number): string | null {
+  if (held === null || held.trim() === "" || logNow > logWhenSent) return null;
+  return held;
 }
 
 /** Oldest first. The same array until a round is added, so a subscriber can compare by identity. */
