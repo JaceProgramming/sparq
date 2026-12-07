@@ -36,6 +36,9 @@ const REVISES = /\b(?:i\s+(?:take\s+that\s+back|change\s+my\s+(?:mind|claim|posi
 /** Words a claim often leans on without saying what they mean. The first one found is asked about. */
 const LOOSE = ["creative", "efficient", "productive", "effective", "fair", "successful", "better", "worse", "important", "quality", "healthy", "flexible", "innovative"];
 
+/** Fewer words than this cannot be a claim said again. */
+const REPEAT_AT_LEAST_WORDS = 4;
+
 const words = (text: string) => text.trim().split(/\s+/).filter(Boolean);
 const same = (a: string, b: string) => a.trim().toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "") === b.trim().toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "");
 
@@ -63,7 +66,8 @@ export function read({ ledger, userText, recent }: ObserveInput, reading: Readin
     if (STUCK.test(bare)) return { ...base, engagement: "stuck", addresses_question: "no", stance: "none" };
     if (ASKS_VIEW.test(bare)) return { ...base, asks_examiner_opinion: true };
     if (CHANGES_SUBJECT.test(bare)) return { ...base, addresses_question: "no" };
-    if (ledger.thesis !== null && lastSaid !== "" && same(text, lastSaid)) return { ...base, repeats_without_new_support: true };
+    // A whole sentence said again is the claim again. "Yes." twice is two answers to two questions.
+    if (ledger.thesis !== null && lastSaid !== "" && count >= REPEAT_AT_LEAST_WORDS && same(text, lastSaid)) return { ...base, repeats_without_new_support: true };
   }
 
   const obs: Observation = { ...base };

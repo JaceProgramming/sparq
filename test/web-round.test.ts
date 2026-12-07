@@ -407,6 +407,10 @@ test("the stand-in's word rules: stuck, asking for a view, changing the subject,
   assert.equal(turnKind(seen("Let's talk about something else.", withClaim), "ASSUMPTION_DRILL"), "evaded");
   const again = seen("Remote teams share fewer ideas!", withClaim, [{ speaker: "learner", text: "remote teams share fewer ideas" }]);
   assert.equal(turnKind(again, "ASSUMPTION_DRILL"), "repeated");
+  // The same short answer to two different questions is two answers, not the claim said again.
+  for (const short of ["Yes.", "No.", "It depends."]) {
+    assert.equal(turnKind(seen(short, withClaim, [{ speaker: "learner", text: short }]), "ASSUMPTION_DRILL"), "answered", short);
+  }
 });
 
 test("the stand-in does not take a hesitant opening or a passing word for a turn that did not answer", () => {

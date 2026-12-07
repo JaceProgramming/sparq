@@ -71,7 +71,7 @@ export function DevPanel({
       </label>
       {view.input === "voice" ? (
         <>
-          <p className="label pt-4">{`Voice stand-in. What you type is taken as speech and Enter ends the turn. ${silenceMs / 1000} seconds with no key is taken as silence.`}</p>
+          <p className="label pt-4">{`Voice stand-in. What you type is taken as speech and Enter ends the turn. ${silenceMs / 1000} seconds with no key is taken as silence. A button that has focus still takes Space and Enter for itself.`}</p>
           <p className="label">Heard so far</p>
           <p className="record">{heard === "" ? "(nothing)" : heard}</p>
           <div className="flex flex-wrap gap-3 pt-2">

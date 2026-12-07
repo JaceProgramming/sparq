@@ -41,6 +41,11 @@ export function useVoiceStandIn({
     now.current = { view, heard, micOn, dispatch, onHeard };
   });
 
+  // The microphone comes on with each new question; the learner's switch lasts for one turn.
+  useEffect(() => {
+    setMicOn(true);
+  }, [lineNo]);
+
   // The examiner's voice: the line is spoken after a while, unless the learner speaks over it first.
   useEffect(() => {
     if (!voice || phase !== "examiner_speaking") return;

@@ -53,7 +53,9 @@ export function useRound() {
     switch (effect.type) {
       case "open": {
         const opened = () => {
-          if (sessionRef.current === session) dispatch({ type: "line_ready", line: session.open().final, closed: false });
+          // A round that ended or was left while it was "connecting" is not opened afterwards.
+          if (sessionRef.current !== session || !aliveRef.current || viewRef.current.phase === "report") return;
+          dispatch({ type: "line_ready", line: session.open().final, closed: false });
         };
         // The voice stand-in takes a moment to "connect", so that state can be seen. Text has nothing to connect.
         if (step.view.input === "voice") setTimeout(opened, CONNECT_MS);
@@ -76,6 +78,15 @@ export function useRound() {
         // Nothing speaks yet. A voice transport stops its audio here.
         return;
     }
+  }, []);
+
+  // False once the screen has gone, so nothing that was waiting on a timer acts on a round nobody is in.
+  const aliveRef = useRef(true);
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
   }, []);
 
   // Text has no voice to wait for: a line is "spoken" as soon as it is on screen.
@@ -138,6 +149,8 @@ export function useRound() {
     : null;
   // While a line waits with a held round, the session is a turn ahead of the screen. The turn number and the
   // claim stay as they were with the question that is still shown, and move on together with it.
+  // This leans on one thing: the session takes a turn and `line_ready` is dispatched in the same run of
+  // microtasks (the `then` above), so no render sees the session ahead while `arrived` is still null.
   const shownRef = useRef(fresh);
   if (view.arrived === null) shownRef.current = fresh;
   const shown = view.arrived === null ? fresh : (shownRef.current ?? fresh);
