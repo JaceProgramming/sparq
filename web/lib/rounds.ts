@@ -14,6 +14,8 @@ export interface StoredRound {
    * was with the harness. The record cannot hold it, and the learner's words are not dropped.
    */
   unsent: string | null;
+  /** True when the harness's last line arrived while the round was held and the round ended before it was shown. */
+  unseen: boolean;
 }
 
 let rounds: readonly StoredRound[] = [];
@@ -29,8 +31,8 @@ function changed(): void {
  * Keep a round. Returns the id its report is opened with. `left` marks a round the learner did not end:
  * they went to another screen while it was going on.
  */
-export function addRound(record: SessionRecord, more: { unsent?: string | null; left?: boolean } = {}): string {
-  const round: StoredRound = { id: `round-${rounds.length + 1}`, record, unsent: more.unsent?.trim() ? more.unsent : null };
+export function addRound(record: SessionRecord, more: { unsent?: string | null; unseen?: boolean; left?: boolean } = {}): string {
+  const round: StoredRound = { id: `round-${rounds.length + 1}`, record, unsent: more.unsent?.trim() ? more.unsent : null, unseen: more.unseen === true };
   rounds = [...rounds, round];
   // A round that reached its closing line is finished, wherever the learner went next. Only a stopped round is pointed to.
   if (more.left && record.ended === "stopped") left = round;

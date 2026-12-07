@@ -82,7 +82,7 @@
 | 다음에 고칠 한 가지 | One thing for next time | |
 | 다시 쓴 문장 (생성 구간) | Your sentence, Rewritten | 두 라벨만 붙인다 |
 | 말버릇 표시의 범례 | Filler word, Hedge, Vague word | |
-| 표시가 없는 줄의 범례 | A line of yours with nothing under it was taken as an answer. | "Not read"나 "No words this turn"이 붙은 줄은 답으로 읽힌 줄이 아니므로 "Taken as"가 없는 줄이라고 쓰지 않는다 |
+| 표시가 없는 줄의 범례 | Your words were taken as an answer unless the line below them says otherwise. | "Not read"나 "No words this turn"이 붙은 줄은 답으로 읽힌 줄이 아니므로 "Taken as"가 없는 줄이라고 쓰지 않는다. 밑줄 범례 바로 아래에 서므로 "under"라는 말도 쓰지 않는다 |
 | 기록의 머리말 | What you and the examiner said, word for word. | |
 | 숫자의 머리말 | Counted from your words in the record. Word lists do the counting, so some flagged words are not habits. | 낱말 목록이 센다는 것을 숨기지 않는다 |
 | 턴의 분포 | How your turns were taken | |
@@ -102,6 +102,7 @@
 | 열린 채 끝난 것이 없을 때 | Nothing was left open when the round ended. | Home에서도 같은 문장을 쓴다 |
 | 학습자가 답하기 전에 끝난 마지막 질문 | No reply. The round ended here. | 일찍 끝낸 라운드의 마지막 줄 |
 | 보냈지만 읽히지 않은 채 끝난 말 | Not read. The round ended here. | 그 말을 학습자의 줄로 그대로 싣고 그 아래에 붙인다. 말버릇 밑줄은 긋지 않는다. 숫자가 이 말을 세지 않기 때문이다. 턴이 실패했거나 처리 중에 라운드가 끝난 경우다. "No reply"라고 쓰지 않는다. 말을 보냈기 때문이다 |
+| 화면에 실리기 전에 라운드가 끝난 마지막 질문 | The round ended before this question was shown. | 멈춘 동안 도착한 줄이다. 학습자가 본 적 없는 질문에 "No reply"라고 쓰지 않는다 |
 | 리포트 안의 구간 링크 묶음의 이름 (화면 읽기용) | Sections of this report | |
 
 턴 종류는 리포트에서 "Taken as:" 뒤에 붙인다. 관측은 틀릴 수 있으므로 단정하지 않는다.
@@ -189,7 +190,8 @@
 | `closing` | Round over |
 | `paused` | Paused |
 | 마이크의 이름 (화면 읽기용) | Microphone, on / Microphone, off |
-| 입력란의 이름 (텍스트 모드) | Your answer (`error`에서 입력란이 사라진 뒤 남겨 보여 주는 말의 라벨로도 쓴다) |
+| 입력란의 이름 (텍스트 모드) | Your answer (`error`에서 입력란이 사라진 뒤 남겨 보여 주는 보낸 말의 라벨로도 쓴다) |
+| `error`에 남은, 보내지 않은 글의 라벨 | Not sent |
 | 라이브 화면의 제목 (화면 읽기용) | Round |
 | 머리의 내비게이션 묶음의 이름 (화면 읽기용) | Main |
 | 검색 결과와 탭에 실리는 설명 | Defend one claim in English. The examiner asks one question at a time. |
@@ -206,7 +208,7 @@
 |---|---|---|
 | `mic_blocked` | The microphone is blocked. Your round is kept. Allow the microphone in the browser's site settings, or switch to text. | Switch to text |
 | `reconnecting` | The connection was lost. Your round is kept. Reconnecting. | Switch to text |
-| `turn_failed` | Your turn did not reach the examiner. Your words are kept. | Send again |
+| `turn_failed` | Your turn did not reach the examiner. Your words are kept. | Send again. Stuck으로 보낸 빈 턴이 실패했으면 둘째 문장을 뺀다. 남아 있다고 할 말이 없다 |
 | `error` | The examiner is not available. The round stops here. Your record so far is kept. | Open report |
 | 침묵이 이어져 멈춤 | No sound for 2 turns. The round is paused. | Resume, Switch to text |
 | 도중에 떠난 라운드 | The round you left stopped at turn 4 of 12. Your record so far is kept. | Open report. 라운드 도중에 다른 화면으로 갔을 때 모든 화면의 위에 싣고, 그 리포트를 열거나 새 라운드를 시작하면 내린다. 다른 라운드의 리포트 위에도 뜨므로 "This round"라고 쓰지 않는다 |

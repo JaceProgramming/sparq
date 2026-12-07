@@ -127,7 +127,8 @@ export function LiveView({
           </button>
         }
       >
-        Your turn did not reach the examiner. Your words are kept.
+        {/* A Stuck turn carried no words, so none are said to be kept: Send again sends the same empty turn. */}
+        {heldWords !== null ? "Your turn did not reach the examiner. Your words are kept." : "Your turn did not reach the examiner."}
       </Notice>
     );
   } else if (phase === "error") {
@@ -249,7 +250,8 @@ export function LiveView({
       {/* The round stopped with a turn on its way. The words are still the learner's and stay in sight. */}
       {phase === "error" && kept !== null ? (
         <Row mark={<Mark speaker="learner" />}>
-          <p className="label">Your answer</p>
+          {/* Sent words go to the report as not read. A draft that was never sent does not, and is named for what it is. */}
+          <p className="label">{heldWords !== null ? "Your answer" : "Not sent"}</p>
           <p className="record">{kept}</p>
         </Row>
       ) : null}

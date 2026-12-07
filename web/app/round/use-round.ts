@@ -123,17 +123,25 @@ export function useRound() {
     return sessionRecord(session, { input: "text", startedAt: startedAtRef.current, endedAt: new Date().toISOString() });
   }, []);
 
+  /** True when the harness's last line is waiting with a held round and has not been shown. */
+  const unseen = useCallback((): boolean => viewRef.current.arrived !== null, []);
+
   const session = sessionRef.current;
   const stated = session?.ledger.thesisHistory.at(-1)?.from === "learner";
-  const facts: RoundFacts | null = session
+  const fresh: Omit<RoundFacts, "slow"> | null = session
     ? {
         motion: session.ledger.topic,
         turn: turnNow(session.ledger.counters.turn, session.cfg.maxTurns),
         maxTurns: session.cfg.maxTurns,
         claim: stated ? session.ledger.thesis : null,
-        slow,
       }
     : null;
+  // While a line waits with a held round, the session is a turn ahead of the screen. The turn number and the
+  // claim stay as they were with the question that is still shown, and move on together with it.
+  const shownRef = useRef(fresh);
+  if (view.arrived === null) shownRef.current = fresh;
+  const shown = view.arrived === null ? fresh : (shownRef.current ?? fresh);
+  const facts: RoundFacts | null = shown ? { ...shown, slow } : null;
 
-  return { view, facts, dispatch, start, record, phase, unsent, plan: planRef.current, log: session?.log ?? [], silenceMs: session?.cfg.stuckSilenceMs ?? 0 };
+  return { view, facts, dispatch, start, record, phase, unsent, unseen, plan: planRef.current, log: session?.log ?? [], silenceMs: session?.cfg.stuckSilenceMs ?? 0 };
 }

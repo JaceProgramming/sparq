@@ -16,7 +16,7 @@ function Report() {
   const rounds = useRounds();
   const inBrowser = useInBrowser();
   const found = useMemo(() => [...rounds, ...(DEV_TOOLS ? SAMPLES : [])].find((round) => round.id === id), [rounds, id]);
-  const report = useMemo(() => (found ? buildReport(found.record, found.unsent) : null), [found]);
+  const report = useMemo(() => (found ? buildReport(found.record, found) : null), [found]);
 
   // Rounds live in the tab, so the server and the first paint cannot know whether this one exists.
   if (!inBrowser) return <Row>{null}</Row>;

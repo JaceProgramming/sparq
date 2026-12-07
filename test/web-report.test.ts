@@ -4,7 +4,7 @@ import { SCRIPTS, build } from "../scripts/make-fixtures.ts";
 import { fallbackLine } from "../src/harness/guards.ts";
 import type { SessionRecord } from "../src/harness/record.ts";
 import type { Move, TurnKind, WeakPoint } from "../src/harness/types.ts";
-import { NO_WORDS, NOT_READ, SENT_NOT_READ, TAKEN_AS, closedLabel, moveLabel, weakLabel } from "../web/lib/copy.ts";
+import { NO_REPLY, NO_WORDS, NOT_READ, NOT_SHOWN, SENT_NOT_READ, TAKEN_AS, closedLabel, moveLabel, weakLabel } from "../web/lib/copy.ts";
 import { buildReport, segments, summarize } from "../web/lib/report-model.ts";
 
 const fixture = async (name: string): Promise<SessionRecord> => {
@@ -149,7 +149,7 @@ test("counts are the record's counts, and a history line is drawn from the same 
 test("words that were sent and never read are shown as sent and not read, never as no reply", async () => {
   const quiet = await fixture("quiet");
   const words = "Um, a large company has more people to learn from.";
-  const report = buildReport(quiet, words);
+  const report = buildReport(quiet, { unsent: words });
   const last = report.record.at(-1);
   assert.equal(last?.turn, 10);
   assert.equal(last?.learner?.segments.map((s) => s.text).join(""), words, "the words are the learner's, letter for letter");
@@ -158,9 +158,19 @@ test("words that were sent and never read are shown as sent and not read, never 
   assert.ok(last?.learner?.segments.every((s) => s.mark === null), "nothing in them is underlined: the counts below do not take them in, and what is underlined is what was counted");
   assert.equal(report.counts.words, buildReport(quiet).counts.words, "the counts are the record's and do not take in a turn the harness never had");
 
-  for (const none of [null, undefined, "", "   "]) assert.equal(buildReport(quiet, none).record.at(-1)?.learner, null);
+  for (const none of [null, undefined, "", "   "]) assert.equal(buildReport(quiet, { unsent: none }).record.at(-1)?.learner, null);
   const closed = await fixture("normal");
-  assert.deepEqual(buildReport(closed, words).record, buildReport(closed).record, "a round that reached its closing line has no question left to hang words on");
+  assert.deepEqual(buildReport(closed, { unsent: words }).record, buildReport(closed).record, "a round that reached its closing line has no question left to hang words on");
+});
+
+test("the last question of a stopped round says why it has no reply: none was sent, or the question was never shown", async () => {
+  const quiet = await fixture("quiet");
+  assert.equal(buildReport(quiet).record.at(-1)?.note, NO_REPLY);
+  assert.equal(buildReport(quiet, { unseen: true }).record.at(-1)?.note, NOT_SHOWN, "a line that arrived while the round was paused and never reached the screen");
+  assert.equal(buildReport(quiet, { unsent: "Some words." }).record.at(-1)?.note, null, "the learner's line carries its own label");
+  assert.ok(buildReport(quiet).record.slice(0, -1).every((row) => row.note === null));
+  const closed = buildReport(await fixture("normal"), { unseen: true });
+  assert.ok(closed.record.every((row) => row.note === null), "a closing line is not a question left without a reply");
 });
 
 test("the report and the history line agree on what was left open when the ledger holds two entries for one thing", async () => {

@@ -48,6 +48,8 @@ export const NO_WORDS = "No words this turn";
 export const NOT_READ = "Not read";
 /** The last question of a round that stopped before the learner sent anything. */
 export const NO_REPLY = "No reply. The round ended here.";
+/** The last question of a round that stopped while it was held: the harness had asked it, and it never reached the screen. */
+export const NOT_SHOWN = "The round ended before this question was shown.";
 /** Words the learner sent that the harness never took: the turn failed, or the round ended while it was on its way. */
 export const SENT_NOT_READ = "Not read. The round ended here.";
 

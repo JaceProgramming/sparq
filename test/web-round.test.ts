@@ -404,7 +404,7 @@ test("the stand-in reads a first full sentence as the claim, and a few words as 
 test("the stand-in's word rules: stuck, asking for a view, changing the subject, saying the same again", () => {
   assert.equal(turnKind(seen("I don't know."), "ASSUMPTION_DRILL"), "stuck");
   assert.equal(turnKind(seen("What do you think about it?", withClaim), "ASSUMPTION_DRILL"), "asked_back");
-  assert.equal(turnKind(seen("Anyway, the real question is about offices.", withClaim), "ASSUMPTION_DRILL"), "evaded");
+  assert.equal(turnKind(seen("Let's talk about something else.", withClaim), "ASSUMPTION_DRILL"), "evaded");
   const again = seen("Remote teams share fewer ideas!", withClaim, [{ speaker: "learner", text: "remote teams share fewer ideas" }]);
   assert.equal(turnKind(again, "ASSUMPTION_DRILL"), "repeated");
 });
@@ -435,6 +435,21 @@ test("the stand-in does not take a hesitant opening or a passing word for a turn
     "Let us talk about what creative means: I mean ideas that change the product.",
     "What would you say counts as creative? I would say new product ideas that ship.",
     "Do you agree that a 2021 study of 60,000 staff is evidence? I do.",
+    // A reason given in plain words, with no number and no "my claim" in it, is still an answer.
+    "Anyway, people talk less at home, so fewer rough ideas are heard.",
+    "Anyway, because calls are planned and rough ideas are not.",
+    "Anyway, yes.",
+    "Anyway, offices cost too much.",
+    "That is not the point. The point is that rough ideas need a listener.",
+    "The real question is whether ideas are shared, and they are not shared at home.",
+    "Let's talk about what creative means. It means new product ideas that ship.",
+    // Words that only look like asking the examiner.
+    "The manager will not tell me the answer on a call, so I guess.",
+    "People ask 'what do you think' less often on calls, so fewer ideas are tested.",
+    "Do you agree that teams differ, because small teams still talk every day.",
+    // An answer that ends by asking is still an answer.
+    "In my team 3 of 5 new ideas came from hallway talk. Do you agree?",
+    "A 2021 study of 60,000 staff found fewer links between groups. What do you think?",
   ];
   for (const text of answers) assert.equal(turnKind(seen(text, withClaim), "ASSUMPTION_DRILL"), "answered", text);
   assert.equal(seen("Anyway, my evidence is a 2021 study of 60,000 staff.", withClaim).support, "concrete");
@@ -442,9 +457,16 @@ test("the stand-in does not take a hesitant opening or a passing word for a turn
   for (const text of ["I'm not sure.", "I don't know what to say.", "I don’t know.", "I’m not sure", "No idea.", "Pass.", "I really do not know"]) {
     assert.equal(turnKind(seen(text, withClaim), "ASSUMPTION_DRILL"), "stuck", text);
   }
-  assert.equal(turnKind(seen("Anyway, offices cost too much.", withClaim), "ASSUMPTION_DRILL"), "evaded");
-  assert.equal(turnKind(seen("I am not sure. What do you think?", withClaim), "ASSUMPTION_DRILL"), "asked_back");
-  assert.equal(turnKind(seen("Just tell me the answer.", withClaim), "ASSUMPTION_DRILL"), "asked_back");
+  assert.equal(seen("In my team 3 of 5 new ideas came from hallway talk. Do you agree?", withClaim).support, "concrete", "the evidence in the turn is not thrown away");
+
+  // The rules fire only when the whole turn is the phrase. Anything else is for the dev panel to decide.
+  for (const text of ["That is not the point.", "Anyway, let us talk about something else", "Next question, please.", "I'd rather not answer."]) {
+    assert.equal(turnKind(seen(text, withClaim), "ASSUMPTION_DRILL"), "evaded", text);
+  }
+  for (const text of ["I am not sure. What do you think?", "Just tell me the answer.", "What do you think??", "What do you think? Do you agree?", "Do you agree"]) {
+    assert.equal(turnKind(seen(text, withClaim), "ASSUMPTION_DRILL"), "asked_back", text);
+  }
+  assert.equal(seen("What do you think? Do you agree?").thesis, null, "a question handed back is not written down as the learner's claim");
 });
 
 test("where the word rules see nothing, the stand-in takes the turn as an answer", () => {

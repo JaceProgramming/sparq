@@ -17,15 +17,19 @@ export type Reading = "auto" | "answer" | "evidence" | "not_an_answer" | "asks_v
 export const STANDIN_MODEL = "stand-in";
 
 /**
- * A turn that is nothing but one of these is a stuck turn. "I'm not sure, but ..." and "Pass rates fell" open
- * the same way and are answers, so the whole turn has to match, not its first words.
+ * The three word rules below fire only when the whole turn is the phrase. "I'm not sure, but ...", "Pass rates
+ * fell", "Anyway, people talk less at home" and "... Do you agree?" open or close like them and are answers:
+ * a rule that looked at a turn's first or last words would send someone who answered back to the question.
+ * Whatever these rules do not catch can be set by hand in the dev panel.
  */
-const STUCK =
-  /^(?:(?:i\s+)?(?:really\s+)?(?:do\s+not|don't|dont)\s+know(?:\s+(?:what\s+to\s+say|the\s+answer|how\s+to\s+answer(?:\s+(?:that|this))?))?|(?:i\s+have\s+)?no\s+idea|(?:i\s+am|i'm)\s+(?:stuck|not\s+sure)|i\s+(?:cannot|can't|cant)\s+(?:answer|say|think)(?:\s+(?:that|this|of\s+(?:one|anything)))?|pass|skip)$/i;
-const ASKS_VIEW = /\bwhat\s+(?:do|would)\s+you\s+(?:think|say)\b|\bwhat\s+is\s+your\s+(?:view|opinion|answer)\b|\b(?:tell|give)\s+me\s+the\s+answer\b|\bdo\s+you\s+agree\b/i;
-const CHANGES_SUBJECT = /\b(?:the\s+(?:real|bigger)\s+question\s+is|that\s+is\s+not\s+the\s+point|let\s+us\s+talk\s+about|let's\s+talk\s+about)\b|^anyway\b/i;
-/** The learner is speaking about their own claim. A turn that does is not a change of subject, whatever it opens with. */
-const OWN_GROUND = /\bi\s+mean\b|\bmy\s+(?:claim|point|evidence|answer|position)\b/i;
+const STUCK_PHRASE = String.raw`(?:(?:i\s+)?(?:really\s+)?(?:do\s+not|don't|dont)\s+know(?:\s+(?:what\s+to\s+say|the\s+answer|how\s+to\s+answer(?:\s+(?:that|this))?))?|(?:i\s+have\s+)?no\s+idea|(?:i\s+am|i'm)\s+(?:stuck|not\s+sure)|i\s+(?:cannot|can't|cant)\s+(?:answer|say|think)(?:\s+(?:that|this|of\s+(?:one|anything)))?|pass|skip)`;
+const ASK_PHRASE = String.raw`(?:what\s+(?:do|would)\s+you\s+(?:think|say)(?:\s+about\s+(?:it|that|this))?|what\s+is\s+your\s+(?:view|opinion|answer)|(?:(?:can\s+you|please|just)\s+)*(?:tell|give)\s+me\s+the\s+answer|do\s+you\s+agree)`;
+const BETWEEN = String.raw`[\s.,!?]+`;
+const STUCK = new RegExp(`^${STUCK_PHRASE}$`, "i");
+/** One or more questions put to the examiner, with at most a stuck phrase before them. */
+const ASKS_VIEW = new RegExp(`^(?:${STUCK_PHRASE}${BETWEEN})?${ASK_PHRASE}(?:${BETWEEN}${ASK_PHRASE})*$`, "i");
+const CHANGES_SUBJECT =
+  /^(?:(?:anyway[\s,]+)?(?:let\s+us|let's|can\s+we)\s+(?:talk\s+about|move\s+on\s+to)\s+something\s+else|(?:that\s+is|that's)\s+not\s+the\s+point|next\s+question(?:[\s,]+please)?|(?:i\s+would|i'd)\s+rather\s+not\s+(?:answer|say))$/i;
 const CONCRETE = /\d|\bfor\s+(?:example|instance)\b|\b(?:study|survey|data|percent|research)\b/i;
 const ANECDOTE = /\b(?:my|our)\s+(?:team|company|manager|job|office|school|experience)\b|\bwhen\s+i\b|\bi\s+(?:saw|worked|once)\b/i;
 const REVISES = /\b(?:i\s+(?:take\s+that\s+back|change\s+my\s+(?:mind|claim|position))|let\s+me\s+(?:change|revise)|on\s+second\s+thought)\b/i;
@@ -55,13 +59,10 @@ export function read({ ledger, userText, recent }: ObserveInput, reading: Readin
 
   if (!forced) {
     // A phone's keyboard types a curled apostrophe; the rules are written with the straight one.
-    const plain = text.replace(/[\u2018\u2019]/g, "'");
-    const bare = plain.replace(/[\s.!?,;:]+$/, "");
-    const substance = CONCRETE.test(plain) || ANECDOTE.test(plain) || OWN_GROUND.test(plain);
+    const bare = text.replace(/[\u2018\u2019]/g, "'").replace(/[\s.!?,;:]+$/, "");
     if (STUCK.test(bare)) return { ...base, engagement: "stuck", addresses_question: "no", stance: "none" };
-    // A question the learner goes on to answer themselves is a way of answering, not of handing the question back.
-    if (ASKS_VIEW.test(plain) && !/\?\s*\S/.test(plain)) return { ...base, asks_examiner_opinion: true };
-    if (CHANGES_SUBJECT.test(plain) && !substance) return { ...base, addresses_question: "no" };
+    if (ASKS_VIEW.test(bare)) return { ...base, asks_examiner_opinion: true };
+    if (CHANGES_SUBJECT.test(bare)) return { ...base, addresses_question: "no" };
     if (ledger.thesis !== null && lastSaid !== "" && same(text, lastSaid)) return { ...base, repeats_without_new_support: true };
   }
 

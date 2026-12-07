@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { NO_REPLY, stoppedAt, turnsTaken } from "../lib/copy.ts";
+import { stoppedAt, turnsTaken } from "../lib/copy.ts";
 import type { OpenItem, ReportModel } from "../lib/report-model.ts";
 import { LocalTime, Mark, Row, Said } from "./parts.tsx";
 
@@ -64,7 +64,7 @@ export function ReportView({ report }: { report: ReportModel }) {
           <Row ruled turn={turn.turn} mark={<Mark speaker="examiner" />}>
             <p className="move">{turn.examiner.label}</p>
             <p className="said">{turn.examiner.text}</p>
-            {turn.learner === null && turn.turn !== null ? <p className="taken">{NO_REPLY}</p> : null}
+            {turn.note ? <p className="taken">{turn.note}</p> : null}
           </Row>
           {turn.learner ? (
             <Row mark={<Mark speaker="learner" />}>
@@ -88,7 +88,7 @@ export function ReportView({ report }: { report: ReportModel }) {
             </span>
           </div>
         ) : null}
-        <p className="lede">A line of yours with nothing under it was taken as an answer.</p>
+        <p className="lede">Your words were taken as an answer unless the line below them says otherwise.</p>
       </Row>
 
       <Row ruled id="notes">

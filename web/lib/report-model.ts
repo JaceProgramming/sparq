@@ -3,7 +3,7 @@ import { fallbackLine } from "../../src/harness/guards.ts";
 import type { SessionRecord } from "../../src/harness/record.ts";
 import { type MarkKind, speechMarks } from "../../src/harness/stats.ts";
 import type { Move, TurnKind, WeakPoint } from "../../src/harness/types.ts";
-import { NO_WORDS, NOT_READ, SENT_NOT_READ, TAKEN_AS, closedLabel, moveLabel, turnNow, weakLabel } from "./copy.ts";
+import { NO_REPLY, NO_WORDS, NOT_READ, NOT_SHOWN, SENT_NOT_READ, TAKEN_AS, closedLabel, moveLabel, turnNow, weakLabel } from "./copy.ts";
 
 /**
  * What the report screen draws, worked out from one session record with no
@@ -33,6 +33,8 @@ export interface RecordTurn {
   examiner: { label: string; text: string };
   /** Null when the round ended before the learner replied to this line. */
   learner: LearnerLine | null;
+  /** Why a question has nothing under it: the round ended with no reply sent, or before the question was shown. */
+  note: string | null;
 }
 
 export type ClaimNote =
@@ -170,23 +172,29 @@ function stillOpen(points: WeakPoint[]): WeakPoint[] {
   return open.filter((p) => !(p.kind === "undefined_term" && stuckOn.has(p.turn)));
 }
 
-/**
- * `unsent` is a turn the learner sent that the harness never took: it failed on the way, or the round
- * ended while it was with the harness. The record does not hold it, so whoever kept the round passes it in.
- */
-export function buildReport(record: SessionRecord, unsent?: string | null): ReportModel {
+/** What the screen knew about the end of a round that the record does not hold. */
+export interface RoundEnd {
+  /** A turn the learner sent that the harness never took: it failed on the way, or the round ended while it was with the harness. */
+  unsent?: string | null;
+  /** The harness's last line arrived while the round was held and was never put on screen. */
+  unseen?: boolean;
+}
+
+export function buildReport(record: SessionRecord, end: RoundEnd = {}): ReportModel {
   const { log, ledger, stats, settings } = record;
-  const words = unsent?.trim() ? unsent : null;
+  const words = end.unsent?.trim() ? end.unsent : null;
 
   const rows: RecordTurn[] = log.map((asked, index) => {
     const reply = log[index + 1];
     const open = asked.move.kind !== "close";
+    const last = index === log.length - 1;
     return {
       turn: open ? asked.turn + 1 : null,
       examiner: { label: moveLabel(asked.move), text: asked.final },
       // The last question of a round that stopped: the learner's words if they sent any, said to be unread.
       // Nothing in them is underlined. The counts are the record's, and what is underlined is what was counted.
       learner: reply ? learnerLine(reply) : open && words !== null ? { silent: false, segments: [{ text: words, mark: null }], taken: SENT_NOT_READ } : null,
+      note: !last || !open || words !== null ? null : end.unseen ? NOT_SHOWN : NO_REPLY,
     };
   });
 

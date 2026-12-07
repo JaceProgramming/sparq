@@ -27,7 +27,7 @@ export interface RoundView {
   input: InputMode;
   /** The examiner's line on screen. Null before the first line. */
   line: string | null;
-  /** How many lines the harness has given. The same words asked again are still a new line. */
+  /** How many lines have been put on screen. The same words asked again are still a new line. */
   lineNo: number;
   /** True once the harness has spoken its closing line. */
   closed: boolean;

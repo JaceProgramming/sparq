@@ -16,7 +16,7 @@ import { useVoiceStandIn } from "./voice-standin.ts";
 export default function RoundPage() {
   const router = useRouter();
   const settings = useSettings();
-  const { view, facts, dispatch, start, record, phase, unsent, plan, log, silenceMs } = useRound();
+  const { view, facts, dispatch, start, record, phase, unsent, unseen, plan, log, silenceMs } = useRound();
   const [answer, setAnswer] = useState("");
   const saved = useRef(false);
 
@@ -26,8 +26,8 @@ export default function RoundPage() {
     const finished = record();
     if (!finished) return;
     saved.current = true;
-    router.replace(`/report?id=${addRound(finished, { unsent: unsent() })}`);
-  }, [view.phase, record, unsent, router]);
+    router.replace(`/report?id=${addRound(finished, { unsent: unsent(), unseen: unseen() })}`);
+  }, [view.phase, record, unsent, unseen, router]);
 
   // The learner went to another screen while the round was going on. A round cannot be picked up again
   // (docs/UX_GUIDE.md, section 7.3), so it stops here and its record is kept, as it is when they end it themselves.
@@ -37,9 +37,9 @@ export default function RoundPage() {
       const stopped = record();
       if (!stopped) return;
       saved.current = true;
-      addRound(stopped, { unsent: unsent(), left: true });
+      addRound(stopped, { unsent: unsent(), unseen: unseen(), left: true });
     },
-    [phase, record, unsent],
+    [phase, record, unsent, unseen],
   );
 
   const begin = (motion: string, turns: number, input: InputMode) => {

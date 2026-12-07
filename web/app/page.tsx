@@ -11,7 +11,7 @@ export default function HomePage() {
   const rounds = useRounds();
   const { turns } = useSettings();
   const last = rounds.at(-1);
-  const report = useMemo(() => (last ? buildReport(last.record, last.unsent) : null), [last]);
+  const report = useMemo(() => (last ? buildReport(last.record, last) : null), [last]);
 
   return (
     <>
