@@ -72,6 +72,14 @@
     opacity: 0.25;
   }
 }
+/* The examiner's orb: dots and lines in the examiner's colour, drawn by components/orb.tsx from this colour. */
+.orb {
+  display: block;
+  width: var(--orb-size);
+  height: var(--orb-size);
+  color: var(--color-examiner);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mark--busy {
     animation: none;

@@ -12,7 +12,8 @@ import { MIN_TURNS, MOTIONS, TURN_CHOICES, motionProblem } from "../web/lib/moti
 import { addRound, clearLeft, getRounds, leftRound, unsentWords } from "../web/lib/rounds.ts";
 import { type Phase, type RoundEvent, type RoundView, SILENT_TURNS_BEFORE_PAUSE, initialView, transition } from "../web/lib/round-machine.ts";
 import { StandInBrain, StandInFailure, read, standInPlan } from "../web/lib/standin-brain.ts";
-import { clockText, heardKey, micIsOn, speakingMs } from "../web/lib/voice-standin.ts";
+import { ORB_SWELL, easeLevel, orbScale, project, sphereEdges, spherePoints } from "../web/lib/orb.ts";
+import { clockText, heardKey, micIsOn, speakingMs, standInLevel } from "../web/lib/voice-standin.ts";
 
 /** Play events from a view. Returns the last view and every effect on the way. */
 function play(view: RoundView, events: RoundEvent[]) {
@@ -554,4 +555,46 @@ test("a motion is one statement with no question mark", () => {
 test("the round lengths on offer include the harness default and none is below the floor", () => {
   assert.ok(TURN_CHOICES.includes(defaultConfig().maxTurns));
   assert.ok(TURN_CHOICES.every((turns) => turns >= MIN_TURNS));
+});
+
+test("the stand-in's voice level is silent outside the line, rises within each word and stays between 0 and 1", () => {
+  const line = "What is one specific case that shows it?";
+  const total = speakingMs(line);
+  assert.equal(standInLevel(line, -1), 0);
+  assert.equal(standInLevel(line, total), 0);
+  assert.equal(standInLevel("", 100), 0);
+  const levels = Array.from({ length: 200 }, (_, i) => standInLevel(line, (i / 200) * total));
+  assert.ok(levels.every((level) => level >= 0 && level <= 1));
+  assert.ok(Math.max(...levels) > 0.5, "the line is heard");
+  assert.ok(levels.filter((level) => level === 0).length > 8, "there are gaps between words");
+});
+
+test("the orb's dots lie evenly on the sphere, each joined to its neighbours, and the same every time", () => {
+  const points = spherePoints(120);
+  assert.equal(points.length, 120);
+  assert.deepEqual(points, spherePoints(120));
+  for (const p of points) assert.ok(Math.abs(Math.hypot(p.x, p.y, p.z) - 1) < 1e-9);
+  const edges = sphereEdges(points, 3);
+  const keys = new Set(edges.map(([a, b]) => `${a}-${b}`));
+  assert.equal(keys.size, edges.length, "no line is drawn twice");
+  assert.ok(edges.every(([a, b]) => a < b));
+  const joined = new Set(edges.flat());
+  assert.equal(joined.size, 120, "every dot is joined to another");
+});
+
+test("the orb is drawn inside its radius, swells only with the level, and its level falls slower than it rises", () => {
+  const point = { x: 0.6, y: 0.48, z: 0.64 };
+  for (const angle of [0, 1, 2.5, 4]) {
+    const dot = project(point, angle, 0.35, 10);
+    assert.ok(Math.hypot(dot.x, dot.y) <= 10 + 1e-9);
+    assert.ok(dot.near >= 0 && dot.near <= 1);
+  }
+  assert.equal(orbScale(0), 1, "a silent orb is at rest");
+  assert.equal(orbScale(1), 1 + ORB_SWELL);
+  assert.equal(orbScale(2), 1 + ORB_SWELL, "a level over 1 does not grow it further");
+  assert.ok(orbScale(0.5) > 1 && orbScale(0.5) < orbScale(1), "it grows with the level and nothing else");
+  const up = easeLevel(0, 1, 50);
+  const down = 1 - easeLevel(1, 0, 50);
+  assert.ok(up > down, "it rises quicker than it falls");
+  assert.equal(easeLevel(0.4, 0.4, 100), 0.4);
 });

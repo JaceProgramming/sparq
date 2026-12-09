@@ -3,6 +3,7 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { turnOf } from "../lib/copy.ts";
 import { type RoundEvent, type RoundView, SILENT_TURNS_BEFORE_PAUSE, transition } from "../lib/round-machine.ts";
+import { Orb } from "./orb.tsx";
 import { Mark, Notice, Row } from "./parts.tsx";
 
 /**
@@ -25,6 +26,8 @@ export interface VoiceFacts {
   /** The count beside the status line, as text: time since the question, then time spoken. */
   clock: string;
   onMic: () => void;
+  /** The level of the examiner's voice now, from 0 to 1. Read on every frame the orb draws while the examiner speaks. */
+  examinerLevel: () => number;
 }
 
 export const STAND_IN_NOTE = "Stand-in examiner: it reads your turns with simple word rules and asks fixed questions. No model is called.";
@@ -223,6 +226,13 @@ export function LiveView({
           {announced}
         </p>
       </Row>
+
+      {/* The examiner's orb, in a voice round only. It stays in place to the closing line and the error, so nothing below it moves. */}
+      {voice && !text && phase !== "idle" && phase !== "report" ? (
+        <Row>
+          <Orb speaking={phase === "examiner_speaking"} level={voice.examinerLevel} />
+        </Row>
+      ) : null}
 
       {waiting ? (
         <Row mark={<Mark speaker="examiner" busy />}>

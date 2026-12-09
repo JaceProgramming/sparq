@@ -19,7 +19,7 @@ const CLOSING = "That is time. We stop here.";
 const ANSWER = "Remote teams share fewer unfinished ideas, because";
 
 const view = (input: RoundView["input"], over: Partial<RoundView>): RoundView => ({ ...initialView(input), line: QUESTION, ...over });
-const mic = (micOn: boolean, clock: string): VoiceFacts => ({ micOn, clock, onMic: () => {} });
+const mic = (micOn: boolean, clock: string): VoiceFacts => ({ micOn, clock, onMic: () => {}, examinerLevel: () => 0 });
 
 const STATES: { name: string; view: RoundView; facts?: Partial<LiveFacts>; answer?: string; voice?: VoiceFacts }[] = [
   { name: "Text: your turn", view: view("text", { phase: "listening" }), answer: ANSWER },
