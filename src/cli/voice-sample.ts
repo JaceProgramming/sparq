@@ -21,6 +21,9 @@ const LINES = [
 /** Voices the speech guide describes as even, clear, firm or informative: an examiner, not a host. */
 const VOICES = ["Schedar", "Iapetus", "Charon", "Kore"];
 
+const SIGN_IN = `Run it in a terminal where GEMINI_API_KEY is set (check with: npm run doctor).
+A terminal or Claude Code session opened before the key was added does not have it.`;
+
 const out = process.argv[2] ?? join(homedir(), "Downloads", "sparq-voice-sample");
 mkdirSync(out, { recursive: true });
 
@@ -59,6 +62,11 @@ for (const model of SPEAK_MODELS) {
         console.log(`ok    ${file}  ${note}`);
       } catch (error) {
         const note = error instanceof Error ? error.message : String(error);
+        // With no key every call fails the same way before it reaches the API, so one is enough to say so.
+        if (/default credentials|API key/i.test(note)) {
+          console.log(`fail  the key was not found, so nothing was sent.\n${SIGN_IN}`);
+          process.exit(1);
+        }
         rows.push({ model, voice, line: index + 1, file: null, note });
         console.log(`fail  ${file}  ${note}`);
       }
