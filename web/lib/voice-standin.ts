@@ -23,8 +23,8 @@ export function speakingMs(line: string): number {
 /**
  * The stand-in's voice level `ms` into speaking `line`, from 0 to 1. There is
  * no sound, so the level is made from the words: each word is a swell at the
- * stand-in's speaking pace, longer words are louder, and there is a short dip
- * between words. Before and after the line the level is 0. A real voice
+ * stand-in's speaking pace with a beat for each of its syllables, longer words
+ * are louder, and there is a short dip between words. Before and after the line the level is 0. A real voice
  * transport reports the level of the sound it plays instead.
  */
 export function standInLevel(line: string, ms: number): number {
@@ -35,10 +35,15 @@ export function standInLevel(line: string, ms: number): number {
   const perWord = total / words.length;
   const index = Math.min(words.length - 1, Math.floor(ms / perWord));
   const within = (ms - index * perWord) / perWord;
-  const loudness = 0.55 + 0.45 * Math.min(1, (words[index] ?? "").length / 8);
+  const word = words[index] ?? "";
+  const loudness = 0.55 + 0.45 * Math.min(1, word.length / 8);
   // A word rises and falls inside its share of the time; the last 15 percent is the gap before the next one.
-  const swell = within < 0.85 ? Math.sin((within / 0.85) * Math.PI) : 0;
-  return loudness * swell;
+  if (within >= 0.85) return 0;
+  const u = within / 0.85;
+  const syllables = Math.max(1, (word.toLowerCase().match(/[aeiouy]+/g) ?? []).length);
+  const swell = Math.sqrt(Math.sin(u * Math.PI));
+  const beat = 0.5 + 0.5 * Math.abs(Math.sin(u * syllables * Math.PI));
+  return loudness * swell * beat;
 }
 
 /** A time as the clock beside the status line shows it. It only counts up. */

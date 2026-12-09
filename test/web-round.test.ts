@@ -12,7 +12,7 @@ import { MIN_TURNS, MOTIONS, TURN_CHOICES, motionProblem } from "../web/lib/moti
 import { addRound, clearLeft, getRounds, leftRound, unsentWords } from "../web/lib/rounds.ts";
 import { type Phase, type RoundEvent, type RoundView, SILENT_TURNS_BEFORE_PAUSE, initialView, transition } from "../web/lib/round-machine.ts";
 import { StandInBrain, StandInFailure, read, standInPlan } from "../web/lib/standin-brain.ts";
-import { ORB_SWELL, easeLevel, orbScale, project, sphereEdges, spherePoints } from "../web/lib/orb.ts";
+import { ORB_REACH, easeLevel, surfaceRadius, surfaceWave, project, sphereEdges, spherePoints } from "../web/lib/orb.ts";
 import { clockText, heardKey, micIsOn, speakingMs, standInLevel } from "../web/lib/voice-standin.ts";
 
 /** Play events from a view. Returns the last view and every effect on the way. */
@@ -589,10 +589,18 @@ test("the orb is drawn inside its radius, swells only with the level, and its le
     assert.ok(Math.hypot(dot.x, dot.y) <= 10 + 1e-9);
     assert.ok(dot.near >= 0 && dot.near <= 1);
   }
-  assert.equal(orbScale(0), 1, "a silent orb is at rest");
-  assert.equal(orbScale(1), 1 + ORB_SWELL);
-  assert.equal(orbScale(2), 1 + ORB_SWELL, "a level over 1 does not grow it further");
-  assert.ok(orbScale(0.5) > 1 && orbScale(0.5) < orbScale(1), "it grows with the level and nothing else");
+  const points = spherePoints(120);
+  for (const [i, p] of points.entries()) assert.equal(surfaceRadius(p, i * 97, 0, 0), 1, "a silent, inactive orb is at rest");
+  const radii = points.flatMap((p) => [0, 400, 1300].map((ms) => surfaceRadius(p, ms, 1, 1)));
+  assert.ok(radii.every((r) => r > 0.5 && r <= ORB_REACH), "the surface never leaves the square the orb is fitted to");
+  assert.ok(Math.max(...radii) - Math.min(...radii) > 0.1, "at the loudest the surface visibly moves");
+  const quiet = points.map((p) => surfaceRadius(p, 400, 0.2, 1));
+  const loud = points.map((p) => surfaceRadius(p, 400, 1, 1));
+  const spread = (rs: number[]) => Math.max(...rs) - Math.min(...rs);
+  assert.ok(spread(loud) > spread(quiet), "a louder voice moves the surface more");
+  // Neighbours move together, so the net ripples as one surface rather than as loose dots.
+  const [a, b] = sphereEdges(points, 3)[0] ?? [0, 1];
+  assert.ok(Math.abs(surfaceWave(points[a]!, 700) - surfaceWave(points[b]!, 700)) < 0.6);
   const up = easeLevel(0, 1, 50);
   const down = 1 - easeLevel(1, 0, 50);
   assert.ok(up > down, "it rises quicker than it falls");
