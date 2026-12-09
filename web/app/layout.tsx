@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import { UnsavedNotice } from "../components/keep.tsx";
 import { LeftRoundNotice } from "../components/left-round.tsx";
 import { SiteHeader } from "../components/site-header.tsx";
+import { thisServersExaminer } from "../lib/examiner.ts";
 import { THEME_SCRIPT } from "../lib/settings.ts";
 
 export const metadata: Metadata = {
@@ -21,7 +22,9 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     // The theme script changes data-theme before React starts, so the attribute may differ from the server's.
-    <html lang="en" data-theme="light" suppressHydrationWarning>
+    // data-examiner says which examiner this server has, for tools that must not play a round with the model
+    // (scripts/shoot.mjs). It changes nothing on the page.
+    <html lang="en" data-theme="light" data-examiner={thisServersExaminer()} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>

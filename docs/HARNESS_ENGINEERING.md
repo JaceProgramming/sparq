@@ -148,11 +148,12 @@ here-document와 here-string은 누가 읽느냐에 따라 다르게 본다.
 
 | 찾는 것 | 예 |
 |---|---|
-| 유료 npm 스크립트 | `npm run spar`, `npm run eval`, `npm run eval:pilot`, `npm run eval:judge-check`, `npm run voice:sample`. `pnpm`, `yarn`, `bun`은 `run` 없이 이름만 적어도 걸린다 |
+| 유료 npm 스크립트 | `npm run spar`, `npm run eval`, `npm run eval:pilot`, `npm run eval:judge-check`, `npm run voice:sample`, `npm run web:live`. `pnpm`, `yarn`, `bun`은 `run` 없이 이름만 적어도 걸린다 |
 | 유료 진입점을 실행 | `node`, `bun`, `deno`, `tsx`, `ts-node`의 인자에 `spar.ts`, `judge-check.ts`, `voice-sample.ts`가 파일 이름으로 있을 때, 또는 그 파일을 명령 자체로 적었을 때. `node -e "import('./eval/judge-check.ts')"`와 `node --test eval/judge-check.ts`도 걸린다. `node --check`는 실행이 아니므로 통과한다 |
 | 대역이 아닌 모델로 러너 실행 | `run-eval.mjs`에 `--model mock-…`이 정확히 하나가 아닐 때. `--help`만 붙인 것은 통과한다 |
 | 대역의 결과를 프로젝트의 흐름에 쓰기 | 대역 모델인데 `--flow`가 절대 경로로 적은 `.claude` 밖의 디렉터리가 아닐 때. 대역의 줄이 실제 결과 사이에 섞이면 측정값으로 읽힌다 |
-| API를 직접 호출 | `curl`, `wget`, `http`, `https`, `xh`의 인자에 `generativelanguage.googleapis.com`(Gemini API)이나 `api.anthropic.com`. `ant` 뒤에 하위 명령이 올 때 |
+| API를 직접 호출 | `curl`, `wget`, `http`, `https`, `xh`의 인자에 `generativelanguage.googleapis.com`(Gemini API)이나 `api.anthropic.com`, 또는 화면의 두뇌 경로 `/api/brain`(소유자의 `npm run web:live`가 떠 있으면 모델을 부른다). `ant` 뒤에 하위 명령이 올 때 |
+| 실제 모델을 부르는 화면 서버 | `SPARQ_LIVE`를 0이나 빈 값이 아닌 값으로 정할 때: 명령 앞에서, `export`, `env`, `declare` 같은 프로그램으로, `timeout`이나 `nohup` 같은 감싸는 명령 뒤에서. 이름만 내보내는 `export SPARQ_LIVE`도 걸린다. 스위치를 켜고 `web/`의 개발 서버를 띄우면 그 서버가 모델을 부른다. 글자만 다루는 프로그램이 아닌 프로그램의 인자에 소유자의 서버 포트(`:3100`)가 있을 때: HTTP 클라이언트, `node`나 `python3`에 준 코드, `scripts/shoot.mjs --base`. 포트는 `package.json`의 `web:live`와 같아야 하고 `scripts/verify-hooks.ts`가 확인한다 |
 | 셸에 넘긴 명령 | `sh -c "…"`(앞뒤에 다른 옵션과 인자가 있어도), `eval "…"`, 셸이 읽는 here-document와 here-string. 두 겹까지 |
 | 승인 플래그 | 패키지 관리자나 런타임의 인자에 `--approve-harness`가 있을 때 |
 | 승인 기록을 손으로 쓰기 | 명령에 `harness_sha`와 `_state.json`이 함께 있고, 쓰기 표시(`>`, `tee`, `sed -i`, `mv`, `cp` 등)가 있거나 코드를 받는 프로그램이 둘 중 하나를 언급할 때 |
@@ -276,6 +277,13 @@ code.claude.com/docs의 hooks, permissions, permission-modes, settings, skills, 
 - Edit와 Write가 아닌 도구로 `_state.json`을 고치는 것. 승인 훅은 그 두 도구에만 걸려 있다.
 - 유료 진입점을 부르는 새 파일. 훅은 이름을 아는 것만 본다. 새 npm 스크립트는 `package.json`의 유료
   스크립트 목록이 달라지면 검사가 실패하므로 드러난다. 진입점을 더하면 7절의 표대로 함께 고친다.
+- `web/`의 `.env` 파일에 적은 `SPARQ_LIVE`. `npm run web:dev`는 스위치를 끈 채 서버를 띄우므로 그 파일에 지지
+  않지만, `next`를 직접 띄우면 스위치가 켜진다. 에이전트는 `.env` 파일을 만들거나 읽지 않는다(AGENTS.md의
+  불변조건 9).
+- 변수에 담은 소유자의 서버 주소. `scripts/shoot.mjs`는 그 포트와, 서버가 실제 모델을 시험관으로 쓴다고 적힌
+  페이지(`<html data-examiner="live">`)를 스스로 거부한다.
+- Bash가 아닌 도구로 소유자의 서버를 여는 것. 브라우저를 다루는 도구로 그 주소를 열고 라운드를 하면 훅은
+  보지 못한다. 에이전트는 그 주소를 열지 않고, 화면은 `npm run web:dev`의 서버에서 본다.
 
 숨기려고 쓴 명령은 막지 못한다.
 
@@ -289,6 +297,13 @@ code.claude.com/docs의 hooks, permissions, permission-modes, settings, skills, 
 - 감싸는 명령 뒤에 온 검색(`time grep … eval/run-eval.mjs`). 첫 낱말이 글자를 다루는 프로그램이
   아니면 뒤의 낱말을 프로그램으로 본다.
 - 가드가 판단하지 못해 글자 대조로 물러났을 때. `grep`으로 그 이름을 찾는 명령도 막힌다.
+- 소유자의 서버 포트를 인자에 적은 명령. 그 서버의 페이지 하나를 받아 오는 것은 비용이 없고, 그 주소를 출력만
+  하는 코드나 그 주소가 든 문서를 고치는 스크립트도 걸린다. 문서는 편집 도구로 고친다(아래).
+- 서버를 켜지 않는 스위치. `npm run web:dev`는 스위치를 스스로 끄므로 앞에 `SPARQ_LIVE=1`을 붙여도 무료 서버가
+  뜨고, 화면은 값이 1일 때만 켜지므로 `SPARQ_LIVE=true`도 서버를 켜지 않는다. 훅은 `package.json`의 내용을
+  따라가지 않고, 0과 빈 값이 아닌 값은 모두 켠 것으로 본다.
+- 무료 서버의 두뇌 경로에 보내는 요청(`curl … localhost:3000/api/brain`). 그 서버의 경로는 거부하지만, 훅은
+  주소가 어느 서버인지 모른다.
 
 이럴 때 에이전트는 같은 일을 다른 모양의 명령으로 다시 시도하지 않는다. 확인하려던 것이 훅의
 판단이면 `scripts/verify-hooks.ts`의 표에 예를 더해 `npm run verify:harness`로 본다.

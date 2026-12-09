@@ -19,5 +19,6 @@ trajectory/
 
 # web build output
 web/.next/
+web/.next-live/
 web/next-env.d.ts
 *.tsbuildinfo

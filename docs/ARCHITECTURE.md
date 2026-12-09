@@ -62,10 +62,23 @@ eval/ , test/  ─────────────────────�
   SDK와 Node의 모듈을 불러오지 않는다. 다른 모듈을 거쳐서도 그렇고, 불러오는 패키지는 `zod`뿐이다.
   화면이 브라우저에서 같은 세션 로직을 돌리기 때문이다. 그래서 `LlmFailure`는 `llm.ts`가 아니라
   `src/harness/failure.ts`에 있고, `engine.ts`는 `Brain`을 인자로 받을 뿐 `brain.ts`를 불러오지 않는다.
-- 화면(`web/app`, `web/components`, `web/lib`)은 코어에서 세션(`engine.ts`), 기록(`record.ts`, `stats.ts`),
-  고정 문장(`guards.ts`), 설정과 타입만 불러온다. SDK, `llm.ts`, `brain.ts`, Node의 모듈, `src/cli`,
-  `eval/`은 다른 모듈을 거쳐서도 불러오지 않는다. 페이지가 불러오는 것은 전부 브라우저로 가기 때문이다.
-  두뇌 자리에는 `web/lib/standin-brain.ts`가 선다.
+- 화면(`web/app`, `web/components`, `web/lib`, 서버 경로인 `web/app/api/`는 빼고)은 코어에서 세션(`engine.ts`),
+  기록(`record.ts`, `stats.ts`), 고정 문장(`guards.ts`), 실패의 종류(`failure.ts`), 설정과 타입만 불러온다.
+  SDK, `llm.ts`, `brain.ts`, Node의 모듈, `src/cli`, `eval/`은 다른 모듈을 거쳐서도 불러오지 않는다. 페이지가
+  불러오는 것은 전부 브라우저로 가기 때문이다.
+  두뇌 자리에는 `web/lib/standin-brain.ts`나, 서버가 모델을 부르도록 켜졌을 때 `web/lib/remote-brain.ts`가 선다.
+- 서버 경로(`web/app/api/`)는 서버에서만 돌고, 화면 가운데 모델에 닿는 유일한 곳이다(D-026). 지금은
+  `web/app/api/brain/route.ts` 하나이고, `brain.ts`를 거쳐 두뇌의 두 호출을 한다. SDK를 직접 불러오지 않고,
+  `llm.ts`와 `prompts.ts`도 직접 부르지 않는다. 화면은 서버 경로를 불러오지 않고 HTTP로만 부른다.
+  `test/architecture.test.ts`가 이것들을 검사한다.
+- 브라우저와 서버가 주고받는 모양은 `web/lib/brain-wire.ts`에 있다. 서버 경로가 요청을 받아 답하는 일도
+  (`answerCall`) 이 파일에 있고 두뇌를 인자로 받는다. 그래서 테스트가 네트워크와 키 없이 그 일을 돌린다.
+  경로 파일은 스위치를 읽고 `brain.ts`의 두뇌를 만들어 넘길 뿐이다. 실패는 두 가지로 건너간다. 모델이 쓸 수
+  없는 응답을 돌려준 것(`LlmFailure`)은 그대로 건너가 브라우저의 세션이 서버에서와 똑같이 처리한다. 그 밖의
+  실패는 같은 턴을 다시 보내면 풀릴지를 함께 보낸다. 그 판단은 `src/harness/failure.ts`의 `passingFault`
+  하나가 하고, 터미널 세션(`src/cli/spar.ts`)도 같은 것을 쓴다.
+- 서버 경로의 두뇌는 `defaultConfig()`로 만들고, 브라우저의 세션은 자기 설정으로 guards를 돈다. 지금은 단어
+  한도가 같다. 화면이 단어 한도를 바꾸게 되면 그 값을 요청에 실어 두 쪽이 같은 한도를 쓰게 한다.
 - 화면의 판단은 React 밖의 순수 함수에 둔다. 라이브 화면의 전이는 `web/lib/round-machine.ts`의
   `transition`, 리포트에 실을 것은 `web/lib/report-model.ts`의 `buildReport`가 정하고 컴포넌트는 그 결과를
   그린다. 그래야 화면의 동작을 브라우저 없이 `node --test`로 고정할 수 있다.
@@ -129,6 +142,16 @@ eval/ , test/  ─────────────────────�
   `test/fixtures.test.ts`가 파일이 그 결과와 같은지 본다. 개발용 빌드에서만 화면에 나온다.
 - 라운드 화면은 `Brain` 대역(`web/lib/standin-brain.ts`)으로 `SparSession`을 돌린다. 대역은 낱말 규칙으로
   턴을 읽고 하니스의 고정 문장으로 답한다. 상태 전이와 발화 규칙은 실제와 같고 비용이 없다.
+  `npm run web:dev`로 연 화면은 늘 대역을 쓴다. 이 스크립트는 `SPARQ_LIVE=0`으로 서버를 띄우므로 `web/`의
+  `.env` 파일이 스위치를 켜지 못한다. 서버 경로가 모델을 부르는 것은 소유자가 `npm run web:live`로 연
+  서버뿐이고(`SPARQ_LIVE=1`), 그 서버는 이 컴퓨터의 3100번에서만 열린다. 화면이 어느 두뇌를 쓰는지는
+  서버가 켜질 때 `web/next.config.ts`가 같은 스위치에서 정해 화면의 코드에 적는다(`web/lib/examiner.ts`).
+  그래서 화면은 그리기 전에 알고, 서버에 묻지 않는다. 서버 경로는 스위치를 호출마다 서버에서 다시 읽는다.
+  실제 모델의 서버는 빌드 폴더를 따로 쓴다(`web/next.config.ts`의 `distDir`). Next는 한 폴더에 개발 서버를 하나만 허락하므로,
+  폴더가 같으면 나중에 띄운 서버가 멈추며 먼저 뜬 서버의 주소와 그것을 끄는 명령을 알려 준다. 폴더를 나누어
+  `web:dev`가 실제 모델의 서버 옆에서 그대로 뜨게 했다. 화면 작업과 찍기는 `npm run web:dev`의 서버로만 한다.
+  화면은 `<html>`의 `data-examiner`에 서버의 시험관을 적고, `scripts/shoot.mjs`는 주소와 상관없이 그 값이
+  `live`인 페이지를 거부한다. 3100번도 거부한다.
   `eval/mock-brain.ts`를 쓰지 않는 것은 그것이 평가의 대본을 받아 움직이는 대역이기 때문이다.
 - 끝낸 라운드는 `web/lib/rounds.ts`가 브라우저의 로컬 저장소에 둔다(D-017). 도중에 떠난 라운드도 거기에 남고,
   탭을 닫거나 새로 고칠 때 진행 중이던 라운드도 그때 남긴다. 세션 기록에 없는 것(보냈지만 읽히지 않은 말,
@@ -166,3 +189,10 @@ src/store/     Store 구현. 화면의 저장은 `web/lib/rounds.ts`에 있다(D
   불러오고, 그래서 Next의 작업 디렉터리 뿌리를 저장소 맨 위로 잡는다(`web/next.config.ts`).
 - 자격 증명은 SDK가 찾는다(`client()`는 인자 없이 만든다). 코드가 키를 읽거나 넘기지 않는다.
   읽기 모델은 v1beta API에만 있어서 `speak()`는 API 버전만 다른 클라이언트를 따로 둔다. 키는 이쪽도 SDK가 찾는다.
+- `speak()`는 흘려 받은 소리를 모아 한 덩어리로 돌려준다(`collectSpeech`). 읽기가 끝나지 않은 채 끝났다고
+  알린 스트림(`failed`, `cancelled`, `incomplete`, `budget_exceeded`)은 받은 소리가 있어도 통째로
+  `LlmFailure`(`truncated`, 소리가 하나도 없었으면 `empty`)가 된다. 줄의 일부만 말하지 않기 위해서다(D-005).
+  `requires_continuation`은 SDK가 같은 읽기를 스스로 이어 받으므로 끝으로 보지 않는다. 스트림의 오류 사건은
+  모델의 응답이 아니라 API의 오류이므로 [HARNESS_SPEC.md](HARNESS_SPEC.md) 8절처럼 오류 그대로 던진다. 끝을
+  알리지 않고 멈춘 스트림은 잡지 않고, 마지막 상태를 `ended`에 남겨 `npm run voice:sample`이 출력한다.
+  실제 API가 끝에 무엇을 보내는지는 미측정이다.

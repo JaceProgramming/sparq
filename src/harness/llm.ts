@@ -1,4 +1,4 @@
-import { type GenerateContentConfig, type GenerateContentResponse, GoogleGenAI, ThinkingLevel } from "@google/genai";
+import { type GenerateContentConfig, type GenerateContentResponse, GoogleGenAI, type Interactions, ThinkingLevel } from "@google/genai";
 import { z } from "zod";
 import type { RoleModel, Thinking } from "./config.ts";
 import { LlmFailure } from "./failure.ts";
@@ -180,6 +180,8 @@ export interface Speech {
   /** From sending the line to the first audio arriving: what a learner waits before hearing the examiner. */
   firstAudioMs: number;
   totalMs: number;
+  /** The status the last `interaction.completed` event carried, or null when the stream sent none. */
+  ended: string | null;
 }
 
 export const SPEECH_SAMPLE_RATE = 24_000;
@@ -210,13 +212,51 @@ export async function speak(text: string, model: string, voice: string): Promise
     generation_config: { speech_config: [{ voice }] },
     stream: true,
   });
+  return collectSpeech(stream, model, started);
+}
+
+/**
+ * The statuses an interaction ends with when it did not read the whole line.
+ * `requires_continuation` is not one: the SDK carries on with the next part of
+ * the same reading by itself, and passes that status on along the way.
+ */
+const UNFINISHED = new Set(["failed", "cancelled", "incomplete", "budget_exceeded"]);
+
+/**
+ * The audio of a streamed reading. A stream that says it ended unfinished
+ * fails as a whole, as an LlmFailure, even when some audio came first: playing
+ * that audio would say part of the line, and the examiner says only whole lines
+ * that passed the guards (docs/DECISIONS.md D-005). An error event is the API's
+ * error, not the model's answer (docs/HARNESS_SPEC.md section 8), so it is
+ * thrown as an Error with the API's code. Whether it is worth sending again is
+ * for the voice layer to decide. A stream that simply stops is not caught;
+ * `ended` records how each stream ended, so a sample run shows what the API
+ * sends. Exported for its tests.
+ */
+export async function collectSpeech(
+  events: AsyncIterable<Interactions.InteractionSSEEvent>,
+  model: string,
+  started: number,
+  now: () => number = () => performance.now(),
+): Promise<Speech> {
   const chunks: Buffer[] = [];
   let firstAudioMs: number | null = null;
-  for await (const event of stream) {
+  let ended: string | null = null;
+  const failure = (why: string) => new LlmFailure(firstAudioMs === null ? "empty" : "truncated", `${model} ${why}`, model, undefined);
+  for await (const event of events) {
+    if (event.event_type === "error") {
+      const { code, message } = event.error ?? {};
+      throw Object.assign(new Error(`${model} stream error${code ? ` ${code}` : ""}: ${message ?? "no message"}`), { name: "SpeechStreamError", code });
+    }
+    if (event.event_type === "interaction.status_update" && UNFINISHED.has(event.status)) throw failure(`ended ${event.status}`);
+    if (event.event_type === "interaction.completed") {
+      ended = event.interaction.status;
+      if (UNFINISHED.has(ended)) throw failure(`ended ${ended}`);
+    }
     if (event.event_type !== "step.delta" || event.delta.type !== "audio" || !event.delta.data) continue;
-    firstAudioMs ??= performance.now() - started;
+    firstAudioMs ??= now() - started;
     chunks.push(Buffer.from(event.delta.data, "base64"));
   }
-  if (firstAudioMs === null) throw new LlmFailure("empty", `${model} returned no audio`, model, undefined);
-  return { model, pcm: Buffer.concat(chunks), sampleRate: SPEECH_SAMPLE_RATE, firstAudioMs, totalMs: performance.now() - started };
+  if (firstAudioMs === null) throw failure("returned no audio");
+  return { model, pcm: Buffer.concat(chunks), sampleRate: SPEECH_SAMPLE_RATE, firstAudioMs, totalMs: now() - started, ended };
 }

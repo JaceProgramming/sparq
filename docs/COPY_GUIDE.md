@@ -227,8 +227,9 @@
 | 중단된 라운드의 리포트 머리 | This round stopped at turn 4 of 12. | |
 | 직접 쓴 모션이 조건에 맞지 않음 | Write the motion as one statement, without a question mark. | 입력란 아래의 안내가 이 문장으로 바뀌고 포커스가 입력란으로 간다 |
 | 저장소에 없는 리포트를 엶 | This round is not in this browser. Rounds are kept in this browser only. | New round |
-| 라운드가 이 브라우저에만 있다는 안내 | Rounds are kept in this browser only. | History의 머리말. Settings에서는 "Nothing is sent anywhere."를 덧붙인다 |
-| 대역 시험관이라는 표시 | Stand-in examiner: it reads your turns with simple word rules and asks fixed questions. No model is called. | 설정, 라이브, Settings에 싣는다 |
+| 라운드가 이 브라우저에만 있다는 안내 | Rounds are kept in this browser only. | History의 머리말. Settings에서는 대역이면 "Nothing is sent anywhere.", 실제 모델이면 "During a round, each turn is sent to Google's Gemini model, with the motion, the examiner's notes and the last few lines of the record."를 덧붙인다. 대화록은 화면에서 Record라고 부른다. 호출마다 원장과 대화록의 마지막 네 줄이 함께 가므로 기록이 가지 않는다고 쓰지 않는다 |
+| 대역 시험관이라는 표시 | Stand-in examiner: it reads your turns with simple word rules and asks fixed questions. No model is called. | 설정, 라이브, Settings에 싣는다. 서버가 모델을 부를 때는 아래 줄이 그 자리에 선다 |
+| 실제 모델의 시험관이라는 표시 | Gemini examiner: Google's Gemini model reads your turns and helps write the questions. Each turn is sent to Google. | 대역의 표시와 같은 자리. "Live"는 사람 시험관으로 읽힐 수 있고 "Model examiner"는 모범이 되는 시험관으로 읽힐 수 있어 쓰지 않는다. 시험관은 답하지 않고 묻는다. 여는 질문과 검사를 통과하지 못한 초안 대신 나가는 줄은 하니스의 고정 문장이므로 "writes the questions"라고 하지 않고 "helps write"라고 한다. 비율을 재지 않았으므로 "most"도 쓰지 않는다 |
 | 침묵이 막힘으로 넘어간다는 안내 | If you say nothing for 4 seconds, the examiner takes it as stuck. | |
 | 리포트 일부 실패 | Part of the report could not be made. The record below is complete. | Try again |
 | 기록 없음 | No rounds yet. In a round you defend your claim on one motion. The examiner asks one question at a time, about 12 in all. | New round |
@@ -239,8 +240,9 @@
 | Progress, 라운드가 하나 | One round so far. The charts start with the second. | |
 | Progress, 턴이 있는 라운드가 없음 | None of your rounds has a turn in it. | New round |
 
-"Nothing is sent anywhere"와 대역 시험관의 표시는 지금의 사실을 적은 문장이다. 실제 모델을 붙이면
-(D-026) 턴이 서버로 가므로 두 문장을 그때의 사실로 고친다.
+"Nothing is sent anywhere"와 대역 시험관의 표시는 대역일 때의 사실이다. 실제 모델의 시험관에서는 턴이
+서버를 거쳐 Google로 가므로(D-026) 위의 두 문장이 그 자리에 선다. 어느 쪽인지는 서버가 켜질 때 정해져
+화면의 코드에 들어가므로([ARCHITECTURE.md](ARCHITECTURE.md) 6절), 화면이 모르는 순간은 없다.
 
 개발용 빌드에만 보이는 것(턴 기록, 대역의 읽기를 바꾸는 도구, 견본 라운드, 상태 모음 페이지, 음성 대역)의 글은
 학습자에게 가는 문구가 아니어서 이 표에 싣지 않는다. 그 글도 금지 문구 검사는 받는다.

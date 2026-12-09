@@ -72,7 +72,10 @@ description: "Sparq의 화면을 만들거나 고칠 때 쓰는 절차: 라운�
 글자 넣기, 찍기)을 JSON으로 주면 Chrome을 그대로 몰아서 라운드를 처음부터 끝까지 돌려 볼 수 있다.
 단계의 모양은 그 파일의 머리말에 있다. 음성에만 있는 상태는 설정에서 음성 대역을 골라 `keys` 단계로
 말을 넣어 걷는다. 움직임 줄임은 `media` 단계로 켠다. 다른 포트로 띄우려면
-`npm run web:dev -- --port 3411`처럼 넘긴다.
+`npm run web:dev -- --port 3411`처럼 넘긴다. 소유자의 실제 모델 서버(`npm run web:live`, 3100번)는 찍지 않는다.
+거기서 라운드를 몰면 턴마다 비용이 들고, `scripts/shoot.mjs`는 그 포트와, 실제 모델이 시험관인 서버의 페이지를
+주소와 상관없이 거부한다. 그 서버는 빌드 폴더를 따로 써서 `web:dev`와 함께 뜰 수 있다. 실제 모델의 시험관에서만
+달라지는 표시는 `/dev/states`에 있다.
 
 ```sh
 node scripts/shoot.mjs /tmp/dir/steps.json --out /tmp/dir/shots --base http://localhost:3000

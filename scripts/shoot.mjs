@@ -35,6 +35,13 @@ if (!stepsFile || !out) {
   process.exit(2);
 }
 const base = flag("base", "http://localhost:3000");
+// The owner's live server plays each round with the model and the owner's key (npm run web:live). Pictures are taken
+// on the free server only, so a round driven from here never costs anything.
+const livePort = /--port\s+(\d+)/.exec(JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).scripts["web:live"] ?? "")?.[1];
+if (livePort && new URL(base).port === livePort) {
+  console.error(`${base} is the live server, which calls the model. Take pictures on the free one: npm run web:dev, then --base http://localhost:3000`);
+  process.exit(2);
+}
 const chromePath = flag("chrome", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
 const steps = JSON.parse(readFileSync(stepsFile, "utf8"));
 mkdirSync(resolve(out), { recursive: true });
@@ -106,6 +113,10 @@ try {
     } else if (op === "goto") {
       await send("Page.navigate", { url: base + a });
       await sleep(b ?? 1500);
+      // Whatever its address, a server with the model as the examiner is not driven from here: each turn would cost.
+      if ((await evaluate("document.documentElement.dataset.examiner ?? ''")) === "live") {
+        throw new Error(`${base} has the model as the examiner (npm run web:live). Take pictures on the free server: npm run web:dev`);
+      }
     } else if (op === "wait") {
       await sleep(a);
     } else if (op === "click") {

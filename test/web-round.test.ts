@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { defaultConfig } from "../src/harness/config.ts";
 import { SparSession } from "../src/harness/engine.ts";
@@ -7,7 +8,7 @@ import { createLedger } from "../src/harness/reducer.ts";
 import { turnKind } from "../src/harness/reducer.ts";
 import { sessionRecord } from "../src/harness/record.ts";
 import type { Exchange, Ledger } from "../src/harness/types.ts";
-import { REPEATS_NOTED, STUCK_TURNS_NOTED, turnNow, weakLabel } from "../web/lib/copy.ts";
+import { KEPT_HERE, LIVE_NOTE, REPEATS_NOTED, SENT_LIVE, SENT_NOWHERE, STAND_IN_NOTE, STUCK_TURNS_NOTED, examinerNote, turnNow, weakLabel, whereTurnsGo } from "../web/lib/copy.ts";
 import { MIN_TURNS, MOTIONS, TURN_CHOICES, motionProblem } from "../web/lib/motions.ts";
 import { addRound, clearLeft, getRounds, leftRound, unsentWords } from "../web/lib/rounds.ts";
 import { type Phase, type RoundEvent, type RoundView, SILENT_TURNS_BEFORE_PAUSE, initialView, transition } from "../web/lib/round-machine.ts";
@@ -605,4 +606,26 @@ test("the orb is drawn inside its radius, swells only with the level, and its le
   const down = 1 - easeLevel(1, 0, 50);
   assert.ok(up > down, "it rises quicker than it falls");
   assert.equal(easeLevel(0.4, 0.4, 100), 0.4);
+});
+
+// ── Which examiner, and where the turns go ───────────────────────────────────
+
+test("the screens name the examiner they have, and say turns leave the browser only with the model", () => {
+  assert.equal(examinerNote("stand-in"), STAND_IN_NOTE);
+  assert.equal(examinerNote("live"), LIVE_NOTE);
+  assert.equal(whereTurnsGo("stand-in"), `${KEPT_HERE} ${SENT_NOWHERE}`);
+  assert.equal(whereTurnsGo("live"), `${KEPT_HERE} ${SENT_LIVE}`);
+  // With the model, nothing may say that nothing is sent, and what is sent is named.
+  assert.ok(!whereTurnsGo("live").includes(SENT_NOWHERE) && !LIVE_NOTE.includes("No model"));
+  for (const part of ["Google's Gemini model", "the motion", "the examiner's notes", "the last few lines of the record"]) {
+    assert.ok(SENT_LIVE.includes(part), `the line no longer says what each call carries: ${part}`);
+  }
+});
+
+test("the lines about the examiner and where turns go are the copy guide's, word for word", () => {
+  // docs/COPY_GUIDE.md, section 5: a line is added to the table first. A line that drifts from it is caught here.
+  const guide = readFileSync(new URL("../docs/COPY_GUIDE.md", import.meta.url), "utf8");
+  for (const line of [STAND_IN_NOTE, LIVE_NOTE, KEPT_HERE, SENT_NOWHERE, SENT_LIVE]) {
+    assert.ok(guide.includes(line), `docs/COPY_GUIDE.md does not have this line as the screen says it: ${line}`);
+  }
 });

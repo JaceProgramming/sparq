@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { GenerateContentResponse } from "@google/genai";
+import type { GenerateContentResponse, Interactions } from "@google/genai";
 import { LlmFailure } from "../src/harness/failure.ts";
-import { type Reply, jsonFormat, replyOf, structuredResult, usageOf } from "../src/harness/llm.ts";
+import { type Reply, collectSpeech, jsonFormat, replyOf, structuredResult, usageOf } from "../src/harness/llm.ts";
 import { ObservationSchema, neutralObservation } from "../src/harness/observation.ts";
 
 // What the harness makes of a response, on made-up responses. No request is sent.
@@ -109,4 +109,65 @@ test("a stop for another reason with no text is read as declined, and a jailbrea
   assert.equal(failure(() => structuredResult(reply("", "OTHER"), format, 0)).failure_class, "refusal");
   const blocked = replyOf(response({ modelVersion: "gemini-x", promptFeedback: { blockReason: "JAILBREAK" as never } }), "gemini-x");
   assert.equal(failure(() => structuredResult(blocked, format, 0)).failure_class, "refusal");
+});
+
+// ── Reading a line aloud ─────────────────────────────────────────────────────
+
+type SpeechEvent = Interactions.InteractionSSEEvent;
+const audio = (bytes: number[]) => ({ event_type: "step.delta", index: 0, delta: { type: "audio", data: Buffer.from(bytes).toString("base64") } }) as SpeechEvent;
+const ended = (status: string) => ({ event_type: "interaction.completed", interaction: { status } }) as unknown as SpeechEvent;
+const update = (status: string) => ({ event_type: "interaction.status_update", interaction_id: "i", status }) as SpeechEvent;
+const streamed = async function* (...events: SpeechEvent[]) {
+  yield* events;
+};
+/** A clock that moves 10 ms each time it is read. */
+const ticking = () => {
+  let ms = 0;
+  return () => (ms += 10);
+};
+
+test("a reading that arrives whole is returned with its audio, the wait for the first sound and how it ended", async () => {
+  const speech = await collectSpeech(streamed(update("in_progress"), audio([1, 2]), audio([3, 4]), ended("completed")), "tts-model", 0, ticking());
+  assert.deepEqual([...speech.pcm], [1, 2, 3, 4]);
+  assert.equal(speech.model, "tts-model");
+  assert.equal(speech.firstAudioMs, 10);
+  assert.equal(speech.totalMs, 20);
+  assert.equal(speech.ended, "completed");
+  const unmarked = await collectSpeech(streamed(audio([1])), "tts-model", 0, ticking());
+  assert.equal(unmarked.ended, null, "a stream that sends no completed event is kept, and says so");
+});
+
+test("a reading the SDK carries on by itself is kept whole", async () => {
+  // With automatic continuation the SDK passes on each part's end, then the next part of the same reading.
+  const speech = await collectSpeech(streamed(audio([1, 2]), ended("requires_continuation"), audio([3]), ended("completed")), "tts-model", 0, ticking());
+  assert.deepEqual([...speech.pcm], [1, 2, 3]);
+  assert.equal(speech.ended, "completed");
+});
+
+test("an error event is the API's error, not the model's answer", async () => {
+  const error = { event_type: "error", error: { code: "unavailable", message: "stream broke" } } as SpeechEvent;
+  await assert.rejects(
+    collectSpeech(streamed(audio([1, 2]), error), "tts-model", 0, ticking()),
+    (thrown: unknown) => thrown instanceof Error && !(thrown instanceof LlmFailure) && thrown.name === "SpeechStreamError" && /unavailable/.test(thrown.message),
+  );
+});
+
+test("a reading cut off after some audio fails whole, so part of a line is never said", async () => {
+  for (const end of [update("incomplete"), update("failed"), ended("budget_exceeded"), ended("cancelled")]) {
+    await assert.rejects(
+      collectSpeech(streamed(audio([1, 2]), end), "tts-model", 0, ticking()),
+      (thrown: unknown) => thrown instanceof LlmFailure && thrown.failure_class === "truncated",
+      JSON.stringify(end),
+    );
+  }
+});
+
+test("a reading with no audio fails as empty", async () => {
+  for (const events of [[ended("completed")], [update("failed")], [] as SpeechEvent[]]) {
+    await assert.rejects(
+      collectSpeech(streamed(...events), "tts-model", 0, ticking()),
+      (thrown: unknown) => thrown instanceof LlmFailure && thrown.failure_class === "empty",
+      JSON.stringify(events),
+    );
+  }
 });

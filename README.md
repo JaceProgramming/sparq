@@ -47,6 +47,7 @@ your crutch words, hedges and vague words.
 
 ```sh
 npm run web:dev          # a text round in the browser, from setup to report; no model is called
+npm run web:live         # the same screens with the model as the examiner, on 127.0.0.1:3100 only (paid)
 npm run web:build        # the production build; nothing is deployed
 ```
 

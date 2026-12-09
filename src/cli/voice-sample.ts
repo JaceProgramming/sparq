@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { SPEAK_MODELS } from "../harness/config.ts";
+import { apiStatus } from "../harness/failure.ts";
 import { type Speech, speak } from "../harness/llm.ts";
 
 // Paid, and for the owner to run: reads three examiner lines with each speech
@@ -60,14 +61,21 @@ for (const model of SPEAK_MODELS) {
       try {
         const speech = await speak(line, model, voice);
         writeFileSync(join(out, file), wav(speech));
-        const note = `first sound ${Math.round(speech.firstAudioMs)} ms, done ${Math.round(speech.totalMs)} ms, ${seconds(speech).toFixed(1)} s of audio`;
+        const end = speech.ended === null ? "no completed event" : `ended ${speech.ended}`;
+        const note = `first sound ${Math.round(speech.firstAudioMs)} ms, done ${Math.round(speech.totalMs)} ms, ${seconds(speech).toFixed(1)} s of audio, ${end}`;
         rows.push({ model, voice, line: index + 1, file, note });
         console.log(`ok    ${file}  ${note}`);
       } catch (error) {
         const note = error instanceof Error ? error.message : String(error);
+        const status = apiStatus(error);
         // With no key every call fails the same way before it reaches the API, so one is enough to say so.
-        if (/default credentials|API key/i.test(note)) {
-          console.log(`fail  the key was not found, so nothing was sent.\n${SIGN_IN}`);
+        if (status === undefined && /default credentials|API key/i.test(note)) {
+          console.log(`fail  no key was found, so nothing was sent.\n${SIGN_IN}`);
+          process.exit(1);
+        }
+        // A key the API turns down is turned down for every call. This one reached the API.
+        if ((status === 400 || status === 401 || status === 403) && /key/i.test(note)) {
+          console.log(`fail  the API refused the key (${status}): ${note}\n${SIGN_IN}`);
           process.exit(1);
         }
         rows.push({ model, voice, line: index + 1, file: null, note });

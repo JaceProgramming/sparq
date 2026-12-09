@@ -4,13 +4,17 @@ import { notFound } from "next/navigation";
 import { type LiveFacts, LiveView, type VoiceFacts } from "../../../components/live-view.tsx";
 import { Row } from "../../../components/parts.tsx";
 import { DEV_TOOLS } from "../../../lib/build.ts";
+import { examinerNote, whereTurnsGo } from "../../../lib/copy.ts";
+import type { Examiner } from "../../../lib/examiner.ts";
 import { type RoundView, initialView } from "../../../lib/round-machine.ts";
+import { Setup } from "../../round/setup.tsx";
 
 /**
  * Every state of the live round on one page (docs/UX_GUIDE.md, section 5.2),
  * so each can be looked at without playing a round into it. The voice states
- * are drawn from made-up values: there is no voice transport yet. Development
- * builds only.
+ * are drawn from made-up values: there is no voice transport yet. At the end,
+ * the lines that change when the owner's live server has the model as the
+ * examiner, which the free server never shows. Development builds only.
  */
 
 const QUESTION = "What evidence makes you confident in that claim?";
@@ -21,8 +25,9 @@ const ANSWER = "Remote teams share fewer unfinished ideas, because";
 const view = (input: RoundView["input"], over: Partial<RoundView>): RoundView => ({ ...initialView(input), line: QUESTION, ...over });
 const mic = (micOn: boolean, clock: string): VoiceFacts => ({ micOn, clock, onMic: () => {}, examinerLevel: () => 0 });
 
-const STATES: { name: string; view: RoundView; facts?: Partial<LiveFacts>; answer?: string; voice?: VoiceFacts }[] = [
+const STATES: { name: string; view: RoundView; facts?: Partial<LiveFacts>; answer?: string; voice?: VoiceFacts; examiner?: Examiner }[] = [
   { name: "Text: your turn", view: view("text", { phase: "listening" }), answer: ANSWER },
+  { name: "Text: your turn, with the model as the examiner (npm run web:live)", view: view("text", { phase: "listening" }), answer: ANSWER, examiner: "live" },
   { name: "Text: the first turn, before any claim", view: view("text", { phase: "listening", line: "Here is the motion: Remote work makes teams less creative. Where do you stand, in one sentence?" }), facts: { turn: 1, claim: null } },
   { name: "Text: thinking", view: view("text", { phase: "thinking", held: ANSWER }) },
   { name: "Text: thinking for more than 3 seconds", view: view("text", { phase: "thinking", held: ANSWER }), facts: { slow: true } },
@@ -58,9 +63,25 @@ export default function StatesPage() {
           <Row ruled>
             <h2 className="label">{state.name}</h2>
           </Row>
-          <LiveView view={state.view} facts={{ ...FACTS, ...state.facts }} answer={state.answer ?? ""} onAnswer={() => {}} dispatch={() => {}} voice={state.voice} standIn={false} played={false} />
+          <LiveView view={state.view} facts={{ ...FACTS, ...state.facts }} answer={state.answer ?? ""} onAnswer={() => {}} dispatch={() => {}} voice={state.voice} examiner={state.examiner ?? null} played={false} />
         </section>
       ))}
+      <section aria-label="With the model as the examiner">
+        <Row ruled>
+          <h2 className="part">With the model as the examiner</h2>
+          <p className="lede">What npm run web:live shows in place of the stand-in. Starting this round does nothing here.</p>
+        </Row>
+        <Setup defaultTurns={12} voiceStandIn={false} examiner="live" onStart={() => {}} />
+        {/* The two lines of Settings that depend on the examiner, with the classes Settings gives them. */}
+        <Row ruled>
+          <h2 className="label">Your rounds</h2>
+          <p className="noted">{whereTurnsGo("live")}</p>
+        </Row>
+        <Row ruled>
+          <h2 className="label">Examiner</h2>
+          <p className="noted">{examinerNote("live")}</p>
+        </Row>
+      </section>
     </>
   );
 }

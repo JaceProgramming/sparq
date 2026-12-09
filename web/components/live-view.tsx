@@ -1,7 +1,8 @@
 "use client";
 
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { turnOf } from "../lib/copy.ts";
+import { examinerNote, turnOf } from "../lib/copy.ts";
+import type { Examiner } from "../lib/examiner.ts";
 import { type RoundEvent, type RoundView, SILENT_TURNS_BEFORE_PAUSE, transition } from "../lib/round-machine.ts";
 import { Orb } from "./orb.tsx";
 import { Mark, Notice, Row } from "./parts.tsx";
@@ -30,8 +31,6 @@ export interface VoiceFacts {
   examinerLevel: () => number;
 }
 
-export const STAND_IN_NOTE = "Stand-in examiner: it reads your turns with simple word rules and asks fixed questions. No model is called.";
-
 function MicIcon({ on }: { on: boolean }) {
   return (
     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -48,7 +47,7 @@ export function LiveView({
   onAnswer,
   dispatch,
   voice,
-  standIn,
+  examiner,
   played = true,
 }: {
   view: RoundView;
@@ -57,7 +56,8 @@ export function LiveView({
   onAnswer: (text: string) => void;
   dispatch: (event: RoundEvent) => void;
   voice?: VoiceFacts;
-  standIn: boolean;
+  /** Which examiner the round has, said under the controls. Null where a state is drawn to be looked at. */
+  examiner: Examiner | null;
   /** False where a state is drawn to be looked at and no round is going on: focus is not moved and nothing is read out. */
   played?: boolean;
 }) {
@@ -347,7 +347,7 @@ export function LiveView({
               End round
             </button>
           </div>
-          {standIn ? <p className="lede">{STAND_IN_NOTE}</p> : null}
+          {examiner ? <p className="lede">{examinerNote(examiner)}</p> : null}
         </Row>
       )}
     </>

@@ -6,6 +6,7 @@ import { ApiError } from "@google/genai";
 import { ModelBrain } from "../harness/brain.ts";
 import { defaultConfig } from "../harness/config.ts";
 import { SparSession, type TurnLog } from "../harness/engine.ts";
+import { passingFault, timedOut, unreachable } from "../harness/failure.ts";
 import { sessionRecord } from "../harness/record.ts";
 
 // Text sparring in the terminal: you type the learner's turns.
@@ -44,12 +45,6 @@ function debugLine(entry: TurnLog): string {
 
 /** The key was missing or refused. The Gemini API answers a missing or invalid key with 400, 401 or 403. */
 const KEY_STATUS = new Set([400, 401, 403]);
-
-/** No answer came back at all: the SDK's fetch failed before any status. */
-const unreachable = (error: unknown) => error instanceof TypeError && /fetch failed/i.test(error.message);
-
-/** The SDK gave up waiting: it aborts an attempt after `timeoutMs` and throws the abort. */
-const timedOut = (error: unknown) => error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError");
 
 function explain(error: unknown): string {
   if (error instanceof ApiError && KEY_STATUS.has(error.status) && /key/i.test(error.message)) {
@@ -92,8 +87,7 @@ while (!session.done) {
   } catch (error) {
     console.error(`\n${explain(error)}\n`);
     // The session is unchanged after a failed turn, so a passing fault can be retried by typing the turn again.
-    const passing = unreachable(error) || timedOut(error) || (error instanceof ApiError && (error.status === 429 || error.status >= 500));
-    if (!passing) break;
+    if (!passingFault(error)) break;
   }
 }
 rl.close();

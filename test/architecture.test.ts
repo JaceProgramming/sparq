@@ -194,8 +194,11 @@ test("a session and its record load no SDK and nothing from Node, so a browser c
   }
 });
 
-/** The app's own source: pages, components and their logic. Not what is installed or built beside them. */
-function screenSources(): string[] {
+/** The app's server routes. They run on the server only and are the one place in web/ that reaches the model (D-026). */
+const SERVER_ROUTES = "web/app/api/";
+
+/** Every source file of the app. Not what is installed or built beside it. */
+function appSources(): string[] {
   const out: string[] = [];
   const walk = (dir: string) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -208,6 +211,32 @@ function screenSources(): string[] {
   for (const dir of ["web/app", "web/components", "web/lib"]) walk(join(root, dir));
   return out.sort();
 }
+
+/** The app's own source that is sent to a browser: pages, components and their logic. The server routes are not. */
+function screenSources(): string[] {
+  return appSources().filter((file) => !file.startsWith(SERVER_ROUTES));
+}
+
+test("the server routes are the only app files that reach the model, and no screen loads a route", () => {
+  const routes = appSources().filter((file) => file.startsWith(SERVER_ROUTES));
+  assert.deepEqual(routes, ["web/app/api/brain/route.ts"], "a new server route changes what reaches the model; see docs/ARCHITECTURE.md section 3");
+  // The walk itself: the brain's route does reach the model, so a screen that loaded it would be caught below.
+  assert.ok(loaded("web/app/api/brain/route.ts").files.includes("src/harness/llm.ts"), "the walk does not follow the route into llm.ts");
+  for (const start of screenSources()) {
+    const into = loaded(start).files.filter((file) => file.startsWith(SERVER_ROUTES));
+    assert.deepEqual(into, [], `${start} loads ${into.join(", ")}; a page goes to the browser with all it loads`);
+  }
+  // The route reaches the model through brain.ts: it never names the SDK, and it neither writes prompts nor calls llm.ts itself.
+  for (const route of routes) {
+    assert.ok(!imports(route).some((i) => i.from.startsWith(SDK)), `${route} imports the SDK; model calls go through src/harness/llm.ts`);
+    const direct = imports(route)
+      .filter((i) => !i.typeOnly && i.from.startsWith("."))
+      .map((i) => relative(root, resolve(join(root, dirname(route)), i.from)));
+    assert.ok(direct.includes("src/harness/brain.ts"), `the walk does not see ${route} import brain.ts`);
+    const around = direct.filter((file) => ["src/harness/llm.ts", "src/harness/prompts.ts"].includes(file));
+    assert.deepEqual(around, [], `${route} loads ${around.join(", ")} itself; the brain's calls and their prompts stay in src/harness/brain.ts`);
+  }
+});
 
 test("the screens load no SDK, no model call, nothing from Node, the CLI or the eval", () => {
   // A page is sent to the browser with everything it loads. A key, or code that expects one, must not be among it.

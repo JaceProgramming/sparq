@@ -18,6 +18,7 @@
       "Bash(npm run eval:judge-check *)",
       "Bash(npm run doctor *)",
       "Bash(npm run voice:sample *)",
+      "Bash(npm run web:live *)",
       "Bash(node *voice-sample.ts*)",
       "Bash(node src/cli/doctor.ts *)",
       "Bash(node *spar.ts*)",
