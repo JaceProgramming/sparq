@@ -47,6 +47,16 @@ export interface HarnessConfig {
 
 export const BRAIN_MODEL = "gemini-3.5-flash-lite";
 
+/**
+ * The voice (docs/DECISIONS.md D-010). Speech is read with a text-to-speech
+ * model, which reads the text it is given and nothing else, and heard with a
+ * live transcription model that writes down what was said as it was said.
+ * Which of the two speech models is used is chosen by ear (voice:sample).
+ */
+export const SPEAK_MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"] as const;
+export type SpeakModel = (typeof SPEAK_MODELS)[number];
+export const TRANSCRIBE_MODEL = "gemini-3.5-transcribe-live";
+
 export function defaultConfig(overrides: Partial<HarnessConfig> = {}): HarnessConfig {
   return {
     observer: { model: BRAIN_MODEL, thinking: "minimal", maxTokens: 1024, timeoutMs: 30_000 },

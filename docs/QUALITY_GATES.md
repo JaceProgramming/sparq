@@ -48,6 +48,7 @@ node --test --test-name-pattern="stuck" test/reducer.test.ts
 | `npm run eval:pilot` | 대화 3개로 실제 비용과 지연을 잰다 | 대화 3개 |
 | `npm run eval` | 전체 기준선 | 대화 15개 |
 | `npm run spar` | 사람이 직접 한 세션 | 세션 1개 |
+| `npm run voice:sample` | 읽기 모델 둘과 목소리 넷으로 시험관의 문장 셋을 읽혀 들어 보고, 첫 소리까지의 시간을 잰다. 고정 문장만 보낸다 | 읽기 호출 24회 |
 
 `npm run eval:summary`와 `npm run eval:report`는 이미 있는 결과를 읽기만 하므로 무료다.
 

@@ -17,9 +17,9 @@
 // (words), and the words are then read for a program that starts a paid run.
 
 /** The npm scripts that call the real API. eval:selftest, eval:summary and eval:report are free. */
-const PAID_SCRIPTS = new Set(["spar", "eval", "eval:pilot", "eval:judge-check"]);
+const PAID_SCRIPTS = new Set(["spar", "eval", "eval:pilot", "eval:judge-check", "voice:sample"]);
 /** The files that call the real API when they are run. */
-const PAID_ENTRIES = ["spar.ts", "judge-check.ts"];
+const PAID_ENTRIES = ["spar.ts", "judge-check.ts", "voice-sample.ts"];
 /** The eval runner. It calls the real API unless its one model is an offline stand-in. */
 const RUNNER = "run-eval.mjs";
 

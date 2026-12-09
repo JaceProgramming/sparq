@@ -36,7 +36,7 @@ interface Decide {
 const decide = (await import(pathToFileURL(join(root, ".claude/hooks/decide.mjs")).href)) as Decide;
 const packageScripts = (JSON.parse(read("package.json")) as { scripts: Record<string, string> }).scripts;
 /** npm scripts that call the real API: the ones that run an entry point that does. */
-const paid = (name: string) => /src\/cli\/spar\.ts|eval\/judge-check\.ts|eval\/run-eval\.mjs/.test(packageScripts[name] ?? "");
+const paid = (name: string) => /src\/cli\/spar\.ts|src\/cli\/voice-sample\.ts|eval\/judge-check\.ts|eval\/run-eval\.mjs/.test(packageScripts[name] ?? "");
 
 test("the decisions are pure: decide.mjs imports nothing and touches nothing", () => {
   const source = read(".claude/hooks/decide.mjs")
@@ -199,6 +199,8 @@ const GATED: [command: string, why: keyof typeof REASON][] = [
   ["if npm run eval; then echo ok; fi", "script"],
   // The entry points, run directly.
   ['node src/cli/spar.ts "x"', "entry"],
+  ["node src/cli/voice-sample.ts /tmp/voices", "entry"],
+  ["npm run voice:sample -- /tmp/voices", "script"],
   ["cd src/cli && node spar.ts", "entry"],
   ["npx tsx src/cli/spar.ts", "entry"],
   ["node eval/judge-check.ts", "entry"],
@@ -292,7 +294,7 @@ test("the guard's known false alarms and blind spots are the ones the guide list
 test("the Bash guard stops every paid run and every approval, and says which it is", () => {
   assert.deepEqual(
     Object.keys(packageScripts).filter(paid).sort(),
-    ["eval", "eval:judge-check", "eval:pilot", "spar"],
+    ["eval", "eval:judge-check", "eval:pilot", "spar", "voice:sample"],
     "the set of paid scripts changed: update decide.mjs, .claude/settings.json and docs/QUALITY_GATES.md section 2",
   );
   for (const [command, why] of GATED) {

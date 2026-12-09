@@ -93,6 +93,7 @@ npm run eval:judge-check  # 판정 모델 점검
 npm run eval:pilot        # 대화 3개
 npm run eval              # 전체 기준선
 npm run spar              # 실제 세션
+npm run voice:sample      # 읽기 모델과 목소리 견본, 첫 소리까지의 시간
 ```
 
 ## 완료의 정의

@@ -171,3 +171,40 @@ export async function completeStructured<S extends z.ZodType>(req: Request & { s
   });
   return structuredResult(replyOf(response, req.role.model), jsonFormat(req.schema), performance.now() - started);
 }
+
+/** What one spoken line came back as: raw 16-bit mono PCM at `sampleRate`, and how long it took. */
+export interface Speech {
+  model: string;
+  pcm: Buffer;
+  sampleRate: number;
+  /** From sending the line to the first audio arriving: what a learner waits before hearing the examiner. */
+  firstAudioMs: number;
+  totalMs: number;
+}
+
+export const SPEECH_SAMPLE_RATE = 24_000;
+
+/**
+ * Read `text` aloud with a text-to-speech model, streamed. The model reads the
+ * text as a verbatim transcript, so the words spoken are the words given
+ * (docs/DECISIONS.md D-005, D-010). No style is sent: the voice reads flat.
+ */
+export async function speak(text: string, model: string, voice: string): Promise<Speech> {
+  const started = performance.now();
+  const stream = await client().interactions.create({
+    model,
+    input: text,
+    response_format: { type: "audio", mime_type: "audio/l16", sample_rate: SPEECH_SAMPLE_RATE },
+    generation_config: { speech_config: [{ voice }] },
+    stream: true,
+  });
+  const chunks: Buffer[] = [];
+  let firstAudioMs: number | null = null;
+  for await (const event of stream) {
+    if (event.event_type !== "step.delta" || event.delta.type !== "audio" || !event.delta.data) continue;
+    firstAudioMs ??= performance.now() - started;
+    chunks.push(Buffer.from(event.delta.data, "base64"));
+  }
+  if (firstAudioMs === null) throw new LlmFailure("empty", `${model} returned no audio`, model, undefined);
+  return { model, pcm: Buffer.concat(chunks), sampleRate: SPEECH_SAMPLE_RATE, firstAudioMs, totalMs: performance.now() - started };
+}

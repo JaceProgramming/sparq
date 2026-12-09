@@ -13,6 +13,7 @@
   "scripts": {
     "spar": "node src/cli/spar.ts",
     "doctor": "node src/cli/doctor.ts",
+    "voice:sample": "node src/cli/voice-sample.ts",
     "test": "node --import ./scripts/offline.mjs --test \"test/*.test.ts\"",
     "typecheck": "tsc --noEmit && tsc --noEmit -p web/tsconfig.check.json",
     "verify:harness": "node --import ./scripts/offline.mjs --test scripts/verify-harness.ts scripts/verify-hooks.ts",
