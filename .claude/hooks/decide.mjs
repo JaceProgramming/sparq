@@ -266,6 +266,25 @@ function valuesOf(texts, name) {
   return out;
 }
 
+/**
+ * True when a program that sets variables turns the live switch on: with a
+ * value, or by exporting the name alone, which hands on whatever the switch was
+ * set to before. Taking the switch or its export away (`env -u`, `export -n`,
+ * `typeset +x`) does not.
+ */
+function setsSwitch(program, args) {
+  if (!SETTERS.has(program)) return false;
+  if (args.some((word) => SWITCHED_ON.test(word))) return true;
+  if (!args.includes(LIVE_SWITCH)) return false;
+  const flags = args.filter((word) => /^[-+]/.test(word));
+  if (program === "export") return !flags.some((flag) => /^-\w*n/.test(flag));
+  if (program === "declare" || program === "typeset") return flags.some((flag) => /^-\w*x/.test(flag));
+  return false;
+}
+
+/** The words npm takes for running a script: run and its aliases. */
+const RUN_WORDS = new Set(["run", "run-script", "rum", "urn"]);
+
 /** True when the words after a package manager name one of the paid scripts. */
 function runsPaidScript(manager, rest) {
   const plain = [];
@@ -273,7 +292,7 @@ function runsPaidScript(manager, rest) {
     if (VALUE_FLAGS.has(rest[k])) k++;
     else if (!rest[k].startsWith("-")) plain.push(rest[k]);
   }
-  const run = plain.findIndex((word) => word === "run" || word === "run-script");
+  const run = plain.findIndex((word) => RUN_WORDS.has(word));
   // npm runs a script only after "run". pnpm, yarn and bun also run one by its bare name.
   const script = run >= 0 ? plain[run + 1] : manager === "npm" ? undefined : plain[0];
   return PAID_SCRIPTS.has(script ?? "");
@@ -292,9 +311,9 @@ function inspect(piece) {
   const reasons = new Set();
   const nested = [];
   // The live switch turned on for one command, for the commands after it, or as a variable of the shell.
-  // Exporting it by name alone hands on whatever it was set to before.
-  const turnsOn = (word) => word === LIVE_SWITCH || SWITCHED_ON.test(word);
-  if (leading.some(turnsOn) || (SETTERS.has(base(all[0] ?? "")) && all.slice(1).some(turnsOn))) reasons.add("live");
+  if (leading.some((word) => SWITCHED_ON.test(word)) || setsSwitch(base(all[0] ?? ""), all.slice(1))) reasons.add("live");
+  // The live server's address handed to the command in a variable set in front of it.
+  if (leading.some((word) => word.includes(`:${LIVE_PORT}`))) reasons.add("live");
   if (all.length === 0 || DATA.has(base(all[0]))) return { reasons, nested };
   for (let i = 0; i < all.length; i++) {
     const program = base(all[i]);
@@ -352,7 +371,7 @@ function inspect(piece) {
     // Any program sent to the live server: an HTTP client, code given to node or python, the screenshot script.
     if (rest.some((word) => word.includes(`:${LIVE_PORT}`))) reasons.add("live");
     // The live switch behind a wrapper (timeout, nohup, time, env), for the program that follows it.
-    if (SWITCHED_ON.test(all[i]) || (SETTERS.has(program) && rest.some(turnsOn))) reasons.add("live");
+    if (SWITCHED_ON.test(all[i]) || setsSwitch(program, rest)) reasons.add("live");
   }
   return { reasons, nested };
 }

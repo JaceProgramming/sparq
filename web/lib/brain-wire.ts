@@ -97,7 +97,8 @@ export function failureReply(error: unknown): { status: number; body: Extract<Br
  * was started to call the model. `brain` makes the brain when a call first
  * needs it, so a brain that cannot be made fails the way a call does. `log`
  * gets one line for each call: the model, the tokens and the time, or how the
- * call failed. Never the learner's words.
+ * call failed, with the tokens a reply that could not be used still cost.
+ * Never the learner's words.
  */
 export async function answerCall(request: Request, brain: () => Brain, log: (line: string) => void): Promise<Response> {
   const reply = (body: BrainReply, status = 200) => Response.json(body, { status });
@@ -112,8 +113,8 @@ export async function answerCall(request: Request, brain: () => Brain, log: (lin
   const asked = readRequest(body);
   if (typeof asked === "string") return reply({ ok: false, error: { retryable: false, message: asked } }, 400);
 
-  const cost = ({ model, usage, latencyMs }: CallMeta) =>
-    `[brain] ${asked.call} ${model} in ${usage.input_tokens + usage.cache_read_input_tokens} out ${usage.output_tokens} ${Math.round(latencyMs)} ms`;
+  const tokens = (usage: Usage) => `in ${usage.input_tokens + usage.cache_read_input_tokens} out ${usage.output_tokens}`;
+  const cost = ({ model, usage, latencyMs }: CallMeta) => `[brain] ${asked.call} ${model} ${tokens(usage)} ${Math.round(latencyMs)} ms`;
   try {
     if (asked.call === "observe") {
       const result = await brain().observe(asked.input);
@@ -125,7 +126,10 @@ export async function answerCall(request: Request, brain: () => Brain, log: (lin
     return reply({ ok: true, call: "write", result });
   } catch (error) {
     const { status, body: failed } = failureReply(error);
-    if ("llm" in failed) log(`[brain] ${asked.call} ${failed.llm.model ?? "unknown model"} ${failed.llm.failure_class}`);
+    if ("llm" in failed) {
+      const { model, failure_class, usage } = failed.llm;
+      log(`[brain] ${asked.call} ${model ?? "unknown model"} ${failure_class}${usage ? ` ${tokens(usage)}` : ""}`);
+    }
     else {
       const name = error instanceof Error ? error.name : typeof error;
       const again = failed.error.retryable ? ", can be sent again" : "";

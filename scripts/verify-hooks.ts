@@ -75,6 +75,10 @@ const FREE = [
   "SPARQ_LIVE=0 npm run dev --workspace web -- --port 3411",
   "export SPARQ_LIVE=0",
   "env SPARQ_LIVE= npx next dev",
+  // Taking the switch or its export away.
+  "env -u SPARQ_LIVE npm run dev --workspace web",
+  "export -n SPARQ_LIVE",
+  "typeset +x SPARQ_LIVE",
   'git commit -m "web: the brain route refuses other sites on 127.0.0.1:3100"',
   'node --test --test-name-pattern="harness_sha" scripts/verify-hooks.ts',
   "node eval/selftest.ts",
@@ -228,13 +232,20 @@ const GATED: [command: string, why: keyof typeof REASON][] = [
   ["timeout 900 env SPARQ_LIVE=1 npm run dev --workspace web", "live"],
   ["nohup env SPARQ_LIVE=1 npm run dev --workspace web", "live"],
   ["time SPARQ_LIVE=1 npx next dev", "live"],
-  ["export SPARQ_LIVE", "live"],
-  ["export SPARQ_LIVE=1 && npm run web:dev", "live"],
-  ["env SPARQ_LIVE=1 npm run web:dev", "live"],
-  ["SPARQ_LIVE=1; export SPARQ_LIVE; npm run web:dev", "live"],
+  ["export SPARQ_LIVE=1 && npm run dev --workspace web", "live"],
+  ["env SPARQ_LIVE=1 npm run dev --workspace web", "live"],
+  ["SPARQ_LIVE=1; export SPARQ_LIVE; npm run dev --workspace web", "live"],
   ["declare -x SPARQ_LIVE=1", "live"],
+  // Exporting the switch by name hands on whatever it was set to before.
+  ["export SPARQ_LIVE", "live"],
+  ["declare -x SPARQ_LIVE", "live"],
+  ["typeset -x SPARQ_LIVE", "live"],
+  // npm's other words for run.
+  ["npm rum web:live", "script"],
+  ["npm urn eval", "script"],
   // Anything sent to the live server: the screenshot script driving a round, code given to node or python.
   ["node scripts/shoot.mjs /tmp/steps.json --out /tmp/shots --base http://127.0.0.1:3100", "live"],
+  ['BASE=http://127.0.0.1:3100 node scripts/shoot.mjs /tmp/steps.json --out /tmp/shots --base "$BASE"', "live"],
   ["node -e \"await fetch('http://127.0.0.1:3100/api/brain', { method: 'POST', body: '{}' })\"", "live"],
   ["python3 -c \"import urllib.request; urllib.request.urlopen('http://localhost:3100/api/brain', b'{}')\"", "live"],
   ["cd src/cli && node spar.ts", "entry"],
@@ -302,6 +313,8 @@ const STOPPED_NEEDLESSLY: [command: string, why: keyof typeof REASON][] = [
   ["SPARQ_LIVE=true npm run dev --workspace web", "live"],
   // The brain's path on the free server, which refuses it.
   ["curl -X POST http://localhost:3000/api/brain -d '{}'", "api"],
+  // A search behind a program that is not a reader, for text that turns the switch on.
+  ["find web -name '*.ts' -exec grep -l SPARQ_LIVE=1 {} +", "live"],
 ];
 
 /** Commands that would start a paid run or change the approval, and that the guard does not see. Also in section 6. */
@@ -321,8 +334,11 @@ const NOT_SEEN = [
   // The live switch written into a file Next reads, then a server started without npm run web:dev
   // (which turns the switch off whatever the file says).
   "echo SPARQ_LIVE=1 >> web/.env.local && cd web && npx next dev",
-  // The live server's address kept in a variable. scripts/shoot.mjs refuses that port itself.
+  // The live server's address kept in a variable for a later command. scripts/shoot.mjs refuses that port itself.
   'BASE=http://127.0.0.1:3100; node scripts/shoot.mjs /tmp/steps.json --out /tmp/shots --base "$BASE"',
+  // A script runner other than npm, pnpm, yarn and bun, handed a paid script by name.
+  "npx npm-run-all web:live",
+  'npx concurrently "npm:web:live"',
 ];
 
 test("the Bash guard has nothing to say about free commands", () => {
@@ -363,10 +379,19 @@ test("the guard watches the port the live server listens on, and the free server
   // A web/.env file that sets the switch does not reach a variable that is already set.
   assert.match(packageScripts["web:dev"] ?? "", /^SPARQ_LIVE=0 /, "web:dev has to turn the live switch off, or a .env file could turn it on");
   // The screenshot script refuses a live page by the mark the screens write on it, whatever the address.
-  const layout = readFileSync(join(root, "web/app/layout.tsx"), "utf8");
-  const shoot = readFileSync(join(root, "scripts/shoot.mjs"), "utf8");
-  assert.match(layout, /<html[^>]*\sdata-examiner=\{thisServersExaminer\(\)\}/, "the screens no longer mark which examiner the server has; scripts/shoot.mjs reads that mark");
-  assert.match(shoot, /dataset\.examiner\b[^\n]*\)\) === "live"/, "scripts/shoot.mjs no longer refuses a page marked live");
+  // Comments are dropped first, so a mark or a refusal that was commented out does not count.
+  const uncommented = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1");
+  const marks = /<html[^>]*\sdata-examiner=\{thisServersExaminer\(\)\}/;
+  const refuses = /dataset\.examiner\b[^\n]*\)\) === "live"/;
+  // The reading itself, on made-up lines: commented out, and in use.
+  assert.doesNotMatch(uncommented(`// if ((await evaluate("document.documentElement.dataset.examiner ?? ''")) === "live") {`), refuses);
+  assert.match(uncommented(`if ((await evaluate("document.documentElement.dataset.examiner ?? ''")) === "live") { // stop here`), refuses);
+  assert.doesNotMatch(uncommented(`{/* <html lang="en" data-examiner={thisServersExaminer()}> */}`), marks);
+  assert.match(uncommented(`<html lang="en" data-examiner={thisServersExaminer()}>`), marks);
+  const layout = uncommented(readFileSync(join(root, "web/app/layout.tsx"), "utf8"));
+  const shoot = uncommented(readFileSync(join(root, "scripts/shoot.mjs"), "utf8"));
+  assert.match(layout, marks, "the screens no longer mark which examiner the server has; scripts/shoot.mjs reads that mark");
+  assert.match(shoot, refuses, "scripts/shoot.mjs no longer refuses a page marked live");
 });
 
 test("the Bash guard asks where the owner can answer and refuses where nobody would", () => {

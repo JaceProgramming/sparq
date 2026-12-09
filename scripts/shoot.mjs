@@ -105,18 +105,26 @@ let size = [1365, 900];
 const setSize = (width, height) => send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 });
 await setSize(...size);
 
+/**
+ * Whatever its address, a page whose server has the model as the examiner is not driven or pictured from here:
+ * each turn would cost. Looked at before every step, so a page reached by a click or an eval step counts too.
+ */
+const refuseLive = async () => {
+  if ((await evaluate("document.documentElement.dataset.examiner ?? ''")) === "live") {
+    throw new Error(`${await evaluate("location.origin")} has the model as the examiner (npm run web:live). Take pictures on the free server: npm run web:dev`);
+  }
+};
+
 try {
   for (const [op, a, b] of steps) {
+    await refuseLive();
     if (op === "size") {
       size = [a, b];
       await setSize(a, b);
     } else if (op === "goto") {
       await send("Page.navigate", { url: base + a });
       await sleep(b ?? 1500);
-      // Whatever its address, a server with the model as the examiner is not driven from here: each turn would cost.
-      if ((await evaluate("document.documentElement.dataset.examiner ?? ''")) === "live") {
-        throw new Error(`${base} has the model as the examiner (npm run web:live). Take pictures on the free server: npm run web:dev`);
-      }
+      await refuseLive();
     } else if (op === "wait") {
       await sleep(a);
     } else if (op === "click") {

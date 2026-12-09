@@ -199,6 +199,9 @@ test("the live route answers each call with its result or its failure, and print
   assert.equal(refused.status, 200);
   assert.equal(!refused.reply.ok && "llm" in refused.reply && refused.reply.llm.failure_class, "refusal");
   assert.deepEqual(refused.lines, ["[brain] observe gemini-test refusal"]);
+  // A reply cut off at the output limit was still paid for, and its tokens are counted with the rest.
+  const cut = await answer(write, () => brainThat(() => new LlmFailure("truncated", "cut off", "gemini-test", { ...meta.usage, output_tokens: 1024 })));
+  assert.deepEqual(cut.lines, ["[brain] write gemini-test truncated in 200 out 1024"]);
 
   const busy = await answer(write, () => brainThat((call) => (call === "write" ? apiError(429, "Resource exhausted") : undefined)));
   assert.equal(busy.status, 502);

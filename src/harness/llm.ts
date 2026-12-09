@@ -217,10 +217,11 @@ export async function speak(text: string, model: string, voice: string): Promise
 
 /**
  * The statuses an interaction ends with when it did not read the whole line.
- * `requires_continuation` is not one: the SDK carries on with the next part of
- * the same reading by itself, and passes that status on along the way.
+ * `requires_continuation` is one only at the end of the stream: along the way
+ * the SDK passes it on and carries on with the next part of the same reading.
  */
 const UNFINISHED = new Set(["failed", "cancelled", "incomplete", "budget_exceeded"]);
+const TO_BE_CONTINUED = "requires_continuation";
 
 /**
  * The audio of a streamed reading. A stream that says it ended unfinished
@@ -229,9 +230,11 @@ const UNFINISHED = new Set(["failed", "cancelled", "incomplete", "budget_exceede
  * that passed the guards (docs/DECISIONS.md D-005). An error event is the API's
  * error, not the model's answer (docs/HARNESS_SPEC.md section 8), so it is
  * thrown as an Error with the API's code. Whether it is worth sending again is
- * for the voice layer to decide. A stream that simply stops is not caught;
- * `ended` records how each stream ended, so a sample run shows what the API
- * sends. Exported for its tests.
+ * for the voice layer to decide. The last completed event decides: a reading
+ * that still needed continuing when the stream closed, because the SDK did not
+ * carry it on, is unfinished too. A stream that stops with no completed event
+ * is not caught; `ended` records how each stream ended, so a sample run shows
+ * what the API sends. Exported for its tests.
  */
 export async function collectSpeech(
   events: AsyncIterable<Interactions.InteractionSSEEvent>,
@@ -257,6 +260,7 @@ export async function collectSpeech(
     firstAudioMs ??= now() - started;
     chunks.push(Buffer.from(event.delta.data, "base64"));
   }
+  if (ended === TO_BE_CONTINUED) throw failure(`ended ${ended}`);
   if (firstAudioMs === null) throw failure("returned no audio");
   return { model, pcm: Buffer.concat(chunks), sampleRate: SPEECH_SAMPLE_RATE, firstAudioMs, totalMs: now() - started, ended };
 }

@@ -63,7 +63,8 @@ eval/ , test/  ─────────────────────�
   화면이 브라우저에서 같은 세션 로직을 돌리기 때문이다. 그래서 `LlmFailure`는 `llm.ts`가 아니라
   `src/harness/failure.ts`에 있고, `engine.ts`는 `Brain`을 인자로 받을 뿐 `brain.ts`를 불러오지 않는다.
 - 화면(`web/app`, `web/components`, `web/lib`, 서버 경로인 `web/app/api/`는 빼고)은 코어에서 세션(`engine.ts`),
-  기록(`record.ts`, `stats.ts`), 고정 문장(`guards.ts`), 실패의 종류(`failure.ts`), 설정과 타입만 불러온다.
+  기록(`record.ts`, `stats.ts`), 고정 문장(`guards.ts`), 관측의 모양(`observation.ts`), 실패의 종류(`failure.ts`),
+  설정과 타입만 불러온다.
   SDK, `llm.ts`, `brain.ts`, Node의 모듈, `src/cli`, `eval/`은 다른 모듈을 거쳐서도 불러오지 않는다. 페이지가
   불러오는 것은 전부 브라우저로 가기 때문이다.
   두뇌 자리에는 `web/lib/standin-brain.ts`나, 서버가 모델을 부르도록 켜졌을 때 `web/lib/remote-brain.ts`가 선다.
@@ -192,7 +193,9 @@ src/store/     Store 구현. 화면의 저장은 `web/lib/rounds.ts`에 있다(D
 - `speak()`는 흘려 받은 소리를 모아 한 덩어리로 돌려준다(`collectSpeech`). 읽기가 끝나지 않은 채 끝났다고
   알린 스트림(`failed`, `cancelled`, `incomplete`, `budget_exceeded`)은 받은 소리가 있어도 통째로
   `LlmFailure`(`truncated`, 소리가 하나도 없었으면 `empty`)가 된다. 줄의 일부만 말하지 않기 위해서다(D-005).
-  `requires_continuation`은 SDK가 같은 읽기를 스스로 이어 받으므로 끝으로 보지 않는다. 스트림의 오류 사건은
-  모델의 응답이 아니라 API의 오류이므로 [HARNESS_SPEC.md](HARNESS_SPEC.md) 8절처럼 오류 그대로 던진다. 끝을
-  알리지 않고 멈춘 스트림은 잡지 않고, 마지막 상태를 `ended`에 남겨 `npm run voice:sample`이 출력한다.
+  `requires_continuation`은 도중에는 끝이 아니다. SDK가 같은 읽기를 스스로 이어 받는다. 스트림이 닫힐 때의 마지막
+  상태가 그것이면 SDK가 잇지 못한 것이므로 끝나지 않은 읽기로 실패한다. 스트림의 오류 사건은 모델의 응답이 아니라
+  API의 오류이므로 [HARNESS_SPEC.md](HARNESS_SPEC.md) 8절처럼 오류 그대로 던진다. `failed`와 `cancelled`를 다시
+  보낼 만한 오류로 볼지, 스트림의 오류를 다시 보낼지는 음성 계층을 만들 때 실제 API가 보내는 것을 보고 정한다(미정).
+  끝을 알리지 않고 멈춘 스트림은 잡지 않고, 마지막 상태를 `ended`에 남겨 `npm run voice:sample`이 출력한다.
   실제 API가 끝에 무엇을 보내는지는 미측정이다.

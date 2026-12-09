@@ -144,6 +144,14 @@ test("a reading the SDK carries on by itself is kept whole", async () => {
   assert.equal(speech.ended, "completed");
 });
 
+test("a reading still waiting to be continued when the stream closes fails whole", async () => {
+  // The SDK closes the stream without an error when it cannot carry the reading on.
+  await assert.rejects(
+    collectSpeech(streamed(audio([1, 2]), ended("requires_continuation")), "tts-model", 0, ticking()),
+    (error: unknown) => error instanceof LlmFailure && error.failure_class === "truncated",
+  );
+});
+
 test("an error event is the API's error, not the model's answer", async () => {
   const error = { event_type: "error", error: { code: "unavailable", message: "stream broke" } } as SpeechEvent;
   await assert.rejects(
