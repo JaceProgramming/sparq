@@ -51,8 +51,11 @@ const rows: { model: string; voice: string; line: number; file: string | null; n
 
 console.log(`${SPEAK_MODELS.length} models x ${VOICES.length} voices x ${LINES.length} lines = ${SPEAK_MODELS.length * VOICES.length * LINES.length} calls`);
 for (const model of SPEAK_MODELS) {
+  // A model the API does not know fails every call the same way; once is enough.
+  let unknown = false;
   for (const voice of VOICES) {
     for (const [index, line] of LINES.entries()) {
+      if (unknown) continue;
       const file = `${model}__${voice}__${index + 1}.wav`;
       try {
         const speech = await speak(line, model, voice);
@@ -69,6 +72,10 @@ for (const model of SPEAK_MODELS) {
         }
         rows.push({ model, voice, line: index + 1, file: null, note });
         console.log(`fail  ${file}  ${note}`);
+        if (/\b404\b|not found/i.test(note)) {
+          unknown = true;
+          console.log(`skip  the rest of ${model}: the API does not know it`);
+        }
       }
     }
   }

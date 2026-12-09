@@ -184,6 +184,18 @@ export interface Speech {
 
 export const SPEECH_SAMPLE_RATE = 24_000;
 
+let speechShared: GoogleGenAI | undefined;
+
+/**
+ * The client for speech. The text-to-speech models are served on the v1beta
+ * API only, so this client asks for it; everything else about it is as
+ * `client()`: the SDK finds the key, and Vertex AI is off.
+ */
+function speechClient(): GoogleGenAI {
+  speechShared ??= new GoogleGenAI({ vertexai: false, apiVersion: "v1beta" });
+  return speechShared;
+}
+
 /**
  * Read `text` aloud with a text-to-speech model, streamed. The model reads the
  * text as a verbatim transcript, so the words spoken are the words given
@@ -191,7 +203,7 @@ export const SPEECH_SAMPLE_RATE = 24_000;
  */
 export async function speak(text: string, model: string, voice: string): Promise<Speech> {
   const started = performance.now();
-  const stream = await client().interactions.create({
+  const stream = await speechClient().interactions.create({
     model,
     input: text,
     response_format: { type: "audio", mime_type: "audio/l16", sample_rate: SPEECH_SAMPLE_RATE },

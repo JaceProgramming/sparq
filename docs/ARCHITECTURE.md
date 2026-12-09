@@ -165,3 +165,4 @@ src/store/     Store 구현. 화면의 저장은 `web/lib/rounds.ts`에 있다(D
   `web/package.json`에 있고 루트의 것이 아니다(D-011). 화면은 코어를 빌드된 패키지가 아니라 소스로
   불러오고, 그래서 Next의 작업 디렉터리 뿌리를 저장소 맨 위로 잡는다(`web/next.config.ts`).
 - 자격 증명은 SDK가 찾는다(`client()`는 인자 없이 만든다). 코드가 키를 읽거나 넘기지 않는다.
+  읽기 모델은 v1beta API에만 있어서 `speak()`는 API 버전만 다른 클라이언트를 따로 둔다. 키는 이쪽도 SDK가 찾는다.
