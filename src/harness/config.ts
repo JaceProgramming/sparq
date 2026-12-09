@@ -51,11 +51,16 @@ export const BRAIN_MODEL = "gemini-3.5-flash-lite";
  * The voice (docs/DECISIONS.md D-010). Speech is read with a text-to-speech
  * model, which reads the text it is given and nothing else, and heard with a
  * live transcription model that writes down what was said as it was said.
- * Which of the two speech models is used is chosen by ear (voice:sample).
+ * The two speech models were compared by ear with the voice sample.
  */
 export const SPEAK_MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"] as const;
 export type SpeakModel = (typeof SPEAK_MODELS)[number];
+/** The owner chose it by ear: no difference heard, a little faster, two thirds of the price (D-010). */
+export const SPEAK_MODEL: SpeakModel = "gemini-3.8-flash-lite-tts";
 export const TRANSCRIBE_MODEL = "gemini-3.5-transcribe-live";
+/** The examiner's voices a learner can choose from, the default first (D-010). */
+export const EXAMINER_VOICES = ["Iapetus", "Schedar", "Kore"] as const;
+export type ExaminerVoice = (typeof EXAMINER_VOICES)[number];
 
 export function defaultConfig(overrides: Partial<HarnessConfig> = {}): HarnessConfig {
   return {
