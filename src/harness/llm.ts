@@ -1,6 +1,15 @@
-import { type GenerateContentConfig, type GenerateContentResponse, GoogleGenAI, type Interactions, ThinkingLevel } from "@google/genai";
+import {
+  AudioTranscriptionConfigMode,
+  type CreateAuthTokenParameters,
+  type GenerateContentConfig,
+  type GenerateContentResponse,
+  GoogleGenAI,
+  type Interactions,
+  Modality,
+  ThinkingLevel,
+} from "@google/genai";
 import { z } from "zod";
-import type { RoleModel, Thinking } from "./config.ts";
+import { LIVE_API_VERSION, type RoleModel, TRANSCRIBE_LANGUAGES, TRANSCRIBE_MODE, type Thinking } from "./config.ts";
 import { LlmFailure } from "./failure.ts";
 import type { CallMeta, Usage } from "./types.ts";
 
@@ -233,8 +242,9 @@ const TO_BE_CONTINUED = "requires_continuation";
  * for the voice layer to decide. The last completed event decides: a reading
  * that still needed continuing when the stream closed, because the SDK did not
  * carry it on, is unfinished too. A stream that stops with no completed event
- * is not caught; `ended` records how each stream ended, so a sample run shows
- * what the API sends. Exported for its tests.
+ * is not caught here: `ended` records how each stream ended, so a sample run
+ * shows what the API sends, and the speech route refuses any reading that did
+ * not end `completed` (`answerSpeak` in web/lib/voice-wire.ts). Exported for its tests.
  */
 export async function collectSpeech(
   events: AsyncIterable<Interactions.InteractionSSEEvent>,
@@ -263,4 +273,60 @@ export async function collectSpeech(
   if (ended === TO_BE_CONTINUED) throw failure(`ended ${ended}`);
   if (firstAudioMs === null) throw failure("returned no audio");
   return { model, pcm: Buffer.concat(chunks), sampleRate: SPEECH_SAMPLE_RATE, firstAudioMs, totalMs: now() - started, ended };
+}
+
+/** A short-lived key that lets a browser open one live connection, and when it stops working. */
+export interface LiveKey {
+  name: string;
+  expiresAt: string;
+}
+
+/** How long a browser has to open its connection with a key, and how long the connection can then last. */
+export const LIVE_KEY_OPEN_MS = 60_000;
+/** One learner turn at most: the transcription model ends a connection after 10 minutes. */
+export const LIVE_KEY_LAST_MS = 11 * 60_000;
+
+/**
+ * What a short-lived key for hearing is asked for: one connection, opened
+ * within a minute, to the live transcription model with its settings locked.
+ * A key that leaks from the page cannot be used for any other model, any other
+ * setting, or a second connection. Exported for its tests.
+ */
+export function hearingKeyRequest(model: string, now: Date): CreateAuthTokenParameters {
+  return {
+    config: {
+      uses: 1,
+      newSessionExpireTime: new Date(now.getTime() + LIVE_KEY_OPEN_MS).toISOString(),
+      expireTime: new Date(now.getTime() + LIVE_KEY_LAST_MS).toISOString(),
+      liveConnectConstraints: {
+        model,
+        config: {
+          responseModalities: [Modality.TEXT],
+          inputAudioTranscription: { languageCodes: [...TRANSCRIBE_LANGUAGES], mode: AudioTranscriptionConfigMode[TRANSCRIBE_MODE] },
+        },
+      },
+    },
+  };
+}
+
+let liveShared: GoogleGenAI | undefined;
+
+/** The client that makes keys for live connections. The SDK finds the owner's key, as for `client()`. */
+function liveClient(): GoogleGenAI {
+  liveShared ??= new GoogleGenAI({ vertexai: false, apiVersion: LIVE_API_VERSION });
+  return liveShared;
+}
+
+/**
+ * A short-lived key for one live transcription connection (docs/DECISIONS.md
+ * D-026). The browser connects with it directly, so the owner's own key never
+ * leaves the server. Making a key calls no model; whether it is billed was not
+ * checked. What is heard on the connection is billed.
+ */
+export async function liveKey(model: string): Promise<LiveKey> {
+  const now = new Date();
+  const request = hearingKeyRequest(model, now);
+  const token = await liveClient().authTokens.create(request);
+  if (!token.name) throw new Error(`${model}: the API made no key`);
+  return { name: token.name, expiresAt: request.config?.expireTime ?? "" };
 }

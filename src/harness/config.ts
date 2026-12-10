@@ -58,6 +58,21 @@ export type SpeakModel = (typeof SPEAK_MODELS)[number];
 /** The owner chose it by ear: no difference heard, a little faster, two thirds of the price (D-010). */
 export const SPEAK_MODEL: SpeakModel = "gemini-3.8-flash-lite-tts";
 export const TRANSCRIBE_MODEL = "gemini-3.5-transcribe-live";
+/**
+ * How the learner is heard. VERBATIM keeps fillers and false starts: the
+ * report counts them, and a transcript cleaned up by the engine would put
+ * words in the learner's mouth (D-010). The language is a hint, so that
+ * accented English is written as English and not as another language.
+ */
+export const TRANSCRIBE_MODE = "VERBATIM";
+export const TRANSCRIBE_LANGUAGES = ["en-US"];
+/**
+ * The API version the live connection and its short-lived key go through. The
+ * Gemini docs (2026-12-10) give v1beta for both; the SDK's own comments still
+ * say v1alpha. If the first live run fails to make a key or to connect, this
+ * is the first thing to try.
+ */
+export const LIVE_API_VERSION = "v1beta";
 /** The examiner's voices a learner can choose from, the default first (D-010). */
 export const EXAMINER_VOICES = ["Iapetus", "Schedar", "Kore"] as const;
 export type ExaminerVoice = (typeof EXAMINER_VOICES)[number];

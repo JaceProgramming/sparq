@@ -14,7 +14,12 @@ export const CONNECT_MS = 900;
 const MS_PER_WORD = 320;
 const SHORTEST_LINE_MS = 1200;
 
-/** How long the stand-in "speaks" a line: a steady pace, and never so short that the state cannot be seen. */
+/**
+ * How long a line takes to say at a steady pace, and never so short that the
+ * state cannot be seen: how long the stand-in "speaks" it, and the reading
+ * time a turn gets on top of its silence allowance when the real voice could
+ * not play its line (`silenceAllowance` in ./hearing.ts).
+ */
 export function speakingMs(line: string): number {
   const words = line.trim().split(/\s+/).filter(Boolean).length;
   return Math.max(SHORTEST_LINE_MS, words * MS_PER_WORD);

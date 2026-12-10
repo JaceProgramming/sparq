@@ -46,11 +46,15 @@ export function Row({
   );
 }
 
-/** The system speaking: a yellow strip with what happened, what is kept and what can be done. */
-export function Notice({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
+/**
+ * The system speaking: a yellow strip with what happened, what is kept and what can be done. It is a status
+ * region unless `live` is false: where the page already has a region that stays in place and says the same
+ * words, or moves focus to the strip's button, which carries the sentence as its group's name.
+ */
+export function Notice({ children, actions, live = true }: { children: ReactNode; actions?: ReactNode; live?: boolean }) {
   const said = useId();
   return (
-    <div className="strip" data-surface="notice" role="status">
+    <div className="strip" data-surface="notice" role={live ? "status" : undefined}>
       <p id={said}>{children}</p>
       {/* Focus may land on a button here before the sentence is read. The group carries the sentence as its name. */}
       {actions ? (

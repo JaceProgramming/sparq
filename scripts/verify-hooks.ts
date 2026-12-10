@@ -61,9 +61,11 @@ const FREE = [
   "npm run eval:summary | tail -20",
   "node --test test/reducer.test.ts",
   "node --test test/eval.test.ts",
-  // The free screens and a page of them; only the brain's route costs.
+  // The free screens and a page of them; only the brain's and the voice's routes cost.
   "curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/round",
   "grep -n api/brain web/lib/brain-wire.ts",
+  "grep -n api/voice web/lib/voice-wire.ts",
+  "ls web/app/api/voice/speak",
   "node scripts/shoot.mjs /tmp/steps.json --out /tmp/shots",
   "node scripts/shoot.mjs /tmp/steps.json --out /tmp/shots --base http://localhost:3000",
   // Reading about the live server, and seeing whether the owner has it up, is not reaching it.
@@ -226,6 +228,11 @@ const GATED: [command: string, why: keyof typeof REASON][] = [
   ['curl -X POST http://127.0.0.1:3100/api/brain -d "{}"', "api"],
   ['curl -X POST http://127.0.0.1:3100/api/brain -d "{}"', "live"],
   ["wget -qO- localhost:3100/api/brain", "api"],
+  // The voice's paths on the live server: a reading costs what the speech model charges, and a key opens a
+  // connection billed for what it hears.
+  ['curl -X POST http://127.0.0.1:3100/api/voice/speak -d "{}"', "api"],
+  ['curl -X POST "http://127.0.0.1:3100/api/voice/key" -d "{}"', "api"],
+  ["http POST localhost:3100/api/voice/speak text=Why voice=Kore", "api"],
   // Any server of the screens with the live switch on is a live one, however it is started.
   ["SPARQ_LIVE=1 npm run dev --workspace web", "live"],
   ["cd web && SPARQ_LIVE=1 npx next dev", "live"],
@@ -311,8 +318,10 @@ const STOPPED_NEEDLESSLY: [command: string, why: keyof typeof REASON][] = [
   ["SPARQ_LIVE=1 npm run web:dev", "live"],
   // The screens turn live only on 1; the guard takes any value but 0 or nothing as on.
   ["SPARQ_LIVE=true npm run dev --workspace web", "live"],
-  // The brain's path on the free server, which refuses it.
+  // The brain's and the voice's paths on the free server, which refuses them.
   ["curl -X POST http://localhost:3000/api/brain -d '{}'", "api"],
+  ["curl -X POST http://localhost:3000/api/voice/key -d '{}'", "api"],
+  ["wget -qO- localhost:3000/api/voice/speak", "api"],
   // A search behind a program that is not a reader, for text that turns the switch on.
   ["find web -name '*.ts' -exec grep -l SPARQ_LIVE=1 {} +", "live"],
 ];
@@ -609,6 +618,7 @@ test("a guard that cannot judge a call blocks what looks paid and lets the rest 
       "node src/cli/voice-sample.ts /tmp/voices",
       "cd web && SPARQ_LIVE=1 npx next dev",
       "curl -X POST http://127.0.0.1:3100/api/brain -d x",
+      "curl -X POST http://localhost:3000/api/voice/key -d x",
       "node scripts/shoot.mjs s.json --out o --base http://localhost:3100",
       "curl -s https://generativelanguage.googleapis.com/v1beta/models",
       "npm run-script eval",

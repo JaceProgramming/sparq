@@ -152,7 +152,7 @@ here-document와 here-string은 누가 읽느냐에 따라 다르게 본다.
 | 유료 진입점을 실행 | `node`, `bun`, `deno`, `tsx`, `ts-node`의 인자에 `spar.ts`, `judge-check.ts`, `voice-sample.ts`가 파일 이름으로 있을 때, 또는 그 파일을 명령 자체로 적었을 때. `node -e "import('./eval/judge-check.ts')"`와 `node --test eval/judge-check.ts`도 걸린다. `node --check`는 실행이 아니므로 통과한다 |
 | 대역이 아닌 모델로 러너 실행 | `run-eval.mjs`에 `--model mock-…`이 정확히 하나가 아닐 때. `--help`만 붙인 것은 통과한다 |
 | 대역의 결과를 프로젝트의 흐름에 쓰기 | 대역 모델인데 `--flow`가 절대 경로로 적은 `.claude` 밖의 디렉터리가 아닐 때. 대역의 줄이 실제 결과 사이에 섞이면 측정값으로 읽힌다 |
-| API를 직접 호출 | `curl`, `wget`, `http`, `https`, `xh`의 인자에 `generativelanguage.googleapis.com`(Gemini API)이나 `api.anthropic.com`, 또는 화면의 두뇌 경로 `/api/brain`(소유자의 `npm run web:live`가 떠 있으면 모델을 부른다). `ant` 뒤에 하위 명령이 올 때 |
+| API를 직접 호출 | `curl`, `wget`, `http`, `https`, `xh`의 인자에 `generativelanguage.googleapis.com`(Gemini API)이나 `api.anthropic.com`, 또는 화면의 두뇌 경로 `/api/brain`과 음성 경로 `/api/voice`(소유자의 `npm run web:live`가 떠 있으면 모델을 부르거나, 들은 만큼 과금되는 연결의 키를 내준다). `ant` 뒤에 하위 명령이 올 때 |
 | 실제 모델을 부르는 화면 서버 | `SPARQ_LIVE`를 0이나 빈 값이 아닌 값으로 정할 때: 명령 앞에서, `export`, `env`, `declare` 같은 프로그램으로, `timeout`이나 `nohup` 같은 감싸는 명령 뒤에서. 이름만 내보내는 것(`export SPARQ_LIVE`, `declare -x SPARQ_LIVE`)도 앞서 정한 값을 넘기므로 걸리고, 스위치나 그 내보내기를 거두는 것(`env -u`, `export -n`, `typeset +x`)은 걸리지 않는다. 스위치를 켜고 `web/`의 개발 서버를 띄우면 그 서버가 모델을 부른다. 명령 앞의 대입에 소유자의 서버 포트(`:3100`)가 든 주소가 있을 때. 글자만 다루는 프로그램이 아닌 프로그램의 인자에 소유자의 서버 포트(`:3100`)가 있을 때: HTTP 클라이언트, `node`나 `python3`에 준 코드, `scripts/shoot.mjs --base`. 포트는 `package.json`의 `web:live`와 같아야 하고 `scripts/verify-hooks.ts`가 확인한다 |
 | 셸에 넘긴 명령 | `sh -c "…"`(앞뒤에 다른 옵션과 인자가 있어도), `eval "…"`, 셸이 읽는 here-document와 here-string. 두 겹까지 |
 | 승인 플래그 | 패키지 관리자나 런타임의 인자에 `--approve-harness`가 있을 때 |
@@ -305,8 +305,8 @@ code.claude.com/docs의 hooks, permissions, permission-modes, settings, skills, 
 - 서버를 켜지 않는 스위치. `npm run web:dev`는 스위치를 스스로 끄므로 앞에 `SPARQ_LIVE=1`을 붙여도 무료 서버가
   뜨고, 화면은 값이 1일 때만 켜지므로 `SPARQ_LIVE=true`도 서버를 켜지 않는다. 훅은 `package.json`의 내용을
   따라가지 않고, 0과 빈 값이 아닌 값은 모두 켠 것으로 본다.
-- 무료 서버의 두뇌 경로에 보내는 요청(`curl … localhost:3000/api/brain`). 그 서버의 경로는 거부하지만, 훅은
-  주소가 어느 서버인지 모른다.
+- 무료 서버의 두뇌 경로와 음성 경로에 보내는 요청(`curl … localhost:3000/api/brain`, `…/api/voice/key`). 그
+  서버의 경로는 거부하지만, 훅은 주소가 어느 서버인지 모른다.
 
 이럴 때 에이전트는 같은 일을 다른 모양의 명령으로 다시 시도하지 않는다. 확인하려던 것이 훅의
 판단이면 `scripts/verify-hooks.ts`의 표에 예를 더해 `npm run verify:harness`로 본다.

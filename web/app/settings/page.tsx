@@ -5,6 +5,8 @@ import { useInBrowser, useRounds, useSettings } from "../../components/hooks.ts"
 import { ConfirmDelete, ExportButton } from "../../components/keep.tsx";
 import { Row } from "../../components/parts.tsx";
 import { ThemeButton } from "../../components/site-header.tsx";
+import { SilenceSetting, VoiceSetting } from "../../components/voice-settings.tsx";
+import { DEV_TOOLS } from "../../lib/build.ts";
 import { examinerNote, roundsCount, whereTurnsGo } from "../../lib/copy.ts";
 import { thisServersExaminer } from "../../lib/examiner.ts";
 import { TURN_CHOICES } from "../../lib/motions.ts";
@@ -17,6 +19,8 @@ export default function SettingsPage() {
   const rounds = useRounds();
   const examiner = thisServersExaminer();
   const count = useRef<HTMLParagraphElement>(null);
+  // Voice rounds are heard on the live server, and walked with the stand-in in development. Where there are none, their settings are not drawn.
+  const voiceRounds = examiner === "live" || DEV_TOOLS;
   return (
     <>
       <Row>
@@ -42,6 +46,9 @@ export default function SettingsPage() {
           </div>
         </fieldset>
       </Row>
+
+      {voiceRounds ? <SilenceSetting settings={settings} disabled={!inBrowser} /> : null}
+      {examiner === "live" ? <VoiceSetting settings={settings} disabled={!inBrowser} /> : null}
 
       <Row ruled>
         <h2 className="label">Your rounds</h2>

@@ -1,8 +1,10 @@
 "use client";
 
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { examinerNote, turnOf } from "../lib/copy.ts";
+import { SLOW_AFTER_MS } from "../lib/build.ts";
+import { LINK_LOST, LINK_NOT_BACK, MIC_STILL_UNAVAILABLE, MIC_UNAVAILABLE, examinerNote, turnOf } from "../lib/copy.ts";
 import type { Examiner } from "../lib/examiner.ts";
+import { easeLevel } from "../lib/orb.ts";
 import { type RoundEvent, type RoundView, SILENT_TURNS_BEFORE_PAUSE, transition } from "../lib/round-machine.ts";
 import { Orb } from "./orb.tsx";
 import { Mark, Notice, Row } from "./parts.tsx";
@@ -18,7 +20,11 @@ export interface LiveFacts {
   turn: number;
   maxTurns: number;
   claim: string | null;
-  slow: boolean;
+  /**
+   * Where a state is drawn to be looked at: the waiting line as it reads once the learner has waited SLOW_AFTER_MS.
+   * A round going on times this itself.
+   */
+  slow?: boolean;
 }
 
 /** What a voice transport reports. Absent in a text round. */
@@ -29,6 +35,62 @@ export interface VoiceFacts {
   onMic: () => void;
   /** The level of the examiner's voice now, from 0 to 1. Read on every frame the orb draws while the examiner speaks. */
   examinerLevel: () => number;
+  /** True while the examiner's voice is playing. Absent where the examiner speaks for as long as the state says. */
+  speaking?: boolean;
+  /** The learner's input level now, from 0 to 1, read on every frame for the length of their mark. Absent where nothing is heard. */
+  learnerLevel?: () => number;
+  /** Done, where the transport ends the turn: it waits for the last words and sends what was heard. Absent where Done sends what was typed. */
+  onDone?: () => void;
+  /** True from Done until the turn is sent, while the last words are written down. The screen waits as it does for the examiner. */
+  finishing?: boolean;
+  /** A line about this turn's sound: a line that could not be played, or a Done with no words heard. */
+  notice?: string | null;
+  /** Ask for the microphone again, from the notice that says it cannot be used. */
+  retryMic?: () => void;
+  /** True while the browser is being asked for the microphone again: Try again waits. */
+  askingMic?: boolean;
+  /** How many times Try again was refused since the microphone could last be used, so the notice is said again each time. */
+  micRefusals?: number;
+  /** True once the lost connection could not be made again and the transport has stopped trying. */
+  gaveUp?: boolean;
+  /** Start trying to make the connection again. */
+  retryLink?: () => void;
+}
+
+/**
+ * The learner's mark in a voice round. While the microphone is on, its length
+ * follows the input level, eased so that it falls slower than it rises
+ * (docs/DESIGN_GUIDE.md, section 5). The level is set on every frame as a
+ * style value, not as state, so the screen does not render for it. With
+ * reduced motion it stands at its full length, as the examiner's orb stands
+ * still (docs/DESIGN_GUIDE.md, section 6).
+ */
+function LearnerMark({ live, level }: { live: boolean; level?: () => number }) {
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const element = box.current;
+    if (!live || !level || !element) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let frame = 0;
+    let shown = 0;
+    let at = performance.now();
+    const draw = (time: number) => {
+      shown = easeLevel(shown, level(), time - at);
+      at = time;
+      element.style.setProperty("--level", shown.toFixed(3));
+      frame = requestAnimationFrame(draw);
+    };
+    frame = requestAnimationFrame(draw);
+    return () => {
+      cancelAnimationFrame(frame);
+      element.style.removeProperty("--level");
+    };
+  }, [live, level]);
+  return (
+    <span ref={box} className="contents">
+      <Mark speaker="learner" live={live} />
+    </span>
+  );
 }
 
 function MicIcon({ on }: { on: boolean }) {
@@ -66,11 +128,39 @@ export function LiveView({
   const fieldId = useId();
   // The one control that answers the state the round has just come to.
   const next = useRef<HTMLButtonElement>(null);
+  const doneControl = useRef<HTMLButtonElement>(null);
+  // After the browser refused Try again the notice says the microphone still cannot be used, and says it again at each
+  // refusal: focus stays on Try again, so the change in the strip would not be read out by itself.
+  const [refused, setRefused] = useState("");
+  const refusals = voice?.micRefusals ?? 0;
+  const micText = refusals > 0 ? MIC_STILL_UNAVAILABLE : MIC_UNAVAILABLE;
+  useEffect(() => {
+    setRefused("");
+    if (!played || refusals === 0) return;
+    const timer = setTimeout(() => setRefused(MIC_STILL_UNAVAILABLE), 50);
+    return () => clearTimeout(timer);
+  }, [played, refusals]);
+  // The control that last had focus, to tell when it has gone with the state it belonged to.
+  const lastFocus = useRef<Element | null>(null);
+  useEffect(() => {
+    if (!played) return;
+    const onFocus = (event: FocusEvent) => {
+      lastFocus.current = event.target instanceof Element ? event.target : null;
+    };
+    document.addEventListener("focusin", onFocus);
+    return () => document.removeEventListener("focusin", onFocus);
+  }, [played]);
   const [announced, setAnnounced] = useState("");
 
   const text = view.input === "text";
-  const learnersTurn = phase === "listening" || phase === "learner_speaking";
-  const waiting = phase === "thinking" || phase === "connecting";
+  // From Done until the turn is sent, the screen waits as it does for the examiner: the turn is over for the learner.
+  const finishing = !text && voice?.finishing === true;
+  const learnersTurn = (phase === "listening" || phase === "learner_speaking") && !finishing;
+  const waiting = phase === "thinking" || phase === "connecting" || finishing;
+  // The learner is waiting for their turn to be read: from Done in a voice round, which first waits for the last
+  // words, and from the turn being sent in text.
+  const readingTurn = phase === "thinking" || finishing;
+  const [waitedLong, setWaitedLong] = useState(false);
   const paused = phase === "paused";
   const ended = phase === "closing" || phase === "error" || phase === "report";
   const pausedBySilence = paused && view.pausedBy === "silence";
@@ -84,6 +174,18 @@ export function LiveView({
   // The machine is asked, so a button is never drawn that it would not act on.
   const canPause = !paused && transition(view, { type: "tap_pause" }).view.phase === "paused";
   const { line, lineNo } = view;
+  // The lost connection could not be made again, and the transport has stopped trying until the learner asks.
+  const notBack = phase === "reconnecting" && voice?.gaveUp === true;
+
+  // After SLOW_AFTER_MS of waiting the line changes, so a slow turn does not look like a stopped screen
+  // (docs/UX_GUIDE.md, section 5.6). The wait is counted as the learner has it, so the wait for the last words counts.
+  useEffect(() => {
+    setWaitedLong(false);
+    if (!played || !readingTurn) return;
+    const timer = setTimeout(() => setWaitedLong(true), SLOW_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [played, readingTurn]);
+  const slow = played ? waitedLong : facts.slow === true;
 
   // A new question, and the learner's turn: the answer field is where typing should land.
   useEffect(() => {
@@ -92,8 +194,9 @@ export function LiveView({
 
   // The answer field has gone or cannot be used, so focus moves to what there is to do next and is not left on nothing.
   useEffect(() => {
-    if (played && (phase === "closing" || phase === "error" || phase === "turn_failed" || phase === "paused")) next.current?.focus();
-  }, [played, phase]);
+    const stopped = phase === "closing" || phase === "error" || phase === "turn_failed" || phase === "paused" || phase === "mic_blocked";
+    if (played && (stopped || notBack)) next.current?.focus();
+  }, [played, phase, notBack]);
 
   // Each line from the examiner is read out once, when it arrives. The region is emptied first so that the same
   // words asked again are read again. A failed turn or a pause brings no new line, so nothing is read twice.
@@ -112,7 +215,8 @@ export function LiveView({
     el.style.height = `${el.scrollHeight + 2}px`;
   }, [shown]);
 
-  const done = () => dispatch({ type: "tap_done", text: answer });
+  // In a voice round with a transport, Done goes through it: it waits for the last words before the turn is sent.
+  const done = !text && voice?.onDone ? voice.onDone : () => dispatch({ type: "tap_done", text: answer });
   const onKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     // Enter ends the turn and Shift+Enter breaks the line. Enter that only confirms an input method's word is left alone.
     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
@@ -120,76 +224,100 @@ export function LiveView({
     done();
   };
 
-  let notice: ReactNode = null;
+  const toText = (quiet: boolean) => (
+    <button className={quiet ? "btn btn--quiet" : "btn"} type="button" onClick={() => dispatch({ type: "switch_to_text" })}>
+      Switch to text
+    </button>
+  );
+  // Try again, and while what it asked for is on its way, Try again that waits: marked unavailable, keeping focus.
+  const tryAgain = (retry: (() => void) | undefined, busy = false) =>
+    retry ? (
+      <button className="btn" type="button" ref={next} aria-disabled={busy ? true : undefined} onClick={() => !busy && retry()}>
+        Try again
+      </button>
+    ) : null;
+  // What the system says now, if anything: its words and its buttons. A strip whose first button takes focus is read
+  // as that button's group; the others are said by the status line at the top, which stays on the page so that what
+  // is put in it is read out (`focus` false).
+  let notice: { text: string; actions?: ReactNode; focus: boolean } | null = null;
   if (phase === "turn_failed") {
-    notice = (
-      <Notice
-        actions={
-          <button className="btn" type="button" ref={next} onClick={() => dispatch({ type: "tap_send_again" })}>
-            Send again
-          </button>
-        }
-      >
-        {/* A Stuck turn carried no words, so none are said to be kept: Send again sends the same empty turn. */}
-        {heldWords !== null ? "Your turn did not reach the examiner. Your words are kept." : "Your turn did not reach the examiner."}
-      </Notice>
-    );
+    notice = {
+      // A Stuck turn carried no words, so none are said to be kept: Send again sends the same empty turn.
+      text: heldWords !== null ? "Your turn did not reach the examiner. Your words are kept." : "Your turn did not reach the examiner.",
+      focus: true,
+      actions: (
+        <button className="btn" type="button" ref={next} onClick={() => dispatch({ type: "tap_send_again" })}>
+          Send again
+        </button>
+      ),
+    };
   } else if (phase === "error") {
-    notice = (
-      <Notice
-        actions={
-          <button className="btn" type="button" ref={next} onClick={() => dispatch({ type: "tap_open_report" })}>
-            Open report
-          </button>
-        }
-      >
-        The examiner is not available. The round stops here. Your record so far is kept.
-      </Notice>
-    );
+    notice = {
+      text: "The examiner is not available. The round stops here. Your record so far is kept.",
+      focus: true,
+      actions: (
+        <button className="btn" type="button" ref={next} onClick={() => dispatch({ type: "tap_open_report" })}>
+          Open report
+        </button>
+      ),
+    };
   } else if (phase === "mic_blocked") {
-    notice = (
-      <Notice
-        actions={
-          <button className="btn" type="button" onClick={() => dispatch({ type: "switch_to_text" })}>
-            Switch to text
-          </button>
-        }
-      >
-        {"The microphone is blocked. Your round is kept. Allow the microphone in the browser's site settings, or switch to text."}
-      </Notice>
-    );
+    notice = {
+      text: micText,
+      focus: voice?.retryMic !== undefined,
+      actions: (
+        <>
+          {tryAgain(voice?.retryMic, voice?.askingMic === true)}
+          {toText(voice?.retryMic !== undefined)}
+        </>
+      ),
+    };
+  } else if (notBack) {
+    notice = {
+      text: LINK_NOT_BACK,
+      focus: voice?.retryLink !== undefined,
+      actions: (
+        <>
+          {tryAgain(voice?.retryLink)}
+          {toText(voice?.retryLink !== undefined)}
+        </>
+      ),
+    };
   } else if (phase === "reconnecting") {
-    notice = (
-      <Notice
-        actions={
-          <button className="btn" type="button" onClick={() => dispatch({ type: "switch_to_text" })}>
-            Switch to text
-          </button>
-        }
-      >
-        The connection was lost. Your round is kept. Reconnecting.
-      </Notice>
-    );
+    notice = { text: LINK_LOST, focus: false, actions: toText(false) };
   } else if (pausedBySilence) {
-    notice = (
-      <Notice
-        actions={
-          <>
-            <button className="btn" type="button" ref={next} onClick={() => dispatch({ type: "tap_resume" })}>
-              Resume
-            </button>
-            <button className="btn btn--quiet" type="button" onClick={() => dispatch({ type: "switch_to_text" })}>
-              Switch to text
-            </button>
-          </>
-        }
-      >
-        {`No sound for ${SILENT_TURNS_BEFORE_PAUSE} turns. The round is paused.`}
-      </Notice>
-    );
+    notice = {
+      text: `No sound for ${SILENT_TURNS_BEFORE_PAUSE} turns. The round is paused.`,
+      focus: true,
+      actions: (
+        <>
+          <button className="btn" type="button" ref={next} onClick={() => dispatch({ type: "tap_resume" })}>
+            Resume
+          </button>
+          {toText(true)}
+        </>
+      ),
+    };
+  } else if (!text && voice?.notice && (learnersTurn || phase === "closing")) {
+    // A notice about this turn's sound is true while the turn is the learner's, or the closing line is on screen.
+    notice = { text: voice.notice, focus: false };
   }
 
-  const waitingLine = phase === "connecting" ? "Connecting the microphone" : facts.slow ? "Still reading your turn" : "Reading your turn";
+  // In a voice round there is no answer field to come back to. When the control that had focus has gone with the state
+  // it belonged to (Try again, Resume, Send again), focus goes to Done, which stays in its place for the whole round.
+  // Only then: a tap in some browsers leaves focus on the page, and pulling it to Done would move a screen reader's
+  // place for nothing. Not with the voice stand-in, which has no transport: it hears keys pressed outside the
+  // buttons, and Space on a focused Done would end the turn at the first word.
+  const noticeText = notice?.text ?? null;
+  const transport = !text && voice?.onDone !== undefined;
+  useEffect(() => {
+    if (!played || !transport) return;
+    const gone = lastFocus.current !== null && !lastFocus.current.isConnected;
+    const active = document.activeElement;
+    if (gone && (active === null || active === document.body)) doneControl.current?.focus();
+  }, [played, transport, phase, notBack, noticeText]);
+
+  const waitingLine = phase === "connecting" ? "Connecting the microphone" : slow ? "Still reading your turn" : "Reading your turn";
   // The learner's row: a turn to take, a turn that is waiting or failed, or a pause to come back from.
   const learnerRow = !ended && phase !== "connecting" && phase !== "idle" && (line !== null || paused);
   // Their mark stands only on a row that holds their words or their turn (docs/DESIGN_GUIDE.md, section 5).
@@ -199,13 +327,17 @@ export function LiveView({
       Resume
     </button>
   );
+  // In a voice round a control that cannot be used now (from Done until the turn is sent, while the examiner speaks)
+  // is marked unavailable and keeps focus, so a learner on the keyboard keeps their place and finds Done again on the
+  // next turn. Disabling it would drop focus to the top of the page. In text the answer field takes focus instead.
+  const unavailable = (off: boolean) => (text ? { disabled: off } : { "aria-disabled": off });
   const stuck = (
-    <button className="btn" type="button" disabled={!learnersTurn} onClick={() => dispatch({ type: "tap_stuck" })}>
+    <button className="btn" type="button" {...unavailable(!learnersTurn)} onClick={() => learnersTurn && dispatch({ type: "tap_stuck" })}>
       Stuck
     </button>
   );
   const doneButton = (
-    <button className="btn btn--primary" type="button" disabled={!learnersTurn} onClick={done}>
+    <button ref={doneControl} className="btn btn--primary" type="button" {...unavailable(!learnersTurn)} onClick={() => learnersTurn && done()}>
       Done
     </button>
   );
@@ -225,12 +357,16 @@ export function LiveView({
         <p className="sr-only" aria-live="polite">
           {announced}
         </p>
+        {/* What the system says that moves no focus. The strip below shows the same words. */}
+        <p className="sr-only" aria-live="polite">
+          {notice !== null && !notice.focus ? notice.text : phase === "mic_blocked" ? refused : ""}
+        </p>
       </Row>
 
       {/* The examiner's orb, in a voice round only. It stays in place to the closing line and the error, so nothing below it moves. */}
       {voice && !text && phase !== "idle" && phase !== "report" ? (
         <Row>
-          <Orb speaking={phase === "examiner_speaking"} level={voice.examinerLevel} />
+          <Orb speaking={voice.speaking ?? phase === "examiner_speaking"} level={voice.examinerLevel} />
         </Row>
       ) : null}
 
@@ -247,7 +383,13 @@ export function LiveView({
         </Row>
       ) : null}
 
-      {notice ? <Row>{notice}</Row> : null}
+      {notice ? (
+        <Row>
+          <Notice live={false} actions={notice.actions}>
+            {notice.text}
+          </Notice>
+        </Row>
+      ) : null}
 
       {phase === "closing" ? (
         <Row>
@@ -267,7 +409,7 @@ export function LiveView({
       ) : null}
 
       {learnerRow ? (
-        <Row live={!text} mark={theirs ? <Mark speaker="learner" live={!text && micOn} /> : undefined}>
+        <Row live={!text} mark={theirs ? text ? <Mark speaker="learner" /> : <LearnerMark live={micOn} level={voice?.learnerLevel} /> : undefined}>
           {learnersTurn ? (
             <p className="status">
               Your turn
@@ -313,7 +455,13 @@ export function LiveView({
                   ) : (
                     <>
                       {stuck}
-                      <button className={micOn ? "mic" : "mic mic--off"} type="button" aria-label={micOn ? "Microphone, on" : "Microphone, off"} disabled={!learnersTurn} onClick={voice?.onMic}>
+                      <button
+                        className={micOn ? "mic" : "mic mic--off"}
+                        type="button"
+                        aria-label={micOn ? "Microphone, on" : "Microphone, off"}
+                        {...unavailable(!learnersTurn)}
+                        onClick={() => learnersTurn && voice?.onMic()}
+                      >
                         <MicIcon on={micOn} />
                       </button>
                       {doneButton}

@@ -14,16 +14,20 @@ const PRESSED = new Set(["BUTTON", "A", "SUMMARY"]);
  * Development only: what a voice transport would report, made up from the
  * keyboard and the clock. The examiner's line counts as spoken after a time
  * that grows with its length, a typed key counts as the learner's speech, and
- * saying nothing for `silenceMs` counts as silence. It feeds the same events
- * to the round machine that a real transport will. Undefined in a text round.
+ * saying nothing for `silenceMs` with the microphone on counts as silence. It feeds the same events
+ * to the round machine that the real transport (./voice.ts) does. Undefined in
+ * a text round, and where `on` is false: on the live server a voice round has
+ * the real transport, and the stand-in cannot be chosen (docs/UX_GUIDE.md, section 12).
  */
 export function useVoiceStandIn({
+  on,
   view,
   dispatch,
   heard,
   onHeard,
   silenceMs,
 }: {
+  on: boolean;
   view: RoundView;
   dispatch: (event: RoundEvent) => void;
   heard: string;
@@ -33,7 +37,7 @@ export function useVoiceStandIn({
   // The question the learner switched the microphone off on, if they did.
   const [micOffAt, setMicOffAt] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
-  const voice = view.input === "voice";
+  const voice = on && view.input === "voice";
   const { phase, line, lineNo } = view;
   const micOn = micIsOn(micOffAt, lineNo);
 
@@ -57,12 +61,13 @@ export function useVoiceStandIn({
     };
   }, [voice, phase, line, lineNo]);
 
-  // Silence: no speech for this long after the question.
+  // Silence: no speech for this long after the question. Quiet with the microphone off is not counted, and the
+  // allowance starts again when it is switched back on, as in the real voice (`silent` in web/lib/hearing.ts).
   useEffect(() => {
-    if (!voice || phase !== "listening") return;
+    if (!voice || phase !== "listening" || !micOn) return;
     const timer = setTimeout(() => now.current.dispatch({ type: "silence_timeout" }), silenceMs);
     return () => clearTimeout(timer);
-  }, [voice, phase, lineNo, silenceMs]);
+  }, [voice, phase, lineNo, silenceMs, micOn]);
 
   // The clock: time since the question, then time spoken. It starts again when the state changes.
   useEffect(() => {
@@ -99,5 +104,12 @@ export function useVoiceStandIn({
 
   if (!voice) return undefined;
   const examinerLevel = () => (speakingSince.current === null ? 0 : standInLevel(now.current.view.line ?? "", performance.now() - speakingSince.current));
-  return { micOn, clock: clockText(elapsed), onMic: () => setMicOffAt((at) => (at === lineNo ? null : lineNo)), examinerLevel };
+  return {
+    micOn,
+    clock: clockText(elapsed),
+    onMic: () => setMicOffAt((at) => (at === lineNo ? null : lineNo)),
+    examinerLevel,
+    // The stand-in's microphone is always given when asked for again.
+    retryMic: () => now.current.dispatch({ type: "mic_back" }),
+  };
 }

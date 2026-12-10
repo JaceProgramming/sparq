@@ -404,7 +404,7 @@ stateBefore)`의 값이고 여는 문장에서는 null이다. 관측이 실패�
 | `maxProbes` | 2 | 사이클당 정의 질문 |
 | `maxDrills` | 2 | 사이클당 근거 질문 |
 | `maxStress` | 2 | 사이클이 스스로 고르는 반례 질문의 한도(6절) |
-| `stuckSilenceMs` | 4000 | 음성 계층이 침묵을 빈 턴으로 보고하기까지 기다리는 시간 |
+| `stuckSilenceMs` | 4000 | 음성 계층이 침묵을 빈 턴으로 보고하기까지 기다리는 시간. 화면의 실제 음성은 말이 글자로 오기까지의 여유 1초를 더해 기다린다([UX_GUIDE.md](UX_GUIDE.md) 5.5절) |
 | `guards` | true | 발화 검사 |
 | `resilient` | false | 관측 실패 시 중립 관측으로 계속할지. CLI는 켠다 |
 | `observer.model` | gemini-3.5-flash-lite | 관측기 모델 |

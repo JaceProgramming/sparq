@@ -6,9 +6,11 @@ gives the answer, and sends you back to the question when you dodge it.
 
 This repo holds the text harness (step 1), its eval (step 2), the internal
 guides and development harness that keep both honest, and the screens (step 3)
-in `web/`. The screens run the same session class in the browser on a stand-in
-examiner, so they call no model. Voice comes later; `docs/ROADMAP.md` has the
-order.
+in `web/`. The screens run the same session class in the browser, on a
+stand-in examiner by default, so they call no model. On the owner's live
+server the model is the examiner and a round can be spoken: what you say goes
+to live transcription and the examiner's lines are read aloud (step 5, not yet
+run against the real models). `docs/ROADMAP.md` has the order.
 
 ## How a turn works
 
@@ -47,15 +49,20 @@ your crutch words, hedges and vague words.
 
 ```sh
 npm run web:dev          # a text round in the browser, from setup to report; no model is called
-npm run web:live         # the same screens with the model as the examiner, on 127.0.0.1:3100 only (paid)
+npm run web:live         # the model as the examiner, and voice rounds, on 127.0.0.1:3100 only (paid)
 npm run web:build        # the production build; nothing is deployed
 ```
 
-The examiner here is a stand-in: it reads your turn with simple word rules and
-asks the harness's fixed questions, and the screen says so. A finished round
-lives in the browser tab's memory and is gone when the tab closes. The
-development build adds a turn log, three invented sample rounds under History
-and every state of the live screen on one page at `/dev/states`.
+On `web:dev` the examiner is a stand-in: it reads your turn with simple word
+rules and asks the harness's fixed questions, and the screen says so. On
+`web:live` each turn goes to Gemini through a local route, and in a voice round
+your audio goes from the browser to Gemini's live transcription with a
+short-lived key, while each examiner line is read aloud by a speech model
+through another local route. The API key stays on the server. A finished round
+is kept in this browser only. The development build adds a turn log, three
+invented sample rounds under History, every state of the live screen on one
+page at `/dev/states`, and on `web:dev` a voice stand-in that takes typed keys
+as speech.
 
 ## Eval
 

@@ -132,9 +132,13 @@ test("the reducer and the guards are pure: type-only imports, no I/O, time, rand
 });
 
 test("the core does not know about its entry points, the eval or the tests", () => {
+  const outward = /(?:^|\/)(?:eval|test|cli|web|scripts|voice)\//;
+  // The check itself, on made-up imports: the voice's server half is an entry point too.
+  for (const into of ["../voice/voice.ts", "../../web/lib/hearing.ts", "../cli/spar.ts"]) assert.match(into, outward, `the direction check misses ${into}`);
+  for (const within of ["./types.ts", "./voice-config.ts", "../harness/llm.ts"]) assert.doesNotMatch(within, outward, `the direction check stops ${within}`);
   for (const file of sources("src/harness")) {
     for (const i of imports(file)) {
-      assert.doesNotMatch(i.from, /(?:^|\/)(?:eval|test|cli|web|scripts)\//, `${file} imports ${i.from}`);
+      assert.doesNotMatch(i.from, outward, `${file} imports ${i.from}`);
     }
   }
   for (const file of sources("src")) {
@@ -217,25 +221,84 @@ function screenSources(): string[] {
   return appSources().filter((file) => !file.startsWith(SERVER_ROUTES));
 }
 
+/**
+ * Each server route and the one module it reaches the model through: the brain's two calls through brain.ts, and
+ * the voice's reading and short-lived keys through src/voice/voice.ts (D-010, D-026).
+ */
+const ROUTES_THROUGH: Record<string, string> = {
+  "web/app/api/brain/route.ts": "src/harness/brain.ts",
+  "web/app/api/voice/key/route.ts": "src/voice/voice.ts",
+  "web/app/api/voice/speak/route.ts": "src/voice/voice.ts",
+};
+
 test("the server routes are the only app files that reach the model, and no screen loads a route", () => {
   const routes = appSources().filter((file) => file.startsWith(SERVER_ROUTES));
-  assert.deepEqual(routes, ["web/app/api/brain/route.ts"], "a new server route changes what reaches the model; see docs/ARCHITECTURE.md section 3");
-  // The walk itself: the brain's route does reach the model, so a screen that loaded it would be caught below.
-  assert.ok(loaded("web/app/api/brain/route.ts").files.includes("src/harness/llm.ts"), "the walk does not follow the route into llm.ts");
+  assert.deepEqual(routes, Object.keys(ROUTES_THROUGH), "a new server route changes what reaches the model; see docs/ARCHITECTURE.md section 3");
+  // The walk itself: each route does reach the model, so a screen that loaded one would be caught below.
+  for (const route of routes) assert.ok(loaded(route).files.includes("src/harness/llm.ts"), `the walk does not follow ${route} into llm.ts`);
   for (const start of screenSources()) {
     const into = loaded(start).files.filter((file) => file.startsWith(SERVER_ROUTES));
     assert.deepEqual(into, [], `${start} loads ${into.join(", ")}; a page goes to the browser with all it loads`);
   }
-  // The route reaches the model through brain.ts: it never names the SDK, and it neither writes prompts nor calls llm.ts itself.
+  // A route reaches the model through its module: it never names the SDK, and it neither writes prompts nor calls llm.ts itself.
   for (const route of routes) {
     assert.ok(!imports(route).some((i) => i.from.startsWith(SDK)), `${route} imports the SDK; model calls go through src/harness/llm.ts`);
     const direct = imports(route)
       .filter((i) => !i.typeOnly && i.from.startsWith("."))
       .map((i) => relative(root, resolve(join(root, dirname(route)), i.from)));
-    assert.ok(direct.includes("src/harness/brain.ts"), `the walk does not see ${route} import brain.ts`);
+    const through = ROUTES_THROUGH[route] ?? "";
+    assert.ok(direct.includes(through), `the walk does not see ${route} import ${through}`);
     const around = direct.filter((file) => ["src/harness/llm.ts", "src/harness/prompts.ts"].includes(file));
-    assert.deepEqual(around, [], `${route} loads ${around.join(", ")} itself; the brain's calls and their prompts stay in src/harness/brain.ts`);
+    assert.deepEqual(around, [], `${route} loads ${around.join(", ")} itself; the calls and their prompts stay in ${through}`);
   }
+});
+
+test("the voice's server half writes no line: it reads aloud what it is given, and makes keys", () => {
+  // D-005: the examiner's line comes from the session alone. The voice module may not reach the brain or the prompts.
+  const reached = loaded("src/voice/voice.ts").files;
+  for (const file of ["src/harness/brain.ts", "src/harness/prompts.ts", "src/harness/engine.ts"]) {
+    assert.ok(!reached.includes(file), `src/voice/voice.ts loads ${file}; the voice carries the examiner's line and does not write one`);
+  }
+});
+
+test("the one address a screen opens at Google is the live transcription connection, with a short-lived key", () => {
+  // The brain and the reading go through this app's server (D-026). Only the hearing connection goes from the browser
+  // to Google, and the key it carries is the one the server made for it. The whole text is read, comments too: an
+  // address put together in a template can look like a comment to `code()`.
+  const namesGoogle = (text: string) => /googleapis\.com/.test(text);
+  for (const made of ['fetch("https://generativelanguage.googleapis.com/v1beta/models")', "new WebSocket(`${scheme}//generativelanguage.googleapis.com/ws`)"]) {
+    assert.ok(namesGoogle(made), `the check misses ${made}`);
+  }
+  for (const made of ['fetch("/api/voice/speak")', "const host = location.host;"]) assert.ok(!namesGoogle(made), `the check stops ${made}`);
+  const opened = screenSources().filter((file) => namesGoogle(read(file)));
+  assert.deepEqual(opened, ["web/lib/hearing.ts"], "a screen talks to Google itself; see docs/ARCHITECTURE.md section 3");
+  assert.match(code("web/lib/hearing.ts"), /BidiGenerateContentConstrained\?access_token=/, "the hearing connection no longer opens with a short-lived key");
+});
+
+test("the voice plays only the line lineToSpeak finds on screen, and the round's effects go through the round driver (D-005)", () => {
+  // What is read aloud is chosen in one place, web/lib/hearing.ts, and what is sent to be read in another,
+  // web/lib/round-driver.ts. The voice tests run both. The transport may not read a line for itself, by name or by
+  // taking it apart from the view, where no test would see it.
+  const readsLine = (text: string) => /\.line\b/.test(text) || /\{[^}]*\bline\b[^}]*\}\s*=/.test(text);
+  for (const made of ['const text = view.line ?? "";', "speak(now.current.view.line)", "const { line } = view;", "const { phase, line: shown } = now.current.view;", "if (shown.line) play(shown.line);"]) {
+    assert.ok(readsLine(made), `the check misses ${made}`);
+  }
+  for (const made of ["const said = lineToSpeak(view);", "const { phase, lineNo } = view;", "missed.lineNo === lineNo", "const { link } = turn.current;"]) {
+    assert.ok(!readsLine(made), `the check stops ${made}`);
+  }
+  const transport = code("web/app/round/voice.ts");
+  assert.ok(!readsLine(transport), "web/app/round/voice.ts reads a line for itself; take it from lineToSpeak");
+  assert.match(transport, /lineToSpeak\(view\)/, "web/app/round/voice.ts no longer asks lineToSpeak what to play");
+
+  // The hook runs each effect through runEffect, and does not open or answer the session itself.
+  const callsSession = (text: string) => /\.(?:open|respond)\(/.test(text);
+  for (const made of ["session.respond(text, signals).then(show)", "const entry = sessionRef.current.open();"]) assert.ok(callsSession(made), `the check misses ${made}`);
+  for (const made of ["void runEffect(effect, refs);", "const mic = await openMic(context, onSamples, onEnded);", "if (session.respondedAt(turn)) return;"]) {
+    assert.ok(!callsSession(made), `the check stops ${made}`);
+  }
+  const hook = code("web/app/round/use-round.ts");
+  assert.match(hook, /\brunEffect\(/, "web/app/round/use-round.ts no longer runs its effects through web/lib/round-driver.ts");
+  assert.ok(!callsSession(hook), "web/app/round/use-round.ts calls the session itself; leave that to runEffect, which the D-005 test drives");
 });
 
 test("the screens load no SDK, no model call, nothing from Node, the CLI or the eval", () => {

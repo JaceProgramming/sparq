@@ -66,9 +66,11 @@
 | 모션 고르기 | Motion, Write your own motion, Your motion | |
 | 직접 쓴 모션의 조건 | One statement, without a question mark. | 입력란 아래에 늘 보인다 |
 | 턴 수 | Turns (설정), Turns in a new round (Settings) | 숫자만 고른다 |
-| 입력 방식 (설정) | Input, 그 아래에 "Text. You type each answer." | 언제 이 줄을 싣는지는 [UX_GUIDE.md](UX_GUIDE.md) 4절에 있다. 음성을 약속하는 말을 넣지 않는다 |
+| 입력 방식 (설정) | Input. 학습자의 말을 들을 수 있는 서버에서는 두 선택지 "Voice. You say each answer aloud."와 "Text. You type each answer."를 싣고, 음성을 고르면 그 아래에 침묵 안내(5절)와 "What you say is sent to Google to be written down, and the examiner's lines are sent to Google to be read aloud."를 싣는다. 들을 수 없는 서버에서는 Input 아래에 "Text. You type each answer." 한 줄뿐이다 | 언제 어느 쪽을 싣는지는 [UX_GUIDE.md](UX_GUIDE.md) 4절에 있다. 무엇이 어디로 가는지는 라운드를 시작하기 전에 알린다. 시험관의 줄은 학습자의 말을 인용할 수 있으므로 읽게 보내는 것도 여기서 말한다. 들을 수 없는 서버에서는 음성을 약속하는 말을 넣지 않는다 |
 | Home의 지난 라운드 | From your last round | 그 아래에 Motion과 One thing for next time |
-| Settings의 묶음 | Theme, Your rounds, Examiner | 테마의 지금 값: "The dark theme is on." |
+| Settings의 묶음 | Theme, Turns in a new round, Silence, Examiner's voice, Your rounds, Examiner | 테마의 지금 값: "The dark theme is on." Silence는 음성 라운드가 있는 서버(실제 모델의 서버와 개발용 빌드)에서만, Examiner's voice는 실제 모델의 서버에서만 싣는다 |
+| Settings의 침묵 | Silence, 그 아래에 "If you say nothing for this long after a question, the examiner takes it as stuck." 선택지는 "4 seconds"처럼 초로 | 첫 선택지는 하니스의 기본값이고 그보다 짧은 것은 없다. 학습자가 스스로 늘릴 수만 있다 |
+| Settings의 시험관 목소리 | Examiner's voice, 그 아래에 "The voice that reads the examiner's lines in a voice round." 선택지는 목소리의 이름 그대로 | 이름은 소유자가 고른 셋이다(D-010). 이름에 성격이나 성별을 덧붙이지 않는다 |
 
 화면은 thesis를 "claim"이라고만 부른다. 시험관의 고정 문장은 "claim"과 "position"을 함께 쓰는데,
 그것은 시험관의 말이므로 화면이 고치지 않는다.
@@ -102,7 +104,7 @@
 | 입장이 한 번도 없었을 때 | No claim stated. | 모션이 대신 선 경우의 문장은 아래에 있다 |
 | 열린 채 끝난 것이 없을 때 | Nothing was left open when the round ended. | Home에서도 같은 문장을 쓴다 |
 | 학습자가 답하기 전에 끝난 마지막 질문 | No reply. The round ended here. | 일찍 끝낸 라운드의 마지막 줄 |
-| 보냈지만 읽히지 않은 채 끝난 말 | Not read. The round ended here. | 그 말을 학습자의 줄로 그대로 싣고 그 아래에 붙인다. 말버릇 밑줄은 긋지 않는다. 숫자가 이 말을 세지 않기 때문이다. 턴이 실패했거나 처리 중에 라운드가 끝난 경우다. "No reply"라고 쓰지 않는다. 말을 보냈기 때문이다 |
+| 보냈지만 읽히지 않은 채 끝난 말 | Not read. The round ended here. | 그 말을 학습자의 줄로 그대로 싣고 그 아래에 붙인다. 말버릇 밑줄은 긋지 않는다. 숫자가 이 말을 세지 않기 때문이다. 턴이 실패했거나, 처리 중에 라운드가 끝났거나, 음성 라운드에서 Done을 누른 뒤 마지막 말을 기다리던 중에 끝난 경우다. "No reply"라고 쓰지 않는다. 학습자가 답을 내놓았기 때문이다 |
 | 화면에 실리기 전에 라운드가 끝난 마지막 질문 | The round ended before this question was shown. | 멈춘 동안 도착한 줄이다. 학습자가 본 적 없는 질문에 "No reply"라고 쓰지 않는다 |
 | 리포트 안의 구간 링크 묶음의 이름 (화면 읽기용) | Sections of this report | |
 
@@ -178,6 +180,7 @@
 | 리포트 열기 | Open report |
 | 다시 말하기 (리포트의 그 구간의 제목. 누르는 것은 Done이다) | Say it again |
 | 생성 구간 다시 만들기 | Try again |
+| 마이크를 다시 묻기, 끊긴 연결을 다시 만들기 | Try again |
 | 테마 | Switch to dark, Switch to light |
 | 데이터 | Export my data, Delete this round, Delete all rounds |
 | 삭제를 다시 물을 때 | Keep, Delete |
@@ -187,11 +190,11 @@
 | `connecting` | Connecting the microphone |
 | `examiner_speaking` | Examiner (화자 표시의 화면 읽기용 이름이다. 화면에 보이는 상태 문구는 없고 질문이 그 자리에 있다) |
 | `listening`, `learner_speaking` | Your turn |
-| `thinking` | Reading your turn |
-| `thinking`이 3초를 넘김 | Still reading your turn |
+| `thinking` | Reading your turn (음성 라운드에서 Done을 누른 뒤 받아쓰기가 끝나기를 기다리는 동안에도 같은 문구다. 학습자에게는 그것도 턴을 읽는 시간이다) |
+| 턴을 읽는 기다림이 3초를 넘김 (음성 라운드에서는 Done부터 센다) | Still reading your turn |
 | `closing` | Round over |
 | `paused` | Paused |
-| 마이크의 이름 (화면 읽기용) | Microphone, on / Microphone, off |
+| 마이크의 이름 (화면 읽기용) | Microphone, on / Microphone, off (off는 소리를 보내지 않는다는 뜻이다. 브라우저는 라운드 내내 마이크를 쥐고 있어서 사용 중 표시가 남는다. 학습자의 차례가 아닐 때와 Done 뒤에는 off로 읽힌다) |
 | 입력란의 이름 (텍스트 모드) | Your answer (`error`에서 입력란이 사라진 뒤 남겨 보여 주는 보낸 말의 라벨로도 쓴다) |
 | `error`에 남은, 보내지 않은 글의 라벨 | Not sent |
 | 라이브 화면의 제목 (화면 읽기용) | Round |
@@ -218,8 +221,10 @@
 
 | 상황 | 문구 | 버튼 |
 |---|---|---|
-| `mic_blocked` | The microphone is blocked. Your round is kept. Allow the microphone in the browser's site settings, or switch to text. | Switch to text |
+| `mic_blocked` | The microphone cannot be used. Your round is kept. Check that it is connected and allowed for this site, then try again, or switch to text. | Try again, Switch to text. 거부, 마이크 없음, 다른 앱이 쓰는 중, 연결이 끊김을 브라우저가 가려 주지 않을 때가 있어서 하나의 문장으로 쓰고, 원인을 짐작해 하나만 말하지 않는다. Try again이 마이크를 다시 묻고, 받으면 라운드가 멈춘 자리에서 이어진다. 사이트 설정을 바꾼 뒤 새로 고치면 라운드가 멈추므로 새로 고치라고 하지 않는다 |
+| `mic_blocked`에서 Try again이 다시 거절됨 | The microphone still cannot be used. Your round is kept. Check that it is connected and allowed for this site, then try again, or switch to text. | Try again, Switch to text. 위 줄 대신 싣는다. 브라우저가 묻지도 않고 바로 거절하면 화면이 그대로여서 누른 것이 듣지 않은 것처럼 보이므로, 한 낱말로 다시 거절되었다는 것을 보인다. 몇 번째인지는 세지 않는다 |
 | `reconnecting` | The connection was lost. Your round is kept. Reconnecting. | Switch to text |
+| `reconnecting`, 다시 만들지 못함 | The connection could not be restored. Your round is kept. Try again, or switch to text. | Try again, Switch to text. 다시 받을 수 없는 키의 실패이거나 몇 번 시도해도 열리지 않을 때 싣는다. 끝없이 "Reconnecting"이라고 하지 않는다 |
 | `turn_failed` | Your turn did not reach the examiner. Your words are kept. | Send again. Stuck으로 보낸 빈 턴이 실패했으면 둘째 문장을 뺀다. 남아 있다고 할 말이 없다 |
 | `error` | The examiner is not available. The round stops here. Your record so far is kept. | Open report |
 | 침묵이 이어져 멈춤 | No sound for 2 turns. The round is paused. | Resume, Switch to text |
@@ -227,10 +232,13 @@
 | 중단된 라운드의 리포트 머리 | This round stopped at turn 4 of 12. | |
 | 직접 쓴 모션이 조건에 맞지 않음 | Write the motion as one statement, without a question mark. | 입력란 아래의 안내가 이 문장으로 바뀌고 포커스가 입력란으로 간다 |
 | 저장소에 없는 리포트를 엶 | This round is not in this browser. Rounds are kept in this browser only. | New round |
-| 라운드가 이 브라우저에만 있다는 안내 | Rounds are kept in this browser only. | History의 머리말. Settings에서는 대역이면 "Nothing is sent anywhere.", 실제 모델이면 "During a round, each turn is sent to Google's Gemini model, with the motion, the examiner's notes and the last few lines of the record."를 덧붙인다. 대화록은 화면에서 Record라고 부른다. 호출마다 원장과 대화록의 마지막 네 줄이 함께 가므로 기록이 가지 않는다고 쓰지 않는다 |
+| 라운드가 이 브라우저에만 있다는 안내 | Rounds are kept in this browser only. | History의 머리말. Settings에서는 대역이면 "Nothing is sent anywhere.", 실제 모델이면 "During a round, each turn is sent to Google's Gemini model, with the motion, the examiner's notes and the last few lines of the record."와 "In a voice round, what you say is sent to Google to be written down, and the examiner's lines are sent to Google to be read aloud."를 덧붙인다. 대화록은 화면에서 Record라고 부른다. 호출마다 원장과 대화록의 마지막 네 줄이 함께 가므로 기록이 가지 않는다고 쓰지 않는다. 시험관의 줄은 학습자의 말을 인용할 수 있으므로 읽게 보내는 것도 적는다 |
 | 대역 시험관이라는 표시 | Stand-in examiner: it reads your turns with simple word rules and asks fixed questions. No model is called. | 설정, 라이브, Settings에 싣는다. 서버가 모델을 부를 때는 아래 줄이 그 자리에 선다 |
 | 실제 모델의 시험관이라는 표시 | Gemini examiner: Google's Gemini model reads your turns and helps write the questions. Each turn is sent to Google. | 대역의 표시와 같은 자리. "Live"는 사람 시험관으로 읽힐 수 있고 "Model examiner"는 모범이 되는 시험관으로 읽힐 수 있어 쓰지 않는다. 시험관은 답하지 않고 묻는다. 여는 질문과 검사를 통과하지 못한 초안 대신 나가는 줄은 하니스의 고정 문장이므로 "writes the questions"라고 하지 않고 "helps write"라고 한다. 비율을 재지 않았으므로 "most"도 쓰지 않는다 |
-| 침묵이 막힘으로 넘어간다는 안내 | If you say nothing for 4 seconds, the examiner takes it as stuck. | |
+| 침묵이 막힘으로 넘어간다는 안내 | If you say nothing for 4 seconds, the examiner takes it as stuck. | 설정에서 음성을 고르면 싣는다. 초는 Settings의 Silence에서 온다 |
+| Done을 눌렀는데 들린 말이 없음 | No words were heard. Say your answer, or press Stuck. | 버튼 없음. 아무것도 보내지 않고 턴이 이어진다. 들은 것이 없다는 사실만 말하고, 마이크나 학습자를 탓하지 않는다 |
+| 마이크를 끈 채 Done을 눌렀고 들린 말이 없음 | The microphone is off, so no words were heard. Switch it on to answer, or press Stuck. | 버튼 없음. 위 줄 대신 싣는다. 꺼진 마이크로는 다시 말해도 들리지 않으므로 무엇을 하면 되는지 말한다 |
+| 시험관의 목소리를 틀지 못함 | The examiner's voice could not be played. The words are shown above. | 버튼 없음. 줄은 이미 화면에 있고 라운드는 학습자의 차례로 넘어간다. 그 턴의 침묵 허용 시간에는 줄을 읽을 시간이 더해진다([UX_GUIDE.md](UX_GUIDE.md) 5.5절). 다시 듣는 버튼을 두지 않는다. 그 줄이 화면에 오른 뒤에는 읽기를 다시 부르지 않는다(언제 한 번 더 부르는지는 [DECISIONS.md](DECISIONS.md) D-029). 읽기를 다시 부르면 비용이 다시 든다 |
 | 리포트 일부 실패 | Part of the report could not be made. The record below is complete. | Try again |
 | 기록 없음 | No rounds yet. In a round you defend your claim on one motion. The examiner asks one question at a time, about 12 in all. | New round |
 | 저장 실패 | The browser did not store your last change. What you see is in this tab only, until it is closed or reloaded. | Export my data. 모든 화면의 위에 싣는다. 남기려던 것이 거부됐을 때도, 지운 것이 저장소에 남았을 때도 같은 문장이어서 라운드가 아니라 변경을 말한다 |

@@ -1,3 +1,5 @@
+import type { Signals } from "../../src/harness/types.ts";
+
 /**
  * The live round's states and events (docs/UX_GUIDE.md, sections 5.2 and 5.3)
  * as one pure function. It decides what the screen shows and what is sent to
@@ -42,6 +44,8 @@ export interface RoundView {
    * as it was. Null when no turn is waiting.
    */
   held: string | null;
+  /** What was measured of that turn as it was spoken (docs/UX_GUIDE.md, section 5.4). Empty for a typed turn and for one with no words. */
+  heldSignals: Signals;
   /** Where the round was when it was held (`paused`, `reconnecting`, `mic_blocked`), moved on by whatever arrived meanwhile. */
   resume: Phase | null;
   /** Why the round is paused: the learner asked, or silence went on. */
@@ -56,8 +60,9 @@ export type RoundEvent =
   | { type: "line_spoken" }
   | { type: "speech_start" }
   | { type: "barge_in" }
-  | { type: "tap_done"; text: string }
-  | { type: "long_pause"; text: string }
+  /** `signals` is what the voice transport measured of a spoken turn. A typed turn has none. */
+  | { type: "tap_done"; text: string; signals?: Signals }
+  | { type: "long_pause"; text: string; signals?: Signals }
   | { type: "tap_stuck" }
   | { type: "silence_timeout" }
   | { type: "turn_failed" }
@@ -70,14 +75,16 @@ export type RoundEvent =
   | { type: "connection_lost" }
   | { type: "connection_back" }
   | { type: "mic_denied" }
+  /** The learner asked for the microphone again and the browser gave it. */
+  | { type: "mic_back" }
   | { type: "switch_to_text" };
 
 /** What the driver has to do after a transition. */
 export type Effect =
   /** Ask the harness for its opening line. */
   | { type: "open" }
-  /** Send one learner turn. "" is a turn with no words. */
-  | { type: "respond"; text: string }
+  /** Send one learner turn. "" is a turn with no words. `signals` goes to the harness with it, for the report. */
+  | { type: "respond"; text: string; signals: Signals }
   /** Stop the examiner's voice. The line stays on screen. */
   | { type: "stop_voice" };
 
@@ -90,7 +97,7 @@ export interface Step {
 export const SILENT_TURNS_BEFORE_PAUSE = 2;
 
 export function initialView(input: InputMode): RoundView {
-  return { phase: "idle", input, line: null, lineNo: 0, closed: false, arrived: null, held: null, resume: null, pausedBy: null, silentRun: 0 };
+  return { phase: "idle", input, line: null, lineNo: 0, closed: false, arrived: null, held: null, heldSignals: {}, resume: null, pausedBy: null, silentRun: 0 };
 }
 
 const LEARNERS_TURN: Phase[] = ["listening", "learner_speaking"];
@@ -101,14 +108,14 @@ function stay(view: RoundView): Step {
   return { view, effect: null };
 }
 
-function send(view: RoundView, text: string, silentRun: number): Step {
-  return { view: { ...view, phase: "thinking", held: text, silentRun }, effect: { type: "respond", text } };
+function send(view: RoundView, text: string, silentRun: number, signals: Signals = {}): Step {
+  return { view: { ...view, phase: "thinking", held: text, heldSignals: signals, silentRun }, effect: { type: "respond", text, signals } };
 }
 
 /** Put on screen the line that arrived while the round was held. */
 function release(view: RoundView): RoundView {
   if (view.arrived === null) return view;
-  return { ...view, line: view.arrived.line, lineNo: view.lineNo + 1, closed: view.arrived.closed, held: null, arrived: null };
+  return { ...view, line: view.arrived.line, lineNo: view.lineNo + 1, closed: view.arrived.closed, held: null, heldSignals: {}, arrived: null };
 }
 
 /** Where a new line from the harness puts the round. */
@@ -129,7 +136,7 @@ export function transition(view: RoundView, event: RoundEvent): Step {
     case "line_ready": {
       if (held) return stay({ ...view, arrived: { line: event.line, closed: event.closed }, resume: afterLine(event.closed) });
       if (phase !== "thinking" && phase !== "connecting") return stay(view);
-      return stay({ ...view, line: event.line, lineNo: view.lineNo + 1, closed: event.closed, held: null, phase: afterLine(event.closed) });
+      return stay({ ...view, line: event.line, lineNo: view.lineNo + 1, closed: event.closed, held: null, heldSignals: {}, phase: afterLine(event.closed) });
     }
 
     case "line_spoken":
@@ -149,7 +156,7 @@ export function transition(view: RoundView, event: RoundEvent): Step {
       const text = event.text.trim();
       // An empty turn is only ever sent on purpose: Stuck, or silence. A stray Enter spends nothing.
       if (text === "") return stay(view);
-      return send(view, text, 0);
+      return send(view, text, 0, event.signals);
     }
 
     case "tap_stuck":
@@ -169,7 +176,7 @@ export function transition(view: RoundView, event: RoundEvent): Step {
 
     case "tap_send_again":
       if (phase !== "turn_failed" || view.held === null) return stay(view);
-      return { view: { ...view, phase: "thinking" }, effect: { type: "respond", text: view.held } };
+      return { view: { ...view, phase: "thinking" }, effect: { type: "respond", text: view.held, signals: view.heldSignals } };
 
     case "give_up":
       if (held) return stay({ ...view, resume: "error" });
@@ -202,9 +209,18 @@ export function transition(view: RoundView, event: RoundEvent): Step {
 
     case "mic_denied":
       // The browser can refuse at any point, and take back a permission it gave. A paused round is told too:
-      // silence that paused it is most often a microphone that was never allowed.
+      // silence that paused it is most often a microphone that was never allowed. A pause the learner chose is kept
+      // for when the microphone is back.
       if (view.input !== "voice" || !(LIVE.includes(phase) || phase === "paused") || phase === "mic_blocked") return stay(view);
-      return stay({ ...view, phase: "mic_blocked", resume: held ? view.resume : phase, pausedBy: null });
+      return stay({ ...view, phase: "mic_blocked", resume: held ? view.resume : phase, pausedBy: view.pausedBy === "learner" ? "learner" : null });
+
+    case "mic_back":
+      if (phase !== "mic_blocked") return stay(view);
+      // The learner had paused: the round is paused again, and only they start it.
+      if (view.pausedBy === "learner") return stay({ ...view, phase: "paused" });
+      // The round goes on where the microphone stopped it, with whatever arrived meanwhile. Silences before were most
+      // likely the microphone's, so the count starts again.
+      return stay({ ...release(view), phase: view.resume ?? "listening", resume: null, silentRun: 0 });
 
     case "switch_to_text": {
       if (view.input !== "voice" || !(LIVE.includes(phase) || phase === "paused")) return stay(view);
