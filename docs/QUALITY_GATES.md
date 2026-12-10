@@ -19,7 +19,7 @@
 
 **무료 게이트는 네트워크에 닿지 못한다.** 이 게이트는 비용이 없어야 하고, 턴이 끝날 때 훅이 묻지
 않고 돌린다. 그래서 `npm test`, `npm run verify:harness`, `npm run eval:selftest`는 node를
-`scripts/offline.mjs`와 함께 시작한다. 이 파일은 `fetch`를 던지는 함수로 바꿔 놓는다. Anthropic SDK는
+`scripts/offline.mjs`와 함께 시작한다. 이 파일은 `fetch`를 던지는 함수로 바꿔 놓는다. Gemini SDK는
 모든 요청을 `fetch`로 보내므로, 테스트가 실수로 실제 모델을 부르면 과금되는 대신 그 자리에서
 실패한다. 자가 점검이 띄우는 러너에도 같은 파일이 걸린다.
 
@@ -48,6 +48,8 @@ node --test --test-name-pattern="stuck" test/reducer.test.ts
 | `npm run eval:pilot` | 대화 3개로 실제 비용과 지연을 잰다 | 대화 3개 |
 | `npm run eval` | 전체 기준선 | 대화 15개 |
 | `npm run spar` | 사람이 직접 한 세션 | 세션 1개 |
+| `npm run web:live` | 화면을 실제 모델의 시험관으로 연다. 이 컴퓨터(127.0.0.1)의 3100번에서만 열리고, 턴마다 두뇌 호출이 서버 경로(`web/app/api/brain/route.ts`)로 가며 그 비용과 시간을 서버의 터미널에 적는다. 에이전트는 이 서버에 붙지 않는다. 훅이 `SPARQ_LIVE`와 그 포트를 보고([HARNESS_ENGINEERING.md](HARNESS_ENGINEERING.md) 4절), `scripts/shoot.mjs`는 그 포트와 이 서버의 페이지를 거부한다 | 라운드 하나에 두뇌 호출 약 2×턴 수 |
+| `npm run voice:sample` | 읽기 모델 둘과 목소리 넷으로 시험관의 문장 셋을 읽혀 들어 보고, 첫 소리까지의 시간을 잰다. 고정 문장만 보낸다 | 읽기 호출 24회 |
 
 `npm run eval:summary`와 `npm run eval:report`는 이미 있는 결과를 읽기만 하므로 무료다.
 

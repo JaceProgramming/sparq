@@ -20,7 +20,7 @@ paths:
 - **원장과 턴 기록은 JSON으로 왕복되어야 한다.** 저장, 이어 하기, 화면이 여기에 기댄다.
   `Date`, `Map`, 클래스 인스턴스를 넣지 않는다.
 - **모델 호출은 `llm.ts`에서만.** 모델 id는 `config.ts`에 두고, `client()`는 인자 없이 만들고,
-  `temperature`, `top_p`, `top_k`, `budget_tokens`를 보내지 않는다.
+  `temperature`, `topP`, `topK`, `thinkingBudget`을 보내지 않는다.
 - **칭찬 어휘나 검사 규칙을 고칠 때는** 걸려야 하는 문장과 걸리면 안 되는 문장을 함께 테스트에 넣는다.
   멀쩡한 질문("Good for whom?")을 거부하는 것도 버그다.
 - **고정 문장은 제품의 문구다.** `fallbackLine`의 문장을 바꾸면 명세 7절의 표도 바꾼다. 모든 고정

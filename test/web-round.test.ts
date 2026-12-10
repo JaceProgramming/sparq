@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { defaultConfig } from "../src/harness/config.ts";
 import { SparSession } from "../src/harness/engine.ts";
@@ -7,12 +8,13 @@ import { createLedger } from "../src/harness/reducer.ts";
 import { turnKind } from "../src/harness/reducer.ts";
 import { sessionRecord } from "../src/harness/record.ts";
 import type { Exchange, Ledger } from "../src/harness/types.ts";
-import { REPEATS_NOTED, STUCK_TURNS_NOTED, turnNow, weakLabel } from "../web/lib/copy.ts";
+import { KEPT_HERE, LIVE_NOTE, REPEATS_NOTED, SENT_LIVE, SENT_NOWHERE, STAND_IN_NOTE, STUCK_TURNS_NOTED, examinerNote, turnNow, weakLabel, whereTurnsGo } from "../web/lib/copy.ts";
 import { MIN_TURNS, MOTIONS, TURN_CHOICES, motionProblem } from "../web/lib/motions.ts";
 import { addRound, clearLeft, getRounds, leftRound, unsentWords } from "../web/lib/rounds.ts";
 import { type Phase, type RoundEvent, type RoundView, SILENT_TURNS_BEFORE_PAUSE, initialView, transition } from "../web/lib/round-machine.ts";
 import { StandInBrain, StandInFailure, read, standInPlan } from "../web/lib/standin-brain.ts";
-import { clockText, heardKey, micIsOn, speakingMs } from "../web/lib/voice-standin.ts";
+import { ORB_REACH, easeLevel, surfaceRadius, surfaceWave, project, sphereEdges, spherePoints } from "../web/lib/orb.ts";
+import { clockText, heardKey, micIsOn, speakingMs, standInLevel } from "../web/lib/voice-standin.ts";
 
 /** Play events from a view. Returns the last view and every effect on the way. */
 function play(view: RoundView, events: RoundEvent[]) {
@@ -554,4 +556,76 @@ test("a motion is one statement with no question mark", () => {
 test("the round lengths on offer include the harness default and none is below the floor", () => {
   assert.ok(TURN_CHOICES.includes(defaultConfig().maxTurns));
   assert.ok(TURN_CHOICES.every((turns) => turns >= MIN_TURNS));
+});
+
+test("the stand-in's voice level is silent outside the line, rises within each word and stays between 0 and 1", () => {
+  const line = "What is one specific case that shows it?";
+  const total = speakingMs(line);
+  assert.equal(standInLevel(line, -1), 0);
+  assert.equal(standInLevel(line, total), 0);
+  assert.equal(standInLevel("", 100), 0);
+  const levels = Array.from({ length: 200 }, (_, i) => standInLevel(line, (i / 200) * total));
+  assert.ok(levels.every((level) => level >= 0 && level <= 1));
+  assert.ok(Math.max(...levels) > 0.5, "the line is heard");
+  assert.ok(levels.filter((level) => level === 0).length > 8, "there are gaps between words");
+});
+
+test("the orb's dots lie evenly on the sphere, each joined to its neighbours, and the same every time", () => {
+  const points = spherePoints(120);
+  assert.equal(points.length, 120);
+  assert.deepEqual(points, spherePoints(120));
+  for (const p of points) assert.ok(Math.abs(Math.hypot(p.x, p.y, p.z) - 1) < 1e-9);
+  const edges = sphereEdges(points, 3);
+  const keys = new Set(edges.map(([a, b]) => `${a}-${b}`));
+  assert.equal(keys.size, edges.length, "no line is drawn twice");
+  assert.ok(edges.every(([a, b]) => a < b));
+  const joined = new Set(edges.flat());
+  assert.equal(joined.size, 120, "every dot is joined to another");
+});
+
+test("the orb is drawn inside its radius, swells only with the level, and its level falls slower than it rises", () => {
+  const point = { x: 0.6, y: 0.48, z: 0.64 };
+  for (const angle of [0, 1, 2.5, 4]) {
+    const dot = project(point, angle, 0.35, 10);
+    assert.ok(Math.hypot(dot.x, dot.y) <= 10 + 1e-9);
+    assert.ok(dot.near >= 0 && dot.near <= 1);
+  }
+  const points = spherePoints(120);
+  for (const [i, p] of points.entries()) assert.equal(surfaceRadius(p, i * 97, 0, 0), 1, "a silent, inactive orb is at rest");
+  const radii = points.flatMap((p) => [0, 400, 1300].map((ms) => surfaceRadius(p, ms, 1, 1)));
+  assert.ok(radii.every((r) => r > 0.5 && r <= ORB_REACH), "the surface never leaves the square the orb is fitted to");
+  assert.ok(Math.max(...radii) - Math.min(...radii) > 0.1, "at the loudest the surface visibly moves");
+  const quiet = points.map((p) => surfaceRadius(p, 400, 0.2, 1));
+  const loud = points.map((p) => surfaceRadius(p, 400, 1, 1));
+  const spread = (rs: number[]) => Math.max(...rs) - Math.min(...rs);
+  assert.ok(spread(loud) > spread(quiet), "a louder voice moves the surface more");
+  // Neighbours move together, so the net ripples as one surface rather than as loose dots.
+  const [a, b] = sphereEdges(points, 3)[0] ?? [0, 1];
+  assert.ok(Math.abs(surfaceWave(points[a]!, 700) - surfaceWave(points[b]!, 700)) < 0.6);
+  const up = easeLevel(0, 1, 50);
+  const down = 1 - easeLevel(1, 0, 50);
+  assert.ok(up > down, "it rises quicker than it falls");
+  assert.equal(easeLevel(0.4, 0.4, 100), 0.4);
+});
+
+// ── Which examiner, and where the turns go ───────────────────────────────────
+
+test("the screens name the examiner they have, and say turns leave the browser only with the model", () => {
+  assert.equal(examinerNote("stand-in"), STAND_IN_NOTE);
+  assert.equal(examinerNote("live"), LIVE_NOTE);
+  assert.equal(whereTurnsGo("stand-in"), `${KEPT_HERE} ${SENT_NOWHERE}`);
+  assert.equal(whereTurnsGo("live"), `${KEPT_HERE} ${SENT_LIVE}`);
+  // With the model, nothing may say that nothing is sent, and what is sent is named.
+  assert.ok(!whereTurnsGo("live").includes(SENT_NOWHERE) && !LIVE_NOTE.includes("No model"));
+  for (const part of ["Google's Gemini model", "the motion", "the examiner's notes", "the last few lines of the record"]) {
+    assert.ok(SENT_LIVE.includes(part), `the line no longer says what each call carries: ${part}`);
+  }
+});
+
+test("the lines about the examiner and where turns go are the copy guide's, word for word", () => {
+  // docs/COPY_GUIDE.md, section 5: a line is added to the table first. A line that drifts from it is caught here.
+  const guide = readFileSync(new URL("../docs/COPY_GUIDE.md", import.meta.url), "utf8");
+  for (const line of [STAND_IN_NOTE, LIVE_NOTE, KEPT_HERE, SENT_NOWHERE, SENT_LIVE]) {
+    assert.ok(guide.includes(line), `docs/COPY_GUIDE.md does not have this line as the screen says it: ${line}`);
+  }
 });

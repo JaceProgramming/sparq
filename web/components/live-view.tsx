@@ -1,8 +1,10 @@
 "use client";
 
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { turnOf } from "../lib/copy.ts";
+import { examinerNote, turnOf } from "../lib/copy.ts";
+import type { Examiner } from "../lib/examiner.ts";
 import { type RoundEvent, type RoundView, SILENT_TURNS_BEFORE_PAUSE, transition } from "../lib/round-machine.ts";
+import { Orb } from "./orb.tsx";
 import { Mark, Notice, Row } from "./parts.tsx";
 
 /**
@@ -25,9 +27,9 @@ export interface VoiceFacts {
   /** The count beside the status line, as text: time since the question, then time spoken. */
   clock: string;
   onMic: () => void;
+  /** The level of the examiner's voice now, from 0 to 1. Read on every frame the orb draws while the examiner speaks. */
+  examinerLevel: () => number;
 }
-
-export const STAND_IN_NOTE = "Stand-in examiner: it reads your turns with simple word rules and asks fixed questions. No model is called.";
 
 function MicIcon({ on }: { on: boolean }) {
   return (
@@ -45,7 +47,7 @@ export function LiveView({
   onAnswer,
   dispatch,
   voice,
-  standIn,
+  examiner,
   played = true,
 }: {
   view: RoundView;
@@ -54,7 +56,8 @@ export function LiveView({
   onAnswer: (text: string) => void;
   dispatch: (event: RoundEvent) => void;
   voice?: VoiceFacts;
-  standIn: boolean;
+  /** Which examiner the round has, said under the controls. Null where a state is drawn to be looked at. */
+  examiner: Examiner | null;
   /** False where a state is drawn to be looked at and no round is going on: focus is not moved and nothing is read out. */
   played?: boolean;
 }) {
@@ -224,6 +227,13 @@ export function LiveView({
         </p>
       </Row>
 
+      {/* The examiner's orb, in a voice round only. It stays in place to the closing line and the error, so nothing below it moves. */}
+      {voice && !text && phase !== "idle" && phase !== "report" ? (
+        <Row>
+          <Orb speaking={phase === "examiner_speaking"} level={voice.examinerLevel} />
+        </Row>
+      ) : null}
+
       {waiting ? (
         <Row mark={<Mark speaker="examiner" busy />}>
           <p className="status" role="status">
@@ -337,7 +347,7 @@ export function LiveView({
               End round
             </button>
           </div>
-          {standIn ? <p className="lede">{STAND_IN_NOTE}</p> : null}
+          {examiner ? <p className="lede">{examinerNote(examiner)}</p> : null}
         </Row>
       )}
     </>

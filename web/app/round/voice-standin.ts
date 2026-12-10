@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { VoiceFacts } from "../../components/live-view.tsx";
 import type { RoundEvent, RoundView } from "../../lib/round-machine.ts";
-import { clockText, heardKey, micIsOn, speakingMs } from "../../lib/voice-standin.ts";
+import { clockText, heardKey, micIsOn, speakingMs, standInLevel } from "../../lib/voice-standin.ts";
 
 /** Typing in one of these is typing, not speech. */
 const FIELDS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
@@ -43,11 +43,18 @@ export function useVoiceStandIn({
     now.current = { view, heard, micOn, dispatch, onHeard };
   });
 
+  // When the examiner began the line now being spoken, for the level the orb reads. Null while it is not speaking.
+  const speakingSince = useRef<number | null>(null);
+
   // The examiner's voice: the line is spoken after a while, unless the learner speaks over it first.
   useEffect(() => {
     if (!voice || phase !== "examiner_speaking") return;
+    speakingSince.current = performance.now();
     const timer = setTimeout(() => now.current.dispatch({ type: "line_spoken" }), speakingMs(line ?? ""));
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      speakingSince.current = null;
+    };
   }, [voice, phase, line, lineNo]);
 
   // Silence: no speech for this long after the question.
@@ -91,5 +98,6 @@ export function useVoiceStandIn({
   }, [voice]);
 
   if (!voice) return undefined;
-  return { micOn, clock: clockText(elapsed), onMic: () => setMicOffAt((at) => (at === lineNo ? null : lineNo)) };
+  const examinerLevel = () => (speakingSince.current === null ? 0 : standInLevel(now.current.view.line ?? "", performance.now() - speakingSince.current));
+  return { micOn, clock: clockText(elapsed), onMic: () => setMicOffAt((at) => (at === lineNo ? null : lineNo)), examinerLevel };
 }

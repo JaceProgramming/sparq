@@ -37,7 +37,8 @@ npm run doctor           # checks credentials and model access, free
 npm run spar -- "Remote work makes teams less creative." --turns 10 --debug
 ```
 
-`spar` needs Anthropic API credentials; `doctor` says how to get them. In a
+`spar` needs a Gemini API key from a project with billing on; `doctor` says
+how to set it. In a
 session, `/debug` toggles the per-turn trace and `/quit` ends early. Each
 session is saved to `sessions/` with the ledger, the transcript and counts of
 your crutch words, hedges and vague words.
@@ -46,6 +47,7 @@ your crutch words, hedges and vague words.
 
 ```sh
 npm run web:dev          # a text round in the browser, from setup to report; no model is called
+npm run web:live         # the same screens with the model as the examiner, on 127.0.0.1:3100 only (paid)
 npm run web:build        # the production build; nothing is deployed
 ```
 
@@ -91,8 +93,8 @@ to run on eval code nobody has approved. Results go to
 trace per dialog) and the report to `.claude/hillclimb/socratic/report.html`.
 Add `--reps 3` to `npm run eval --` to see run-to-run noise.
 
-The examiner and the simulated learner run on `claude-haiku-5-5`; the judge on
-`claude-sonnet-5-5` with server-side fallback enabled. Change the examiner's
+The examiner and the simulated learner run on `gemini-3.5-flash-lite` with
+minimal thinking; the judge on `gemini-4-hydrogen` with medium thinking. Change the examiner's
 model with `--model`, and the rest in `src/harness/config.ts`, `eval/judge.ts`
 and `eval/sim-user.ts`.
 

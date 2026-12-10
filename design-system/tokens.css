@@ -140,6 +140,8 @@
   /* The learner's mark is the level meter while the mic is on. This is as long as it gets. */
   --mark-length-live: 3.25rem;
   --mic-size: 4.5rem;
+  /* The examiner's orb in a voice round. Smaller than the question's line is long, so the question stays the largest thing. */
+  --orb-size: 8.5rem;
   --button-height: var(--touch-min);
   --strip-border: var(--border-strong);
   /* A chart is drawn at this width and only ever made smaller, so its labels never grow past the type scale. */
@@ -150,6 +152,7 @@
   :root {
     --margin-col: var(--margin-col-wide);
     --question-size: var(--text-3xl);
+    --orb-size: 11rem;
   }
 }
 

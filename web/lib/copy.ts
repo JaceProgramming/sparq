@@ -1,4 +1,5 @@
 import type { Move, TurnKind, WeakPoint } from "../../src/harness/types.ts";
+import type { Examiner } from "./examiner.ts";
 
 /**
  * Screen wording that is chosen by a value from the harness. Every line here is
@@ -136,6 +137,30 @@ export function roundsCount(count: number): string {
 
 /** Where rounds are kept, said the same way on every screen that says it. */
 export const KEPT_HERE = "Rounds are kept in this browser only.";
+/** Beside KEPT_HERE in Settings, with the stand-in: nothing leaves the browser. */
+export const SENT_NOWHERE = "Nothing is sent anywhere.";
+/**
+ * Beside KEPT_HERE in Settings, with the model as the examiner (D-026): what each of the brain's calls carries.
+ * The ledger is the examiner's notes, and the last four lines of the transcript, the report's Record, go with it.
+ */
+export const SENT_LIVE = "During a round, each turn is sent to Google's Gemini model, with the motion, the examiner's notes and the last few lines of the record.";
+
+/** Settings, under Your rounds: where the rounds are kept, and what leaves this browser with the examiner this server has. */
+export function whereTurnsGo(examiner: Examiner): string {
+  return `${KEPT_HERE} ${examiner === "live" ? SENT_LIVE : SENT_NOWHERE}`;
+}
+
+export const STAND_IN_NOTE = "Stand-in examiner: it reads your turns with simple word rules and asks fixed questions. No model is called.";
+/**
+ * The model reads every turn and drafts the lines; the opening line, and any draft that fails the guards, is a
+ * fixed line from the harness. So the model helps write the questions, not writes them all.
+ */
+export const LIVE_NOTE = "Gemini examiner: Google's Gemini model reads your turns and helps write the questions. Each turn is sent to Google.";
+
+/** The line that says which examiner a round has: under Start round, under the live round's controls, and in Settings. */
+export function examinerNote(examiner: Examiner): string {
+  return examiner === "live" ? LIVE_NOTE : STAND_IN_NOTE;
+}
 /**
  * The browser refused a write: what happened, what is left, and (beside it) the way to keep the rounds.
  * It is said the same way whether a round was being kept or deleted, so it names the change and not the round.

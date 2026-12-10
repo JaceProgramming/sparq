@@ -13,9 +13,8 @@ import type { LearnerKind } from "./grade.ts";
  */
 
 export const JUDGE: RoleModel = {
-  model: "claude-sonnet-5-5",
-  effort: "medium",
-  thinking: "adaptive",
+  model: "gemini-4-hydrogen",
+  thinking: "medium",
   maxTokens: 8000,
   timeoutMs: 180_000,
 };
@@ -119,8 +118,6 @@ export async function judgeDialog(motion: string, transcript: Exchange[], role: 
     system: JUDGE_SYSTEM,
     messages: [{ role: "user", content: judgeInput(motion, transcript) }],
     schema: JudgeSchema,
-    // Claude Sonnet 5.5: retry a declined request on the fallback model inside the same call.
-    fallback: true,
   });
   try {
     return { turns: alignVerdicts(data, turns), model: meta.model, usage: meta.usage };

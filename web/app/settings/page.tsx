@@ -1,12 +1,12 @@
 "use client";
 
 import { useRef } from "react";
-import { STAND_IN_NOTE } from "../../components/live-view.tsx";
 import { useInBrowser, useRounds, useSettings } from "../../components/hooks.ts";
 import { ConfirmDelete, ExportButton } from "../../components/keep.tsx";
 import { Row } from "../../components/parts.tsx";
 import { ThemeButton } from "../../components/site-header.tsx";
-import { KEPT_HERE, roundsCount } from "../../lib/copy.ts";
+import { examinerNote, roundsCount, whereTurnsGo } from "../../lib/copy.ts";
+import { thisServersExaminer } from "../../lib/examiner.ts";
 import { TURN_CHOICES } from "../../lib/motions.ts";
 import { removeAllRounds } from "../../lib/rounds.ts";
 import { setTurns } from "../../lib/settings.ts";
@@ -15,6 +15,7 @@ export default function SettingsPage() {
   const settings = useSettings();
   const inBrowser = useInBrowser();
   const rounds = useRounds();
+  const examiner = thisServersExaminer();
   const count = useRef<HTMLParagraphElement>(null);
   return (
     <>
@@ -44,7 +45,7 @@ export default function SettingsPage() {
 
       <Row ruled>
         <h2 className="label">Your rounds</h2>
-        <p className="noted">{`${KEPT_HERE} Nothing is sent anywhere.`}</p>
+        <p className="noted">{whereTurnsGo(examiner)}</p>
         <p className="taken pb-4" ref={count} tabIndex={-1}>
           {inBrowser ? `${roundsCount(rounds.length)} kept.` : " "}
         </p>
@@ -62,7 +63,7 @@ export default function SettingsPage() {
 
       <Row ruled>
         <h2 className="label">Examiner</h2>
-        <p className="noted">{STAND_IN_NOTE}</p>
+        <p className="noted">{examinerNote(examiner)}</p>
       </Row>
     </>
   );

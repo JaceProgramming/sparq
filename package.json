@@ -13,21 +13,23 @@
   "scripts": {
     "spar": "node src/cli/spar.ts",
     "doctor": "node src/cli/doctor.ts",
+    "voice:sample": "node src/cli/voice-sample.ts",
     "test": "node --import ./scripts/offline.mjs --test \"test/*.test.ts\"",
     "typecheck": "tsc --noEmit && tsc --noEmit -p web/tsconfig.check.json",
     "verify:harness": "node --import ./scripts/offline.mjs --test scripts/verify-harness.ts scripts/verify-hooks.ts",
     "check": "npm run typecheck && npm test && npm run verify:harness && npm run eval:selftest",
     "eval:selftest": "node --import ./scripts/offline.mjs eval/selftest.ts",
-    "web:dev": "npm run dev --workspace web --",
+    "web:dev": "SPARQ_LIVE=0 npm run dev --workspace web --",
+    "web:live": "SPARQ_LIVE=1 npm run dev --workspace web -- --hostname 127.0.0.1 --port 3100",
     "web:build": "npm run build --workspace web",
     "eval:judge-check": "node eval/judge-check.ts",
-    "eval:pilot": "SPARQ_EVAL_ONLY=evader-remote,stuck-juniors,clear_c1-pricing node eval/run-eval.mjs --flow .claude/hillclimb/socratic --variant baseline --model claude-haiku-5-5 --timeout-s 600",
-    "eval": "node eval/run-eval.mjs --flow .claude/hillclimb/socratic --variant baseline --model claude-haiku-5-5 --timeout-s 600",
+    "eval:pilot": "SPARQ_EVAL_ONLY=evader-remote,stuck-juniors,clear_c1-pricing node eval/run-eval.mjs --flow .claude/hillclimb/socratic --variant baseline --model gemini-3.5-flash-lite --timeout-s 600",
+    "eval": "node eval/run-eval.mjs --flow .claude/hillclimb/socratic --variant baseline --model gemini-3.5-flash-lite --timeout-s 600",
     "eval:summary": "node eval/summarize.ts .claude/hillclimb/socratic baseline",
     "eval:report": "node eval/build-report-lite.mjs .claude/hillclimb/socratic"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.17.0",
+    "@google/genai": "^3.7.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

@@ -42,16 +42,16 @@ disable-model-invocation: true
 
 ## 1. 자격 점검: `npm run doctor`
 
-모델 정보만 읽어 비용은 없지만 소유자의 계정으로 접속한다. 실패하면 로그인이 필요하다.
-소유자가 자기 터미널이나 프롬프트의 `!`로 직접 한다.
+모델 정보만 읽어 비용은 없지만 소유자의 키로 접속한다. 실패하면 키가 없거나 거부된 것이다.
+소유자가 자기 터미널에서 직접 넣는다. 셸 설정 파일(예: `~/.zshrc`)에 적고 Claude Code를 다시 열어야
+이 세션의 명령에 키가 보인다.
 
 ```
-! ant auth login        # 브라우저 로그인. 또는 ANTHROPIC_API_KEY 환경 변수
+export GEMINI_API_KEY=...   # https://aistudio.google.com/apikey 의 키
 ```
 
-키나 로그인 코드를 대화에 붙여 넣지 않게 한다. 한 가지를 함께 알린다: Claude Code가 자신의
-`/login`이 만료된다고 경고하면 계속하기 전에 `/login`부터 한다. 그러지 않으면 Claude Code가
-이 로그인으로 넘어가 대화가 Console 조직으로 과금될 수 있다.
+키를 대화에 붙여 넣지 않게 한다. 결제가 켜진 프로젝트의 키여야 한다는 것을 함께 알린다. 무료 등급은
+보낸 내용을 구글이 제품 개선에 쓰고, `doctor`는 등급을 가려내지 못한다(D-027).
 
 ## 2. 판정 모델 점검: `npm run eval:judge-check`
 

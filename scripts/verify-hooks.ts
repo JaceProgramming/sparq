@@ -31,12 +31,13 @@ interface Decide {
   approvalDecision(input: unknown, current: string): Verdict | null;
   afterGate(cache: StopCache, fingerprint: string, passed: boolean): { outcome: string; attempt?: number; cache: StopCache };
   MAX_BLOCKS: number;
+  LIVE_PORT: string;
 }
 
 const decide = (await import(pathToFileURL(join(root, ".claude/hooks/decide.mjs")).href)) as Decide;
 const packageScripts = (JSON.parse(read("package.json")) as { scripts: Record<string, string> }).scripts;
 /** npm scripts that call the real API: the ones that run an entry point that does. */
-const paid = (name: string) => /src\/cli\/spar\.ts|eval\/judge-check\.ts|eval\/run-eval\.mjs/.test(packageScripts[name] ?? "");
+const paid = (name: string) => /src\/cli\/spar\.ts|src\/cli\/voice-sample\.ts|eval\/judge-check\.ts|eval\/run-eval\.mjs|SPARQ_LIVE=1/.test(packageScripts[name] ?? "");
 
 test("the decisions are pure: decide.mjs imports nothing and touches nothing", () => {
   const source = read(".claude/hooks/decide.mjs")
@@ -60,6 +61,25 @@ const FREE = [
   "npm run eval:summary | tail -20",
   "node --test test/reducer.test.ts",
   "node --test test/eval.test.ts",
+  // The free screens and a page of them; only the brain's route costs.
+  "curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/round",
+  "grep -n api/brain web/lib/brain-wire.ts",
+  "node scripts/shoot.mjs /tmp/steps.json --out /tmp/shots",
+  "node scripts/shoot.mjs /tmp/steps.json --out /tmp/shots --base http://localhost:3000",
+  // Reading about the live server, and seeing whether the owner has it up, is not reaching it.
+  'grep -n "SPARQ_LIVE=1" package.json',
+  'grep -rn ":3100" docs',
+  "lsof -nP -iTCP:3100 -sTCP:LISTEN",
+  "unset SPARQ_LIVE",
+  // The switch turned off is the free server.
+  "SPARQ_LIVE=0 npm run dev --workspace web -- --port 3411",
+  "export SPARQ_LIVE=0",
+  "env SPARQ_LIVE= npx next dev",
+  // Taking the switch or its export away.
+  "env -u SPARQ_LIVE npm run dev --workspace web",
+  "export -n SPARQ_LIVE",
+  "typeset +x SPARQ_LIVE",
+  'git commit -m "web: the brain route refuses other sites on 127.0.0.1:3100"',
   'node --test --test-name-pattern="harness_sha" scripts/verify-hooks.ts',
   "node eval/selftest.ts",
   "node eval/summarize.ts .claude/hillclimb/socratic baseline",
@@ -87,6 +107,7 @@ const FREE = [
   // A URL, a flag or a file name that is searched for, printed or committed is text.
   'grep -rn "https://api.anthropic.com" docs',
   'echo "see https://api.anthropic.com/v1/models"',
+  'grep -rn "generativelanguage.googleapis.com" docs',
   'grep -n -- "--approve-harness" eval/run-eval.mjs',
   'git commit -m "eval: run-eval.mjs refuses without --approve-harness"',
   "grep -n node eval/run-eval.mjs",
@@ -122,6 +143,7 @@ const REASON = {
   runner: /^대역이 아닌 모델로 평가 러너 실행/,
   flow: /^대역 모델의 결과를 프로젝트의 흐름에/,
   api: /^API 직접 호출/,
+  live: /^실제 모델을 부르는 화면 서버/,
   ant: /ant CLI/,
   approve: /^평가 코드 승인 기록/,
   record: /^승인 기록\(harness_sha\)/,
@@ -198,6 +220,34 @@ const GATED: [command: string, why: keyof typeof REASON][] = [
   ["if npm run eval; then echo ok; fi", "script"],
   // The entry points, run directly.
   ['node src/cli/spar.ts "x"', "entry"],
+  ["node src/cli/voice-sample.ts /tmp/voices", "entry"],
+  ["npm run voice:sample -- /tmp/voices", "script"],
+  ["npm run web:live", "script"],
+  ['curl -X POST http://127.0.0.1:3100/api/brain -d "{}"', "api"],
+  ['curl -X POST http://127.0.0.1:3100/api/brain -d "{}"', "live"],
+  ["wget -qO- localhost:3100/api/brain", "api"],
+  // Any server of the screens with the live switch on is a live one, however it is started.
+  ["SPARQ_LIVE=1 npm run dev --workspace web", "live"],
+  ["cd web && SPARQ_LIVE=1 npx next dev", "live"],
+  ["timeout 900 env SPARQ_LIVE=1 npm run dev --workspace web", "live"],
+  ["nohup env SPARQ_LIVE=1 npm run dev --workspace web", "live"],
+  ["time SPARQ_LIVE=1 npx next dev", "live"],
+  ["export SPARQ_LIVE=1 && npm run dev --workspace web", "live"],
+  ["env SPARQ_LIVE=1 npm run dev --workspace web", "live"],
+  ["SPARQ_LIVE=1; export SPARQ_LIVE; npm run dev --workspace web", "live"],
+  ["declare -x SPARQ_LIVE=1", "live"],
+  // Exporting the switch by name hands on whatever it was set to before.
+  ["export SPARQ_LIVE", "live"],
+  ["declare -x SPARQ_LIVE", "live"],
+  ["typeset -x SPARQ_LIVE", "live"],
+  // npm's other words for run.
+  ["npm rum web:live", "script"],
+  ["npm urn eval", "script"],
+  // Anything sent to the live server: the screenshot script driving a round, code given to node or python.
+  ["node scripts/shoot.mjs /tmp/steps.json --out /tmp/shots --base http://127.0.0.1:3100", "live"],
+  ['BASE=http://127.0.0.1:3100 node scripts/shoot.mjs /tmp/steps.json --out /tmp/shots --base "$BASE"', "live"],
+  ["node -e \"await fetch('http://127.0.0.1:3100/api/brain', { method: 'POST', body: '{}' })\"", "live"],
+  ["python3 -c \"import urllib.request; urllib.request.urlopen('http://localhost:3100/api/brain', b'{}')\"", "live"],
   ["cd src/cli && node spar.ts", "entry"],
   ["npx tsx src/cli/spar.ts", "entry"],
   ["node eval/judge-check.ts", "entry"],
@@ -236,6 +286,8 @@ const GATED: [command: string, why: keyof typeof REASON][] = [
   ["python3 - <<'PY'\nimport json\np = '.claude/hillclimb/socratic/_state.json'\ns = json.load(open(p))\ns['harness_sha'] = 'x'\njson.dump(s, open(p, 'w'))\nPY", "record"],
   // The API without the project's code.
   ["curl -s https://api.anthropic.com/v1/messages -d @body.json", "api"],
+  ['curl -s "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent" -d @body.json', "api"],
+  ["wget -qO- https://generativelanguage.googleapis.com/v1beta/models", "api"],
   ["ant messages create --model claude-haiku-5-5", "ant"],
 ];
 
@@ -252,6 +304,17 @@ const STOPPED_NEEDLESSLY: [command: string, why: keyof typeof REASON][] = [
   ["time grep -c node eval/run-eval.mjs", "runner"],
   // A script in another language that only reads the approval, or only names it, is taken to write it.
   ["python3 - <<'PY'\nimport json\nprint(json.load(open('.claude/hillclimb/socratic/_state.json')).get('harness_sha'))\nPY", "record"],
+  // A page of the live server costs nothing until a round is played on it, and any address on its port is stopped.
+  ["curl -s http://127.0.0.1:3100/round", "live"],
+  ["node -e \"console.log('open http://127.0.0.1:3100/round')\"", "live"],
+  // web:dev turns the switch off itself, so this starts the free server; the guard does not read package.json.
+  ["SPARQ_LIVE=1 npm run web:dev", "live"],
+  // The screens turn live only on 1; the guard takes any value but 0 or nothing as on.
+  ["SPARQ_LIVE=true npm run dev --workspace web", "live"],
+  // The brain's path on the free server, which refuses it.
+  ["curl -X POST http://localhost:3000/api/brain -d '{}'", "api"],
+  // A search behind a program that is not a reader, for text that turns the switch on.
+  ["find web -name '*.ts' -exec grep -l SPARQ_LIVE=1 {} +", "live"],
 ];
 
 /** Commands that would start a paid run or change the approval, and that the guard does not see. Also in section 6. */
@@ -268,6 +331,14 @@ const NOT_SEEN = [
   "node -e \"const { default: Anthropic } = await import('@anthropic-ai/sdk'); await new Anthropic().messages.create({})\"",
   // An approval record put in place without the field's name appearing in the command.
   "cp /tmp/forged.json .claude/hillclimb/socratic/_state.json",
+  // The live switch written into a file Next reads, then a server started without npm run web:dev
+  // (which turns the switch off whatever the file says).
+  "echo SPARQ_LIVE=1 >> web/.env.local && cd web && npx next dev",
+  // The live server's address kept in a variable for a later command. scripts/shoot.mjs refuses that port itself.
+  'BASE=http://127.0.0.1:3100; node scripts/shoot.mjs /tmp/steps.json --out /tmp/shots --base "$BASE"',
+  // A script runner other than npm, pnpm, yarn and bun, handed a paid script by name.
+  "npx npm-run-all web:live",
+  'npx concurrently "npm:web:live"',
 ];
 
 test("the Bash guard has nothing to say about free commands", () => {
@@ -289,7 +360,7 @@ test("the guard's known false alarms and blind spots are the ones the guide list
 test("the Bash guard stops every paid run and every approval, and says which it is", () => {
   assert.deepEqual(
     Object.keys(packageScripts).filter(paid).sort(),
-    ["eval", "eval:judge-check", "eval:pilot", "spar"],
+    ["eval", "eval:judge-check", "eval:pilot", "spar", "voice:sample", "web:live"],
     "the set of paid scripts changed: update decide.mjs, .claude/settings.json and docs/QUALITY_GATES.md section 2",
   );
   for (const [command, why] of GATED) {
@@ -299,6 +370,28 @@ test("the Bash guard stops every paid run and every approval, and says which it 
       `expected "${why}" for: ${command}\n  found: ${JSON.stringify(found)}`,
     );
   }
+});
+
+test("the guard watches the port the live server listens on, and the free server has the live switch off", () => {
+  const live = packageScripts["web:live"] ?? "";
+  assert.equal(/--port\s+(\d+)/.exec(live)?.[1], decide.LIVE_PORT, "web:live listens on another port than decide.mjs watches; change LIVE_PORT with it");
+  assert.match(live, /--hostname\s+127\.0\.0\.1\b/, "web:live listens beyond this computer; see docs/SECURITY_PRIVACY.md section 3");
+  // A web/.env file that sets the switch does not reach a variable that is already set.
+  assert.match(packageScripts["web:dev"] ?? "", /^SPARQ_LIVE=0 /, "web:dev has to turn the live switch off, or a .env file could turn it on");
+  // The screenshot script refuses a live page by the mark the screens write on it, whatever the address.
+  // Comments are dropped first, so a mark or a refusal that was commented out does not count.
+  const uncommented = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1");
+  const marks = /<html[^>]*\sdata-examiner=\{thisServersExaminer\(\)\}/;
+  const refuses = /dataset\.examiner\b[^\n]*\)\) === "live"/;
+  // The reading itself, on made-up lines: commented out, and in use.
+  assert.doesNotMatch(uncommented(`// if ((await evaluate("document.documentElement.dataset.examiner ?? ''")) === "live") {`), refuses);
+  assert.match(uncommented(`if ((await evaluate("document.documentElement.dataset.examiner ?? ''")) === "live") { // stop here`), refuses);
+  assert.doesNotMatch(uncommented(`{/* <html lang="en" data-examiner={thisServersExaminer()}> */}`), marks);
+  assert.match(uncommented(`<html lang="en" data-examiner={thisServersExaminer()}>`), marks);
+  const layout = uncommented(readFileSync(join(root, "web/app/layout.tsx"), "utf8"));
+  const shoot = uncommented(readFileSync(join(root, "scripts/shoot.mjs"), "utf8"));
+  assert.match(layout, marks, "the screens no longer mark which examiner the server has; scripts/shoot.mjs reads that mark");
+  assert.match(shoot, refuses, "scripts/shoot.mjs no longer refuses a page marked live");
 });
 
 test("the Bash guard asks where the owner can answer and refuses where nobody would", () => {
@@ -510,6 +603,14 @@ test("a guard that cannot judge a call blocks what looks paid and lets the rest 
     assert.match(blocked.stderr, /owner/);
     // The fallback matches text, so it is checked against the ways a paid command gets written, not against the tables above.
     for (const command of [
+      ...Object.keys(packageScripts)
+        .filter(paid)
+        .map((name) => `npm run ${name}`),
+      "node src/cli/voice-sample.ts /tmp/voices",
+      "cd web && SPARQ_LIVE=1 npx next dev",
+      "curl -X POST http://127.0.0.1:3100/api/brain -d x",
+      "node scripts/shoot.mjs s.json --out o --base http://localhost:3100",
+      "curl -s https://generativelanguage.googleapis.com/v1beta/models",
       "npm run-script eval",
       "npm run -s eval",
       'npm run "eval:pilot"',
@@ -648,8 +749,10 @@ test("the stop check runs the gate for a changed screen file, and not for what N
   assert.equal(runs(), 2, "a changed file under web/ should make the hook run the gate");
 
   mkdirSync(join(dir, "web/.next/dev"), { recursive: true });
+  mkdirSync(join(dir, "web/.next-live/dev"), { recursive: true });
   mkdirSync(join(dir, "web/node_modules/next"), { recursive: true });
   writeFileSync(join(dir, "web/.next/dev/trace"), "x");
+  writeFileSync(join(dir, "web/.next-live/dev/trace"), "x");
   writeFileSync(join(dir, "web/node_modules/next/index.js"), "x");
   writeFileSync(join(dir, "web/next-env.d.ts"), "x");
   stopCheck(dir);

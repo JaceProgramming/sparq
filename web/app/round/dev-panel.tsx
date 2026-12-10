@@ -21,7 +21,8 @@ const SLOW_MS = 4000;
 /**
  * Development only: decide how the stand-in reads the next turn, make a turn
  * fail, and see the turn log. It changes what the stand-in reports, never what
- * the harness does with the report.
+ * the harness does with the report. With the live examiner there is no plan:
+ * only the voice stand-in and the turn log are drawn.
  */
 export function DevPanel({
   plan,
@@ -31,7 +32,7 @@ export function DevPanel({
   heard,
   silenceMs,
 }: {
-  plan: StandInPlan;
+  plan: StandInPlan | null;
   log: TurnLog[];
   view: RoundView;
   dispatch: (event: RoundEvent) => void;
@@ -41,34 +42,39 @@ export function DevPanel({
   // The plan is changed in place, by this panel and by the stand-in when it uses it up.
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const set = (change: (plan: StandInPlan) => void) => {
+    if (!plan) return;
     change(plan);
     redraw();
   };
   return (
     <section aria-label="Development tools" className="text-sm">
       <h2 className="label">Development tools. Not part of a build for learners.</h2>
-      <label className="label block pt-2" htmlFor="dev-reading">
-        Read the next turn
-      </label>
-      <select className="field field--plain max-w-measure" id="dev-reading" value={plan.reading} onChange={(event) => set((p) => (p.reading = event.target.value as Reading))}>
-        {READINGS.map(([value, label]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </select>
-      <label className="choice">
-        <input type="checkbox" checked={plan.failOnce} onChange={(event) => set((p) => (p.failOnce = event.target.checked))} />
-        <span>Drop the next turn once</span>
-      </label>
-      <label className="choice">
-        <input type="checkbox" checked={plan.unavailable} onChange={(event) => set((p) => (p.unavailable = event.target.checked))} />
-        <span>Make the examiner unavailable</span>
-      </label>
-      <label className="choice">
-        <input type="checkbox" checked={plan.delayMs >= SLOW_MS} onChange={(event) => set((p) => (p.delayMs = event.target.checked ? SLOW_MS : DEFAULT_DELAY_MS))} />
-        <span>{`Take ${SLOW_MS / 1000} seconds over each turn`}</span>
-      </label>
+      {plan ? (
+        <>
+          <label className="label block pt-2" htmlFor="dev-reading">
+            Read the next turn
+          </label>
+          <select className="field field--plain max-w-measure" id="dev-reading" value={plan.reading} onChange={(event) => set((p) => (p.reading = event.target.value as Reading))}>
+            {READINGS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <label className="choice">
+            <input type="checkbox" checked={plan.failOnce} onChange={(event) => set((p) => (p.failOnce = event.target.checked))} />
+            <span>Drop the next turn once</span>
+          </label>
+          <label className="choice">
+            <input type="checkbox" checked={plan.unavailable} onChange={(event) => set((p) => (p.unavailable = event.target.checked))} />
+            <span>Make the examiner unavailable</span>
+          </label>
+          <label className="choice">
+            <input type="checkbox" checked={plan.delayMs >= SLOW_MS} onChange={(event) => set((p) => (p.delayMs = event.target.checked ? SLOW_MS : DEFAULT_DELAY_MS))} />
+            <span>{`Take ${SLOW_MS / 1000} seconds over each turn`}</span>
+          </label>
+        </>
+      ) : null}
       {view.input === "voice" ? (
         <>
           <p className="label pt-4">{`Voice stand-in. What you type is taken as speech and Enter ends the turn. ${silenceMs / 1000} seconds with no key is taken as silence. A button that has focus still takes Space and Enter for itself.`}</p>

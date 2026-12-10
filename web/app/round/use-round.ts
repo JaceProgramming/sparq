@@ -9,6 +9,7 @@ import { turnNow } from "../../lib/copy.ts";
 import { type Effect, type InputMode, type Phase, type RoundEvent, type RoundView, initialView, transition } from "../../lib/round-machine.ts";
 import { unsentWords } from "../../lib/rounds.ts";
 import { CONNECT_MS } from "../../lib/voice-standin.ts";
+import { BrainCallFailure, RemoteBrain } from "../../lib/remote-brain.ts";
 import { StandInBrain, StandInFailure, type StandInPlan, standInPlan } from "../../lib/standin-brain.ts";
 
 /** What the live screen shows that comes from the session and not from the round machine. */
@@ -25,12 +26,12 @@ export interface RoundFacts {
 
 /** Only a failure that passes is worth sending again. Anything else stops the round with its record kept. */
 function passes(error: unknown): boolean {
-  return error instanceof StandInFailure && error.retryable;
+  return (error instanceof StandInFailure || error instanceof BrainCallFailure) && error.retryable;
 }
 
 /**
- * One round in this tab: a SparSession on the stand-in brain, driven by the
- * round machine. The machine says what to send; this hook sends it and feeds
+ * One round in this tab: a SparSession on the stand-in brain, or on the model
+ * through the server when the server was started for it, driven by the round machine. The machine says what to send; this hook sends it and feeds
  * the result back as an event. The examiner's line is passed on as it comes.
  */
 export function useRound() {
@@ -114,9 +115,10 @@ export function useRound() {
   }, []);
 
   const start = useCallback(
-    (motion: string, turns: number, input: InputMode = "text") => {
+    (motion: string, turns: number, input: InputMode = "text", live = false) => {
       const cfg = defaultConfig({ maxTurns: turns, resilient: true });
-      sessionRef.current = new SparSession(new StandInBrain(planRef.current, cfg.maxWords), cfg, motion);
+      const brain = live ? new RemoteBrain() : new StandInBrain(planRef.current, cfg.maxWords);
+      sessionRef.current = new SparSession(brain, cfg, motion);
       startedAtRef.current = new Date().toISOString();
       const first = initialView(input);
       viewRef.current = first;

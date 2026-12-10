@@ -17,9 +17,9 @@
 // (words), and the words are then read for a program that starts a paid run.
 
 /** The npm scripts that call the real API. eval:selftest, eval:summary and eval:report are free. */
-const PAID_SCRIPTS = new Set(["spar", "eval", "eval:pilot", "eval:judge-check"]);
+const PAID_SCRIPTS = new Set(["spar", "eval", "eval:pilot", "eval:judge-check", "voice:sample", "web:live"]);
 /** The files that call the real API when they are run. */
-const PAID_ENTRIES = ["spar.ts", "judge-check.ts"];
+const PAID_ENTRIES = ["spar.ts", "judge-check.ts", "voice-sample.ts"];
 /** The eval runner. It calls the real API unless its one model is an offline stand-in. */
 const RUNNER = "run-eval.mjs";
 
@@ -27,6 +27,22 @@ const PACKAGE_MANAGERS = new Set(["npm", "pnpm", "yarn", "bun"]);
 const RUNTIMES = new Set(["node", "bun", "deno", "tsx", "ts-node"]);
 const SHELLS = new Set(["sh", "bash", "zsh", "dash", "ksh", "fish"]);
 const HTTP_CLIENTS = new Set(["curl", "wget", "http", "https", "xh"]);
+/** Model APIs the owner's keys open. The examiner runs on Gemini (D-027); the Anthropic host stays because the owner has an account there too. */
+const API_HOSTS = ["generativelanguage.googleapis.com", "api.anthropic.com"];
+/** The screens' route that calls the model when the owner's live server is up (npm run web:live). A request to it costs the same. */
+const LIVE_PATHS = ["/api/brain"];
+/**
+ * The port of the owner's live server, as package.json's web:live gives it.
+ * Whatever is sent there is a round with the model. scripts/verify-hooks.ts
+ * checks that the two say the same port.
+ */
+export const LIVE_PORT = "3100";
+/** The variable that makes the screens' server call the model, when it is 1 (web/next.config.ts, the brain's route). */
+const LIVE_SWITCH = "SPARQ_LIVE";
+/** A word that may turn the live switch on: any value but 0 or nothing, so that a value the screens would also read as on is not missed. */
+const SWITCHED_ON = new RegExp(`^${LIVE_SWITCH}\\+?=(?!0?$)`);
+/** Programs that set a variable for the commands after them. */
+const SETTERS = new Set(["export", "declare", "typeset", "readonly", "local", "env"]);
 /** Programs that are handed code in a language of their own. What that code does with a file cannot be read off the command. */
 const INTERPRETERS = new Set([...RUNTIMES, "python", "python3", "perl", "ruby", "php", "osascript"]);
 /**
@@ -62,6 +78,7 @@ const REASONS = {
   runner: "대역이 아닌 모델로 평가 러너 실행",
   flow: "대역 모델의 결과를 프로젝트의 흐름에 쓰는 평가 러너 실행",
   api: "API 직접 호출",
+  live: "실제 모델을 부르는 화면 서버를 켜거나 그 서버에 요청",
   ant: "소유자의 계정으로 동작하는 ant CLI",
   approve: "평가 코드 승인 기록 (--approve-harness)",
 };
@@ -249,6 +266,25 @@ function valuesOf(texts, name) {
   return out;
 }
 
+/**
+ * True when a program that sets variables turns the live switch on: with a
+ * value, or by exporting the name alone, which hands on whatever the switch was
+ * set to before. Taking the switch or its export away (`env -u`, `export -n`,
+ * `typeset +x`) does not.
+ */
+function setsSwitch(program, args) {
+  if (!SETTERS.has(program)) return false;
+  if (args.some((word) => SWITCHED_ON.test(word))) return true;
+  if (!args.includes(LIVE_SWITCH)) return false;
+  const flags = args.filter((word) => /^[-+]/.test(word));
+  if (program === "export") return !flags.some((flag) => /^-\w*n/.test(flag));
+  if (program === "declare" || program === "typeset") return flags.some((flag) => /^-\w*x/.test(flag));
+  return false;
+}
+
+/** The words npm takes for running a script: run and its aliases. */
+const RUN_WORDS = new Set(["run", "run-script", "rum", "urn"]);
+
 /** True when the words after a package manager name one of the paid scripts. */
 function runsPaidScript(manager, rest) {
   const plain = [];
@@ -256,7 +292,7 @@ function runsPaidScript(manager, rest) {
     if (VALUE_FLAGS.has(rest[k])) k++;
     else if (!rest[k].startsWith("-")) plain.push(rest[k]);
   }
-  const run = plain.findIndex((word) => word === "run" || word === "run-script");
+  const run = plain.findIndex((word) => RUN_WORDS.has(word));
   // npm runs a script only after "run". pnpm, yarn and bun also run one by its bare name.
   const script = run >= 0 ? plain[run + 1] : manager === "npm" ? undefined : plain[0];
   return PAID_SCRIPTS.has(script ?? "");
@@ -270,9 +306,14 @@ function runsPaidScript(manager, rest) {
  * file has no list for (a version manager, a secrets manager, timeout, env).
  */
 function inspect(piece) {
+  const leading = words(ASSIGNMENTS.exec(piece)?.[0] ?? "");
   const all = words(piece.replace(ASSIGNMENTS, ""));
   const reasons = new Set();
   const nested = [];
+  // The live switch turned on for one command, for the commands after it, or as a variable of the shell.
+  if (leading.some((word) => SWITCHED_ON.test(word)) || setsSwitch(base(all[0] ?? ""), all.slice(1))) reasons.add("live");
+  // The live server's address handed to the command in a variable set in front of it.
+  if (leading.some((word) => word.includes(`:${LIVE_PORT}`))) reasons.add("live");
   if (all.length === 0 || DATA.has(base(all[0]))) return { reasons, nested };
   for (let i = 0; i < all.length; i++) {
     const program = base(all[i]);
@@ -326,7 +367,11 @@ function inspect(piece) {
     if (i === 0 && program === "eval") nested.push(rest.join(" "));
 
     if (program === "ant" && /^[a-z]/.test(rest[0] ?? "")) reasons.add("ant");
-    if (HTTP_CLIENTS.has(program) && rest.some((word) => word.includes("api.anthropic.com"))) reasons.add("api");
+    if (HTTP_CLIENTS.has(program) && rest.some((word) => [...API_HOSTS, ...LIVE_PATHS].some((host) => word.includes(host)))) reasons.add("api");
+    // Any program sent to the live server: an HTTP client, code given to node or python, the screenshot script.
+    if (rest.some((word) => word.includes(`:${LIVE_PORT}`))) reasons.add("live");
+    // The live switch behind a wrapper (timeout, nohup, time, env), for the program that follows it.
+    if (SWITCHED_ON.test(all[i]) || setsSwitch(program, rest)) reasons.add("live");
   }
   return { reasons, nested };
 }

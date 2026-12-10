@@ -1,4 +1,4 @@
-import { ClaudeBrain } from "../src/harness/brain.ts";
+import { ModelBrain } from "../src/harness/brain.ts";
 import { BRAIN_MODEL, defaultConfig } from "../src/harness/config.ts";
 import { SparSession, type TurnLog } from "../src/harness/engine.ts";
 import { LlmFailure } from "../src/harness/llm.ts";
@@ -7,7 +7,7 @@ import { type EvalCase, allCases, selectCases } from "./cases.ts";
 import { type TurnRecord, deterministicGrade, judgedGrade, kindOf, scoreDialog } from "./grade.ts";
 import { judgeDialog } from "./judge.ts";
 import { MockBrain, mockMode } from "./mock-brain.ts";
-import { ClaudeSim, ScriptedSim, type SimUser } from "./sim-user.ts";
+import { ModelSim, ScriptedSim, type SimUser } from "./sim-user.ts";
 
 /**
  * What run-eval.mjs calls. One case is one whole dialog: a scripted learner
@@ -103,8 +103,8 @@ export async function runCase(input: EvalCase, ctx: Ctx): Promise<Run> {
     observer: { ...base.observer, model },
     writer: { ...base.writer, model },
   });
-  const brain: Brain = mode ? new MockBrain(mode, persona.schedule) : new ClaudeBrain(cfg);
-  const sim: SimUser = mode ? new ScriptedSim() : new ClaudeSim();
+  const brain: Brain = mode ? new MockBrain(mode, persona.schedule) : new ModelBrain(cfg);
+  const sim: SimUser = mode ? new ScriptedSim() : new ModelSim();
 
   const session = new SparSession(brain, cfg, topic.motion);
   session.open();

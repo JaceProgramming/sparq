@@ -1,8 +1,9 @@
 "use client";
 
 import { type FormEvent, useRef, useState } from "react";
-import { STAND_IN_NOTE } from "../../components/live-view.tsx";
 import { Row } from "../../components/parts.tsx";
+import { examinerNote } from "../../lib/copy.ts";
+import type { Examiner } from "../../lib/examiner.ts";
 import { MOTIONS, TURN_CHOICES, motionProblem } from "../../lib/motions.ts";
 import type { InputMode } from "../../lib/round-machine.ts";
 
@@ -12,11 +13,14 @@ const OWN = "own";
 export function Setup({
   defaultTurns,
   voiceStandIn,
+  examiner,
   onStart,
 }: {
   defaultTurns: number;
   /** Development only: offer the voice stand-in. A learner is told the round is typed: there is nothing to choose, so no choice is drawn. */
   voiceStandIn: boolean;
+  /** Which examiner the round will have, said under the button that starts it. */
+  examiner: Examiner;
   onStart: (motion: string, turns: number, input: InputMode) => void;
 }) {
   const [input, setInput] = useState<InputMode>("text");
@@ -121,7 +125,7 @@ export function Setup({
         <button className="btn btn--primary" type="submit">
           Start round
         </button>
-        <p className="lede">{STAND_IN_NOTE}</p>
+        <p className="lede">{examinerNote(examiner)}</p>
       </Row>
     </form>
   );

@@ -6,12 +6,16 @@ import { useSettings } from "../../components/hooks.ts";
 import { LiveView } from "../../components/live-view.tsx";
 import { Row } from "../../components/parts.tsx";
 import { DEV_TOOLS } from "../../lib/build.ts";
+import { thisServersExaminer } from "../../lib/examiner.ts";
 import type { InputMode, RoundEvent } from "../../lib/round-machine.ts";
 import { addRound, clearLeft } from "../../lib/rounds.ts";
 import { DevPanel } from "./dev-panel.tsx";
 import { Setup } from "./setup.tsx";
 import { useRound } from "./use-round.ts";
 import { useVoiceStandIn } from "./voice-standin.ts";
+
+/** The model through the server on the owner's live server, the stand-in everywhere else. It does not change while the server runs. */
+const EXAMINER = thisServersExaminer();
 
 export default function RoundPage() {
   const router = useRouter();
@@ -75,7 +79,7 @@ export default function RoundPage() {
   const begin = (motion: string, turns: number, input: InputMode) => {
     // A new round is under way: the one that was walked away from is in History and is no longer pointed to.
     clearLeft();
-    start(motion, turns, input);
+    start(motion, turns, input, EXAMINER === "live");
   };
 
   const send = (event: RoundEvent) => {
@@ -90,15 +94,15 @@ export default function RoundPage() {
   // Development only: a voice round with no microphone. What is typed is taken as speech, into the same words a text round sends.
   const voice = useVoiceStandIn({ view, dispatch: send, heard: answer, onHeard: setAnswer, silenceMs });
 
-  if (view.phase === "idle" || !facts) return <Setup defaultTurns={settings.turns} voiceStandIn={DEV_TOOLS} onStart={begin} />;
+  if (view.phase === "idle" || !facts) return <Setup defaultTurns={settings.turns} voiceStandIn={DEV_TOOLS && EXAMINER === "stand-in"} examiner={EXAMINER} onStart={begin} />;
   if (view.phase === "report") return <Row>{null}</Row>;
 
   return (
     <>
-      <LiveView view={view} facts={facts} answer={answer} onAnswer={setAnswer} dispatch={send} voice={voice} standIn />
+      <LiveView view={view} facts={facts} answer={answer} onAnswer={setAnswer} dispatch={send} voice={voice} examiner={EXAMINER} />
       {DEV_TOOLS ? (
         <Row ruled>
-          <DevPanel plan={plan} log={log} view={view} dispatch={send} heard={answer} silenceMs={silenceMs} />
+          <DevPanel plan={EXAMINER === "stand-in" ? plan : null} log={log} view={view} dispatch={send} heard={answer} silenceMs={silenceMs} />
         </Row>
       ) : null}
     </>

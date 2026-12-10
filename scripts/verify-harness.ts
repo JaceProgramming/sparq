@@ -381,8 +381,8 @@ interface Settings {
 
 const settings = JSON.parse(read(".claude/settings.json")) as Settings;
 const packageScripts = (JSON.parse(read("package.json")) as { scripts: Record<string, string> }).scripts;
-/** npm scripts that call the real API. Anything that runs one of these three entry points with a real model. */
-const paidScripts = Object.keys(packageScripts).filter((name) => /src\/cli\/spar\.ts|eval\/judge-check\.ts|eval\/run-eval\.mjs/.test(packageScripts[name] ?? ""));
+/** npm scripts that call the real API. Anything that runs one of these four entry points with a real model, or starts the screens with the live examiner. */
+const paidScripts = Object.keys(packageScripts).filter((name) => /src\/cli\/spar\.ts|src\/cli\/voice-sample\.ts|eval\/judge-check\.ts|eval\/run-eval\.mjs|SPARQ_LIVE=1/.test(packageScripts[name] ?? ""));
 
 /** Each hook, where it is wired and what it runs. docs/HARNESS_ENGINEERING.md section 4 describes these three. */
 const HOOKS = [
@@ -418,7 +418,7 @@ test("permission rules name real scripts, never allow a paid one, and ask for ea
   for (const name of [...named(settings.permissions.allow), ...named(settings.permissions.ask)]) {
     assert.ok(name in packageScripts, `settings.json names npm run ${name}, which package.json does not have`);
   }
-  assert.deepEqual(paidScripts.sort(), ["eval", "eval:judge-check", "eval:pilot", "spar"], "the set of paid scripts changed; update the guard, settings.json and docs/QUALITY_GATES.md");
+  assert.deepEqual(paidScripts.sort(), ["eval", "eval:judge-check", "eval:pilot", "spar", "voice:sample", "web:live"], "the set of paid scripts changed; update the guard, settings.json and docs/QUALITY_GATES.md");
   for (const name of paidScripts) {
     assert.ok(!named(settings.permissions.allow).includes(name), `npm run ${name} is paid and must not be allowed without a prompt`);
     assert.ok(named(settings.permissions.ask).includes(name), `npm run ${name} is paid and should be in permissions.ask`);
@@ -501,10 +501,10 @@ test("under the offline guard a test file cannot fetch, and the SDK cannot send 
 
   // The SDK, with a key that is not one and an address nothing listens on, so that a guard that failed would still reach nobody.
   const probe = [
-    'import Anthropic from "@anthropic-ai/sdk";',
-    'const client = new Anthropic({ apiKey: "not-a-key", baseURL: "http://127.0.0.1:9", maxRetries: 0 });',
+    'import { GoogleGenAI } from "@google/genai";',
+    'const client = new GoogleGenAI({ apiKey: "not-a-key", httpOptions: { baseUrl: "http://127.0.0.1:9", retryOptions: { attempts: 1 } } });',
     "try {",
-    '  await client.messages.create({ model: "none", max_tokens: 1, messages: [{ role: "user", content: "x" }] });',
+    '  await client.models.generateContent({ model: "none", contents: "x" });',
     '  console.log("SENT");',
     "} catch (error) {",
     "  console.log(String(error?.cause?.message ?? error?.message));",

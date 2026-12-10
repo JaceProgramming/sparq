@@ -4,8 +4,8 @@ import { ObservationSchema } from "./observation.ts";
 import { OBSERVER_SYSTEM, observerInput, rewriteRequest, writerBrief, writerSystem } from "./prompts.ts";
 import type { Brain, ObserveInput, WriteInput } from "./types.ts";
 
-/** The Brain backed by Claude: one structured call to observe, one short call to write. */
-export class ClaudeBrain implements Brain {
+/** The Brain backed by a language model: one structured call to observe, one short call to write. */
+export class ModelBrain implements Brain {
   cfg: HarnessConfig;
 
   constructor(cfg: HarnessConfig) {
