@@ -1,0 +1,418 @@
+/* The practice sheet is one column on a phone and pairs related sections on paper and wide screens. */
+.round-report {
+  overflow-wrap: anywhere;
+}
+.round-report .record {
+  font-family: var(--font-sans);
+}
+.review-round-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.review-round-meta > p {
+  flex: 1;
+  min-width: 0;
+}
+.review-round-meta > a {
+  flex: none;
+  white-space: nowrap;
+}
+.round-assessment {
+  max-inline-size: var(--measure);
+}
+.assessment-list {
+  margin-block-start: var(--space-2);
+  border-block-end: var(--border-hair) solid var(--color-rule);
+}
+.assessment-list > details {
+  border-block-start: var(--border-hair) solid var(--color-rule);
+}
+.round-assessment summary {
+  min-block-size: var(--touch-min);
+  padding-block: var(--space-3);
+  cursor: pointer;
+}
+.round-assessment summary:hover {
+  text-decoration: underline;
+}
+.assessment-list summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  list-style: none;
+}
+.assessment-list summary::-webkit-details-marker {
+  display: none;
+}
+.assessment-list summary::after {
+  content: "";
+  flex: 0 0 var(--space-2);
+  block-size: var(--space-2);
+  margin-inline: var(--space-1);
+  border-inline-end: var(--border-strong) solid var(--color-rule-strong);
+  border-block-end: var(--border-strong) solid var(--color-rule-strong);
+  transform: rotate(45deg);
+}
+.assessment-list details[open] summary::after {
+  transform: rotate(225deg);
+}
+.assessment-summary {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  font-weight: var(--weight-medium);
+}
+.assessment-level {
+  color: var(--color-text-soft);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.assessment-evidence {
+  display: grid;
+  gap: var(--space-2);
+  padding-block-end: var(--space-3);
+}
+.review-quote {
+  padding-inline-start: var(--space-3);
+  border-inline-start: var(--border-strong) solid var(--color-rule);
+  line-height: var(--leading-record);
+}
+.assessment-criteria {
+  font-size: var(--text-sm);
+}
+.assessment-scale {
+  padding-block: var(--space-2);
+}
+.assessment-scale dt {
+  font-weight: var(--weight-medium);
+}
+.assessment-scale ol {
+  padding-inline-start: var(--space-6);
+  list-style: decimal;
+}
+.assessment-scale [aria-current="true"] {
+  font-weight: var(--weight-bold);
+}
+.review-print-only {
+  display: none;
+}
+.review-columns {
+  display: grid;
+  gap: var(--space-6);
+}
+.review-columns > * {
+  min-width: 0;
+}
+.review-priority {
+  position: relative;
+  isolation: isolate;
+  align-self: start;
+  padding: var(--space-4);
+  border-inline-start: var(--border-strong) solid var(--color-notice);
+}
+/* Tint the paper without dimming the text or changing the ink chosen for the underlying theme. */
+.review-priority::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--color-notice);
+  opacity: 0.16;
+  pointer-events: none;
+}
+.review-focus {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-snug);
+}
+.review-priority-action {
+  margin-top: var(--space-4);
+}
+.review-secondary {
+  color: var(--color-text-soft);
+  font-size: var(--text-sm);
+  padding-top: var(--space-1);
+}
+.review-steps {
+  max-width: var(--measure);
+  padding-inline-start: var(--space-6);
+  margin-top: var(--space-2);
+  list-style: decimal;
+}
+.review-steps > li + li {
+  margin-top: var(--space-1);
+}
+.review-steps > li::marker {
+  font-family: var(--font-mono);
+}
+.review-examples > li {
+  padding-block: var(--space-2);
+}
+.review-examples > li + li {
+  border-top: var(--border-hair) solid var(--color-rule);
+}
+.review-example {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+}
+.review-pattern {
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: var(--border-hair) solid var(--color-rule-strong);
+  background: var(--color-desk);
+  font-weight: var(--weight-medium);
+}
+.review-chart-grid {
+  margin-top: var(--space-3);
+}
+.review-chart-list {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+}
+.review-chart {
+  padding-top: var(--space-3);
+  border-top: var(--border-hair) solid var(--color-rule-strong);
+}
+.review-chart > figcaption {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
+}
+.review-bar {
+  display: block;
+  width: 100%;
+  height: var(--space-2);
+  appearance: none;
+  border: 0;
+  background: var(--color-rule);
+}
+.review-bar::-webkit-meter-bar {
+  border: 0;
+  border-radius: 0;
+  background: var(--color-rule);
+}
+.review-bar::-webkit-meter-optimum-value {
+  border-radius: 0;
+  background: var(--color-text);
+}
+.review-bar::-moz-meter-bar {
+  background: var(--color-text);
+}
+.review-word-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.review-word-table th {
+  font-weight: var(--weight-regular);
+  text-align: start;
+  white-space: nowrap;
+}
+.review-word-table th,
+.review-word-table td {
+  border-bottom: var(--border-hair) solid var(--color-rule);
+  padding: var(--space-1) var(--space-2);
+}
+.review-word-table :is(th, td):first-child {
+  width: 1%;
+  padding-inline-start: 0;
+}
+.review-word-table :is(th, td):last-child {
+  width: 1%;
+  padding-inline-end: 0;
+  text-align: end;
+}
+.review-chart-value {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+.review-chart-value b,
+.review-count {
+  font-family: var(--font-mono);
+  font-weight: var(--weight-regular);
+}
+.review-distribution {
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+}
+.review-distribution li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  padding-block: var(--space-2);
+}
+.review-distribution .review-bar {
+  grid-column: 1 / -1;
+}
+.review-distribution .review-count {
+  white-space: nowrap;
+}
+.review-study .chart {
+  margin-top: var(--space-2);
+}
+.review-history-details {
+  margin-top: var(--space-3);
+}
+.review-history-details > summary {
+  min-height: var(--touch-min);
+  padding-block: var(--space-3);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+.review-history-details > summary:hover {
+  text-decoration: underline;
+}
+.review-history-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.review-history-table :is(th, td) {
+  padding: var(--space-2);
+  border-block-end: var(--border-hair) solid var(--color-rule);
+  text-align: start;
+  vertical-align: top;
+}
+.review-history-table th {
+  font-weight: var(--weight-regular);
+}
+.review-history-table :is(th, td):first-child {
+  width: 1%;
+  padding-inline-start: 0;
+  white-space: nowrap;
+}
+.review-detail {
+  border-top: var(--border-hair) solid var(--color-rule);
+}
+.review-detail > summary {
+  min-height: var(--touch-min);
+  margin-inline-start: var(--margin-col);
+  padding: var(--space-3) var(--space-4);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+.review-detail > summary:hover {
+  text-decoration: underline;
+}
+
+@media (min-width: 64rem) {
+  .review-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-8);
+  }
+}
+
+@media print {
+  @page practice-report {
+    size: A4 portrait;
+  }
+  .round-report {
+    page: practice-report;
+  }
+  html:has(.round-report),
+  html:has(.round-report) body {
+    --color-text: var(--color-on-notice);
+    --color-text-soft: var(--color-on-notice);
+    --color-text-muted: var(--color-on-notice);
+    min-height: 0;
+    background: none;
+  }
+  .page:has(.round-report) {
+    --margin-col: 0;
+    min-height: 0;
+    padding-bottom: 0;
+  }
+  .page:has(.round-report)::before,
+  .page:has(.round-report) > header,
+  .page:has(.round-report) main > :not(.round-report),
+  .round-report :is(.review-detail:not(.review-reference), .report-actions, .rehearsal-screen, .review-study, .review-reference > summary, .assessment-criteria) {
+    display: none;
+  }
+  :is(.review-reference, .assessment-list > details)::details-content {
+    content-visibility: visible;
+  }
+  .round-report .assessment-list summary {
+    min-block-size: auto;
+    padding-block: var(--space-1);
+  }
+  .assessment-list summary::after {
+    display: none;
+  }
+  .assessment-list > details {
+    break-inside: avoid;
+  }
+  .assessment-evidence {
+    gap: var(--space-1);
+    padding-block-end: var(--space-1);
+    font-size: var(--text-sm);
+  }
+  .review-print-only {
+    display: block;
+    break-inside: avoid;
+  }
+  .round-report .body {
+    padding: var(--space-2) 0;
+  }
+  .round-report {
+    line-height: var(--leading-snug);
+  }
+  .review-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-6);
+  }
+  .round-report :is(.review-priority, .review-chart) {
+    padding: 0;
+    border: 0;
+  }
+  .round-report .review-priority::before {
+    display: none;
+  }
+  .review-secondary {
+    padding-top: 0;
+  }
+  .review-examples > li {
+    padding-block: var(--space-1);
+  }
+  .review-pattern {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .review-word-table :is(th, td) {
+    padding-block: 0;
+  }
+  .review-chart-list {
+    gap: var(--space-2);
+  }
+  .review-distribution li {
+    padding-block: var(--space-1);
+  }
+  .review-bar {
+    height: var(--space-1);
+    print-color-adjust: exact;
+  }
+  .round-report #answers {
+    break-inside: avoid;
+  }
+  .review-examples li,
+  .review-steps li,
+  .review-word-table tr,
+  .review-distribution li {
+    break-inside: avoid;
+  }
+  .round-report :is(h1, h2, h3, figcaption) {
+    break-after: avoid;
+  }
+}

@@ -8,7 +8,35 @@ import { createLedger } from "../src/harness/reducer.ts";
 import { turnKind } from "../src/harness/reducer.ts";
 import { sessionRecord } from "../src/harness/record.ts";
 import type { Exchange, Ledger } from "../src/harness/types.ts";
-import { KEPT_HERE, LIVE_NOTE, REPEATS_NOTED, SENT_LIVE, SENT_NOWHERE, STAND_IN_NOTE, STUCK_TURNS_NOTED, examinerNote, turnNow, weakLabel, whereTurnsGo } from "../web/lib/copy.ts";
+import {
+  KEPT_HERE,
+  LINK_LOST,
+  LINK_NOT_BACK,
+  LIVE_NOTE,
+  MIC_OFF,
+  MIC_STILL_UNAVAILABLE,
+  MIC_UNAVAILABLE,
+  NOTHING_HEARD,
+  NOT_PLAYED,
+  REPEATS_NOTED,
+  SENT_LIVE,
+  SENT_NOWHERE,
+  SENT_VOICE,
+  SILENCE_SETTING,
+  STAND_IN_NOTE,
+  STUCK_TURNS_NOTED,
+  TEXT_INPUT,
+  VOICE_INPUT,
+  VOICE_SENT,
+  VOICE_SETTING,
+  examinerNote,
+  secondsText,
+  silenceNotice,
+  turnNow,
+  weakLabel,
+  whereTurnsGo,
+} from "../web/lib/copy.ts";
+import { SILENCE_CHOICES } from "../web/lib/hearing.ts";
 import { MIN_TURNS, MOTIONS, TURN_CHOICES, motionProblem } from "../web/lib/motions.ts";
 import { addRound, clearLeft, getRounds, leftRound, unsentWords } from "../web/lib/rounds.ts";
 import { type Phase, type RoundEvent, type RoundView, SILENT_TURNS_BEFORE_PAUSE, initialView, transition } from "../web/lib/round-machine.ts";
@@ -52,7 +80,19 @@ test("Done sends the learner's words as one turn and the screen waits", () => {
   const { view, effects } = play(textTurn(), [{ type: "tap_done", text: "  Because fewer ideas are shared.  " }]);
   assert.equal(view.phase, "thinking");
   assert.equal(view.held, "Because fewer ideas are shared.");
-  assert.deepEqual(effects, [{ type: "respond", text: "Because fewer ideas are shared." }]);
+  assert.deepEqual(effects, [{ type: "respond", text: "Because fewer ideas are shared.", signals: {} }], "a typed turn carries no measures of speech");
+});
+
+test("a spoken turn goes to the harness with what was measured of it, and Send again sends the same measures", () => {
+  const signals = { silenceMs: 1800, speechMs: 9400 };
+  const sent = play(voiceTurn(), [{ type: "speech_start" }, { type: "tap_done", text: "Because people stop meeting by chance.", signals }]);
+  assert.deepEqual(sent.effects, [{ type: "respond", text: "Because people stop meeting by chance.", signals }]);
+  const failed = play(sent.view, [{ type: "turn_failed" }]).view;
+  assert.deepEqual(play(failed, [{ type: "tap_send_again" }]).effects, [{ type: "respond", text: "Because people stop meeting by chance.", signals }]);
+  // Once the next line is on screen, nothing is held, and the next turn starts with no measures.
+  const next = play(failed, [{ type: "tap_send_again" }, LINE]).view;
+  assert.deepEqual(next.heldSignals, {});
+  assert.deepEqual(play(next, [{ type: "line_spoken" }, { type: "tap_stuck" }]).effects, [{ type: "respond", text: "", signals: {} }], "Stuck carries no measures");
 });
 
 test("Done on an empty answer does nothing: a stray Enter does not spend a turn", () => {
@@ -65,7 +105,7 @@ test("Done on an empty answer does nothing: a stray Enter does not spend a turn"
 test("Stuck sends a turn with no words, whatever is in the field", () => {
   const { view, effects } = play(textTurn(), [{ type: "tap_stuck" }]);
   assert.equal(view.phase, "thinking");
-  assert.deepEqual(effects, [{ type: "respond", text: "" }]);
+  assert.deepEqual(effects, [{ type: "respond", text: "", signals: {} }]);
 });
 
 test("a failed turn keeps the learner's words, and Send again sends the same words", () => {
@@ -74,7 +114,7 @@ test("a failed turn keeps the learner's words, and Send again sends the same wor
   assert.equal(failed.held, "My answer.");
   const { view, effects } = play(failed, [{ type: "tap_send_again" }]);
   assert.equal(view.phase, "thinking");
-  assert.deepEqual(effects, [{ type: "respond", text: "My answer." }]);
+  assert.deepEqual(effects, [{ type: "respond", text: "My answer.", signals: {} }]);
   assert.equal(play(view, [LINE]).view.held, null, "once the line is back nothing is waiting");
 });
 
@@ -138,8 +178,8 @@ test("in a voice round silence is taken as stuck twice, and the third silence pa
     view = play(step.view, [LINE, { type: "line_spoken" }]).view;
   }
   assert.deepEqual(sent, [
-    { type: "respond", text: "" },
-    { type: "respond", text: "" },
+    { type: "respond", text: "", signals: {} },
+    { type: "respond", text: "", signals: {} },
   ]);
   const third = play(view, [{ type: "silence_timeout" }]);
   assert.equal(third.view.phase, "paused");
@@ -240,6 +280,40 @@ test("a microphone refused at any point of a voice round blocks it, and what arr
   assert.equal(play(blockedWhilePaused, [{ type: "switch_to_text" }]).view.phase, "listening");
   const byLearner = play(voiceTurn(), [{ type: "tap_pause" }, { type: "mic_denied" }]).view;
   assert.equal(byLearner.phase, "mic_blocked");
+  assert.equal(byLearner.pausedBy, "learner", "the pause the learner chose is kept for when the microphone is back");
+});
+
+test("a microphone given again after it was refused takes the round back where it was, with what arrived meanwhile", () => {
+  // Refused in the learner's turn: back to the turn.
+  const blocked = play(voiceTurn(), [{ type: "speech_start" }, { type: "mic_denied" }]).view;
+  assert.equal(play(blocked, [{ type: "mic_back" }]).view.phase, "learner_speaking");
+  // Refused before the first line: the line that came meanwhile is put on screen and spoken.
+  const early = play(initialView("voice"), [{ type: "start" }, { type: "mic_denied" }, LINE]).view;
+  const back = play(early, [{ type: "mic_back" }]).view;
+  assert.equal(back.phase, "examiner_speaking");
+  assert.equal(back.line, "What is your evidence?");
+  assert.equal(back.arrived, null);
+  // A turn that failed while the microphone was blocked is still failed.
+  const sent = play(voiceTurn(), [{ type: "speech_start" }, { type: "tap_done", text: "My answer." }, { type: "mic_denied" }, { type: "turn_failed" }]).view;
+  assert.equal(play(sent, [{ type: "mic_back" }]).view.phase, "turn_failed");
+  // Paused by the learner: paused again, with the line that came meanwhile still held, and only Resume goes on.
+  const paused = play(voiceTurn(), [{ type: "speech_start" }, { type: "tap_done", text: "My answer." }, { type: "tap_pause" }, { type: "mic_denied" }, LINE]).view;
+  const pausedAgain = play(paused, [{ type: "mic_back" }]).view;
+  assert.equal(pausedAgain.phase, "paused", "a pause the learner chose is not ended by the microphone coming back");
+  assert.equal(pausedAgain.pausedBy, "learner");
+  assert.equal(pausedAgain.arrived?.line, "What is your evidence?", "the new line waits for Resume");
+  const resumed = play(pausedAgain, [{ type: "tap_resume" }]).view;
+  assert.equal(resumed.phase, "examiner_speaking");
+  assert.equal(resumed.line, "What is your evidence?");
+  // Paused by silence: the silence was most likely the microphone's, so the turn goes on and the count starts again.
+  const silent = play(voiceTurn(), [{ type: "silence_timeout" }, LINE, { type: "line_spoken" }, { type: "silence_timeout" }, LINE, { type: "line_spoken" }, { type: "silence_timeout" }]).view;
+  const backFromSilence = play(silent, [{ type: "mic_denied" }, { type: "mic_back" }]).view;
+  assert.equal(backFromSilence.phase, "listening");
+  assert.equal(backFromSilence.silentRun, 0, "the next silence is taken as the first, not as a third");
+  // Only a blocked round takes it.
+  for (const view of [voiceTurn(), play(voiceTurn(), [{ type: "tap_pause" }]).view, textTurn()]) {
+    assert.deepEqual(transition(view, { type: "mic_back" }), { view, effect: null }, view.phase);
+  }
 });
 
 test("a paused round stays paused when the connection drops: nothing starts it again but the learner", () => {
@@ -558,6 +632,30 @@ test("the round lengths on offer include the harness default and none is below t
   assert.ok(TURN_CHOICES.every((turns) => turns >= MIN_TURNS));
 });
 
+test("setup and Settings offer two and three turns alongside the existing lengths", () => {
+  assert.equal(MIN_TURNS, 2);
+  assert.deepEqual(TURN_CHOICES, [2, 3, 6, 8, 12, 16]);
+});
+
+test("a two-turn round opens, asks for the final synthesis, and closes in two learner turns", async () => {
+  const plan = standInPlan();
+  plan.delayMs = 0;
+  const cfg = defaultConfig({ maxTurns: MIN_TURNS, resilient: true });
+  const session = new SparSession(new StandInBrain(plan, cfg.maxWords), cfg, MOTIONS[0] ?? "");
+
+  const opening = session.open();
+  const synthesis = await session.respond("I think remote teams share fewer new ideas.");
+  assert.equal(opening.move.kind, "open");
+  assert.equal(synthesis.move.kind, "request_synthesis");
+  assert.equal(session.done, false);
+
+  const closing = await session.respond("Remote teams share fewer ideas because feedback is less frequent.");
+  assert.equal(closing.move.kind, "close");
+  assert.equal(session.ledger.counters.turn, 2);
+  assert.equal(session.done, true);
+  for (const entry of session.log) assert.deepEqual(check(entry.final, entry.move, cfg.maxWords).violations, [], entry.final);
+});
+
 test("the stand-in's voice level is silent outside the line, rises within each word and stays between 0 and 1", () => {
   const line = "What is one specific case that shows it?";
   const total = speakingMs(line);
@@ -614,18 +712,51 @@ test("the screens name the examiner they have, and say turns leave the browser o
   assert.equal(examinerNote("stand-in"), STAND_IN_NOTE);
   assert.equal(examinerNote("live"), LIVE_NOTE);
   assert.equal(whereTurnsGo("stand-in"), `${KEPT_HERE} ${SENT_NOWHERE}`);
-  assert.equal(whereTurnsGo("live"), `${KEPT_HERE} ${SENT_LIVE}`);
+  assert.equal(whereTurnsGo("live"), `${KEPT_HERE} ${SENT_LIVE} ${SENT_VOICE}`);
   // With the model, nothing may say that nothing is sent, and what is sent is named.
   assert.ok(!whereTurnsGo("live").includes(SENT_NOWHERE) && !LIVE_NOTE.includes("No model"));
   for (const part of ["Google's Gemini model", "the motion", "the examiner's notes", "the last few lines of the record"]) {
     assert.ok(SENT_LIVE.includes(part), `the line no longer says what each call carries: ${part}`);
+  }
+  // A voice round sends sound one way and the examiner's lines the other; both go to Google, and both are said.
+  for (const part of ["what you say is sent to Google", "the examiner's lines are sent to Google"]) {
+    assert.ok(SENT_VOICE.includes(part), `the voice line no longer says what a voice round sends: ${part}`);
+  }
+  // Said before the round starts: the learner's sound, and the examiner's lines, which can quote the learner.
+  for (const part of ["What you say is sent to Google", "the examiner's lines are sent to Google"]) {
+    assert.ok(VOICE_SENT.includes(part), `the voice input no longer says what a voice round sends: ${part}`);
   }
 });
 
 test("the lines about the examiner and where turns go are the copy guide's, word for word", () => {
   // docs/COPY_GUIDE.md, section 5: a line is added to the table first. A line that drifts from it is caught here.
   const guide = readFileSync(new URL("../docs/COPY_GUIDE.md", import.meta.url), "utf8");
-  for (const line of [STAND_IN_NOTE, LIVE_NOTE, KEPT_HERE, SENT_NOWHERE, SENT_LIVE]) {
+  const voiceLines = [
+    SENT_VOICE,
+    VOICE_INPUT,
+    TEXT_INPUT,
+    VOICE_SENT,
+    SILENCE_SETTING,
+    VOICE_SETTING,
+    NOT_PLAYED,
+    NOTHING_HEARD,
+    MIC_OFF,
+    MIC_UNAVAILABLE,
+    MIC_STILL_UNAVAILABLE,
+    LINK_LOST,
+    LINK_NOT_BACK,
+    silenceNotice(4000),
+  ];
+  for (const line of [STAND_IN_NOTE, LIVE_NOTE, KEPT_HERE, SENT_NOWHERE, SENT_LIVE, ...voiceLines]) {
     assert.ok(guide.includes(line), `docs/COPY_GUIDE.md does not have this line as the screen says it: ${line}`);
   }
+});
+
+test("the silence allowance is said in the seconds the round will use, and the settings offer no less than the harness default", () => {
+  assert.equal(silenceNotice(4000), "If you say nothing for 4 seconds, the examiner takes it as stuck.");
+  assert.equal(silenceNotice(10_000), "If you say nothing for 10 seconds, the examiner takes it as stuck.");
+  assert.equal(secondsText(1000), "1 second");
+  const harness = defaultConfig().stuckSilenceMs;
+  assert.equal(SILENCE_CHOICES[0], harness, "the first choice is the harness default");
+  assert.ok(SILENCE_CHOICES.every((ms) => ms >= harness && ms % 1000 === 0), "a learner can give themselves longer, in whole seconds, never less");
 });

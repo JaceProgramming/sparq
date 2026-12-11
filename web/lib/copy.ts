@@ -145,10 +145,56 @@ export const SENT_NOWHERE = "Nothing is sent anywhere.";
  */
 export const SENT_LIVE = "During a round, each turn is sent to Google's Gemini model, with the motion, the examiner's notes and the last few lines of the record.";
 
+/**
+ * Beside SENT_LIVE: what a voice round sends besides the turns (D-010, D-026). The learner's audio goes to the
+ * transcription model, and each line of the examiner, which can quote the learner, to the speech model.
+ */
+export const SENT_VOICE = "In a voice round, what you say is sent to Google to be written down, and the examiner's lines are sent to Google to be read aloud.";
+
 /** Settings, under Your rounds: where the rounds are kept, and what leaves this browser with the examiner this server has. */
 export function whereTurnsGo(examiner: Examiner): string {
-  return `${KEPT_HERE} ${examiner === "live" ? SENT_LIVE : SENT_NOWHERE}`;
+  return `${KEPT_HERE} ${examiner === "live" ? `${SENT_LIVE} ${SENT_VOICE}` : SENT_NOWHERE}`;
 }
+
+/** Setup's two inputs, on a server that can hear the learner. Where nothing can, the text line stands alone. */
+export const VOICE_INPUT = "Voice. You say each answer aloud.";
+export const TEXT_INPUT = "Text. You type each answer.";
+/**
+ * Under the voice input: what leaves the browser when it is chosen, said before the round starts. The examiner's
+ * lines go too, since they can quote the learner (docs/COPY_GUIDE.md, section 3).
+ */
+export const VOICE_SENT = "What you say is sent to Google to be written down, and the examiner's lines are sent to Google to be read aloud.";
+
+/** A length of time as the screens say it: "4 seconds". */
+export function secondsText(ms: number): string {
+  const seconds = Math.round(ms / 1000);
+  return `${seconds} ${seconds === 1 ? "second" : "seconds"}`;
+}
+
+/** Said before a voice round starts, so that silence taken as stuck does not come as a surprise (docs/UX_GUIDE.md, section 5.5). */
+export function silenceNotice(silenceMs: number): string {
+  return `If you say nothing for ${secondsText(silenceMs)}, the examiner takes it as stuck.`;
+}
+
+/** Settings: the silence allowance, and what it does. */
+export const SILENCE_SETTING = "If you say nothing for this long after a question, the examiner takes it as stuck.";
+/** Settings: the examiner's voice, and where it is heard. */
+export const VOICE_SETTING = "The voice that reads the examiner's lines in a voice round.";
+
+/** The examiner's line came with no sound: what happened, and that the words are there to read. */
+export const NOT_PLAYED = "The examiner's voice could not be played. The words are shown above.";
+/** Done with the microphone switched off and nothing heard. Nothing is sent and the turn goes on. */
+export const MIC_OFF = "The microphone is off, so no words were heard. Switch it on to answer, or press Stuck.";
+/** The microphone cannot be used: refused, missing, taken by another app, or disconnected. The buttons are Try again and Switch to text. */
+export const MIC_UNAVAILABLE = "The microphone cannot be used. Your round is kept. Check that it is connected and allowed for this site, then try again, or switch to text.";
+/** In place of MIC_UNAVAILABLE once Try again was refused: the browser can refuse at once, and the screen would not change. */
+export const MIC_STILL_UNAVAILABLE = "The microphone still cannot be used. Your round is kept. Check that it is connected and allowed for this site, then try again, or switch to text.";
+/** The hearing connection was lost and is being made again. */
+export const LINK_LOST = "The connection was lost. Your round is kept. Reconnecting.";
+/** The hearing connection could not be made again after the last try. The buttons are Try again and Switch to text. */
+export const LINK_NOT_BACK = "The connection could not be restored. Your round is kept. Try again, or switch to text.";
+/** Done, with no words heard: nothing was sent, and the turn goes on. */
+export const NOTHING_HEARD = "No words were heard. Say your answer, or press Stuck.";
 
 export const STAND_IN_NOTE = "Stand-in examiner: it reads your turns with simple word rules and asks fixed questions. No model is called.";
 /**

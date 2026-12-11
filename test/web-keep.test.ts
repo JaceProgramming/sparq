@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { SCRIPTS, build } from "../scripts/make-fixtures.ts";
 import type { SessionRecord } from "../src/harness/record.ts";
 import { speechStats } from "../src/harness/stats.ts";
-import { axisTop, progressPoints } from "../web/lib/progress-model.ts";
+import { axisTop, progressPoints, reportProgress } from "../web/lib/progress-model.ts";
 import { AGAIN_SENTENCES, buildReport, countAnswer, sentenceCount } from "../web/lib/report-model.ts";
 import {
   LEFT_KEY,
@@ -21,12 +21,28 @@ import {
   setAgain,
   setShelf,
 } from "../web/lib/rounds.ts";
+import type { VoiceTiming } from "../web/lib/voice-diagnostics.ts";
 
 const fixture = async (name: string): Promise<SessionRecord> => {
   const script = SCRIPTS.find((s) => s.name === name);
   assert.ok(script, `no fixture script named ${name}`);
   return build(script);
 };
+
+test("a report compares recent rounds in its mode without including later practice or inventing empty points", async () => {
+  const record = await fixture("normal");
+  const rounds = Array.from({ length: 11 }, (_, index) => ({
+    id: `r${index}`,
+    record: { ...record, input: index === 5 ? "text" as const : "voice" as const, startedAt: new Date(Date.UTC(2026, 11, index + 1)).toISOString() },
+    unsent: null,
+    unseen: false,
+    again: null,
+  }));
+  const current = rounds[9]!;
+  assert.deepEqual(reportProgress(rounds, current).map(({ id }) => id), ["r1", "r2", "r3", "r4", "r6", "r7", "r8", "r9"]);
+  const empty = { ...current, record: { ...current.record, ledger: { ...current.record.ledger, counters: { ...current.record.ledger.counters, turn: 0 } } } };
+  assert.ok(reportProgress(rounds.map((round) => round.id === empty.id ? empty : round), empty).every(({ id }) => id !== empty.id));
+});
 
 /** A browser's storage, as far as the round store uses it. `full` makes every write fail, as a full or switched-off store does. */
 function shelf(): Shelf & { items: Map<string, string>; full: boolean } {
@@ -61,6 +77,75 @@ test("a kept round is written to the browser's storage and read back the same af
   assert.equal(back[0]?.unsent, "Because they talk less.");
   assert.equal(back[0]?.again, null);
   assert.equal(getRounds(), back, "the same array until the rounds change, so a screen is not drawn again for nothing");
+});
+
+const voiceTiming = (details: Partial<VoiceTiming> = {}): VoiceTiming => ({
+  lineNo: 1,
+  transcriptionMs: null,
+  thinkingMs: null,
+  audioMs: 5090,
+  firstAudioMs: 2710,
+  readingMs: 5020,
+  waitMs: null,
+  spokenS: 1.8,
+  heardS: null,
+  status: "playback-started",
+  ...details,
+});
+
+test("a stopped voice round keeps timing and the unseen question after reloading", async () => {
+  const store = shelf();
+  setShelf(store);
+  const complete = await fixture("normal");
+  const record: SessionRecord = {
+    ...complete,
+    input: "voice",
+    ended: "stopped",
+    log: complete.log.slice(0, 2),
+    ledger: { ...complete.ledger, counters: { ...complete.ledger.counters, turn: 1 } },
+  };
+  const timing = [
+    voiceTiming(),
+    voiceTiming({ lineNo: 2, transcriptionMs: 0, thinkingMs: 1820, audioMs: null, firstAudioMs: null, readingMs: null, spokenS: null, heardS: 5.7, status: "preparing-audio" }),
+  ];
+  const id = addRound(record, { unseen: true, voiceTimings: timing });
+  const pending = timing[1];
+  assert.ok(pending);
+  pending.status = "playback-started";
+
+  setShelf(store);
+  const [back] = getRounds();
+  assert.ok(back);
+  assert.equal(back.id, id);
+  assert.equal(back.unseen, true);
+  assert.equal(back.voiceTimings?.[1]?.status, "preparing-audio", "what happened after the report opened cannot replace what was saved");
+  assert.deepEqual(parseRounds(exportRounds([back], "2026-12-08T11:00:00.000Z")), [back]);
+
+  const report = buildReport(back.record, { unseen: back.unseen, voiceTimings: back.voiceTimings });
+  assert.deepEqual(report.voiceTiming.map((row) => [row.line, row.statusLabel]), [
+    ["Opening question", "Playback started"],
+    ["After turn 1", "Ended while preparing audio"],
+  ]);
+  assert.equal(report.voiceTiming[1]?.transcriptionMs, 0, "zero is a measurement");
+  assert.equal(report.voiceTiming[1]?.waitMs, null, "a line never played has no time to playback");
+  assert.match(report.record.at(-1)?.note ?? "", /before this question was shown/);
+});
+
+test("older or malformed voice timing is optional and only timing fields are retained", async () => {
+  const record = await fixture("normal");
+  const legacy: StoredRound = { id: "round-1", record, unsent: null, unseen: false, again: null };
+  const valid = { ...voiceTiming({ lineNo: record.log.length }), raw: "do not keep this" };
+  const corrupted = { id: "round-2", status: "broken", lineNo: 3 };
+  const [old, extra, mixed] = parseRounds(JSON.stringify({ rounds: [
+    legacy,
+    { ...legacy, id: "round-2", voiceTimings: corrupted },
+    { ...legacy, id: "round-3", voiceTimings: [valid, corrupted, { ...voiceTiming(), thinkingMs: -1, readingMs: "words" }] },
+  ] }));
+  assert.deepEqual(old, legacy);
+  assert.deepEqual(extra, { ...legacy, id: "round-2" });
+  assert.deepEqual(mixed?.voiceTimings, [voiceTiming({ readingMs: null }), voiceTiming({ lineNo: record.log.length })]);
+  assert.equal(buildReport(record).voiceTiming.length, 0, "no timings are inferred for an older round");
+  assert.equal(buildReport(record, { voiceTimings: mixed?.voiceTimings }).voiceTiming.at(-1)?.line, "Closing line after turn 8");
 });
 
 test("a round the learner left is still pointed to after a reload, and no longer once it is deleted", async () => {

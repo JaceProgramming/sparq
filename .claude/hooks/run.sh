@@ -50,7 +50,7 @@ case "$name" in
     case "$input" in
       *spar.ts* | *run-eval.mjs* | *judge-check* | *approve-harness* | *harness_sha* | *api.anthropic.com*) block ;;
       *voice-sample* | *voice:sample* | *generativelanguage.googleapis.com*) block ;;
-      *web:live* | *SPARQ_LIVE* | *:3100* | *api/brain*) block ;;
+      *web:live* | *SPARQ_LIVE* | *:3100* | *api/brain* | *api/voice*) block ;;
       *"run spar"* | *"run eval"* | *run-script* | *"run -"* | *'run \'* | *"yarn eval"* | *"yarn spar"* | *"pnpm eval"* | *"pnpm spar"* | *"bun eval"* | *"bun spar"*) block ;;
       *'"ant '* | *' ant '*) block ;;
     esac

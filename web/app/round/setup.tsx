@@ -2,28 +2,37 @@
 
 import { type FormEvent, useRef, useState } from "react";
 import { Row } from "../../components/parts.tsx";
-import { examinerNote } from "../../lib/copy.ts";
+import { TEXT_INPUT, VOICE_INPUT, VOICE_SENT, examinerNote, silenceNotice } from "../../lib/copy.ts";
 import type { Examiner } from "../../lib/examiner.ts";
 import { MOTIONS, TURN_CHOICES, motionProblem } from "../../lib/motions.ts";
 import type { InputMode } from "../../lib/round-machine.ts";
 
 const OWN = "own";
 
-/** Before a round: the motion, the length and the input. A text round is the only kind there is so far. */
+/**
+ * Before a round: the motion, the length and the input. Voice is offered only
+ * where the server can hear the learner (the live server); in development the
+ * voice stand-in is offered instead. Elsewhere a learner is told the round is
+ * typed: there is nothing to choose, so no choice is drawn (docs/UX_GUIDE.md, section 4).
+ */
 export function Setup({
   defaultTurns,
-  voiceStandIn,
+  voiceInput,
+  silenceMs,
   examiner,
   onStart,
 }: {
   defaultTurns: number;
-  /** Development only: offer the voice stand-in. A learner is told the round is typed: there is nothing to choose, so no choice is drawn. */
-  voiceStandIn: boolean;
+  /** What a voice round is on this server: the real voice, the development stand-in, or none. */
+  voiceInput: "voice" | "stand-in" | null;
+  /** How long silence after a question is taken as stuck, said before a voice round (docs/UX_GUIDE.md, section 5.5). */
+  silenceMs: number;
   /** Which examiner the round will have, said under the button that starts it. */
   examiner: Examiner;
   onStart: (motion: string, turns: number, input: InputMode) => void;
 }) {
-  const [input, setInput] = useState<InputMode>("text");
+  // Where the learner can be heard, a voice round is what the product is for, so it is the first choice.
+  const [input, setInput] = useState<InputMode>(voiceInput === "voice" ? "voice" : "text");
   const [choice, setChoice] = useState<string>(MOTIONS[0] ?? OWN);
   const [own, setOwn] = useState("");
   const [turns, setTurns] = useState<number | null>(null);
@@ -100,7 +109,27 @@ export function Setup({
         </fieldset>
       </Row>
 
-      {voiceStandIn ? (
+      {voiceInput === "voice" ? (
+        <Row ruled>
+          <fieldset aria-describedby={input === "voice" ? "voice-input-notes" : undefined}>
+            <legend className="label">Input</legend>
+            <label className="choice">
+              <input type="radio" name="input" value="voice" checked={input === "voice"} onChange={() => setInput("voice")} />
+              <span>{VOICE_INPUT}</span>
+            </label>
+            <label className="choice">
+              <input type="radio" name="input" value="text" checked={input === "text"} onChange={() => setInput("text")} />
+              <span>{TEXT_INPUT}</span>
+            </label>
+          </fieldset>
+          {input === "voice" ? (
+            <div className="max-w-measure pt-2" id="voice-input-notes">
+              <p className="taken">{silenceNotice(silenceMs)}</p>
+              <p className="taken">{VOICE_SENT}</p>
+            </div>
+          ) : null}
+        </Row>
+      ) : voiceInput === "stand-in" ? (
         <Row ruled>
           <fieldset>
             <legend className="label">Input. Development only.</legend>
@@ -117,7 +146,7 @@ export function Setup({
       ) : (
         <Row ruled>
           <p className="label">Input</p>
-          <p className="noted">Text. You type each answer.</p>
+          <p className="noted">{TEXT_INPUT}</p>
         </Row>
       )}
 

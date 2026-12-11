@@ -1,5 +1,6 @@
 import type { SessionRecord } from "../../src/harness/record.ts";
 import { isSessionRecord } from "./record-check.ts";
+import { VOICE_TIMING_STATUSES, type VoiceTiming } from "./voice-diagnostics.ts";
 
 /**
  * Rounds that have ended, kept in this browser and nowhere else
@@ -27,6 +28,8 @@ export interface StoredRound {
   unsent: string | null;
   /** True when the harness's last line arrived while the round was held and the round ended before it was shown. */
   unseen: boolean;
+  /** Browser measurements and line states from the voice round, when available. */
+  voiceTimings?: VoiceTiming[];
   /** Null until the learner has answered the report's question again. It is done once. */
   again: Again | null;
 }
@@ -106,6 +109,36 @@ function isStoredRound(value: unknown): value is StoredRound {
   );
 }
 
+function measured(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+/** Keep a copy of the timing fields; nothing from the voice buffers goes into diagnostics. */
+function readVoiceTimings(value: unknown): VoiceTiming[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const timings = new Map<number, VoiceTiming>();
+  for (const item of value) {
+    if (typeof item !== "object" || item === null) continue;
+    const row = item as Record<string, unknown>;
+    const { lineNo } = row;
+    const status = VOICE_TIMING_STATUSES.find((known) => known === row.status);
+    if (typeof lineNo !== "number" || !Number.isSafeInteger(lineNo) || lineNo < 1 || status === undefined) continue;
+    timings.set(lineNo, {
+      lineNo,
+      status,
+      transcriptionMs: measured(row.transcriptionMs),
+      thinkingMs: measured(row.thinkingMs),
+      audioMs: measured(row.audioMs),
+      firstAudioMs: measured(row.firstAudioMs),
+      readingMs: measured(row.readingMs),
+      waitMs: measured(row.waitMs),
+      spokenS: measured(row.spokenS),
+      heardS: measured(row.heardS),
+    });
+  }
+  return timings.size ? [...timings.values()].sort((a, b) => a.lineNo - b.lineNo) : undefined;
+}
+
 /** The rounds in a stored text. Anything that is not a round this code can draw is left out; a text that does not parse holds none. */
 export function parseRounds(text: string | null): StoredRound[] {
   if (text === null) return [];
@@ -113,7 +146,11 @@ export function parseRounds(text: string | null): StoredRound[] {
     const value: unknown = JSON.parse(text);
     if (typeof value !== "object" || value === null) return [];
     const list = (value as Record<string, unknown>).rounds;
-    return Array.isArray(list) ? list.filter(isStoredRound) : [];
+    if (!Array.isArray(list)) return [];
+    return list.filter(isStoredRound).map(({ voiceTimings, ...stored }) => {
+      const timings = readVoiceTimings(voiceTimings);
+      return timings ? { ...stored, voiceTimings: timings } : stored;
+    });
   } catch {
     return [];
   }
@@ -184,12 +221,14 @@ function point(id: string | null): void {
  * they went to another screen while it was going on. `replace` is the id of an earlier keeping of the same
  * round (the page was being closed, and then was not); the round takes its place.
  */
-export function addRound(record: SessionRecord, more: { unsent?: string | null; unseen?: boolean; left?: boolean; replace?: string | null } = {}): string {
+export function addRound(record: SessionRecord, more: { unsent?: string | null; unseen?: boolean; voiceTimings?: readonly VoiceTiming[]; left?: boolean; replace?: string | null } = {}): string {
   const now = loaded();
   const old = more.replace ? now.find((round) => round.id === more.replace) : undefined;
   // A new number every time, so the address of a deleted round's report never comes to mean another round.
   const id = old?.id ?? `round-${++lastId}`;
   const round: StoredRound = { id, record, unsent: more.unsent?.trim() ? more.unsent : null, unseen: more.unseen === true, again: null };
+  const timings = readVoiceTimings(more.voiceTimings);
+  if (timings) round.voiceTimings = timings;
   write(old ? now.map((each) => (each === old ? round : each)) : [...now, round]);
   // A round that reached its closing line is finished, wherever the learner went next. Only a stopped round is pointed to.
   if (more.left && record.ended === "stopped") point(id);

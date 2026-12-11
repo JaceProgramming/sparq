@@ -29,8 +29,12 @@ const SHELLS = new Set(["sh", "bash", "zsh", "dash", "ksh", "fish"]);
 const HTTP_CLIENTS = new Set(["curl", "wget", "http", "https", "xh"]);
 /** Model APIs the owner's keys open. The examiner runs on Gemini (D-027); the Anthropic host stays because the owner has an account there too. */
 const API_HOSTS = ["generativelanguage.googleapis.com", "api.anthropic.com"];
-/** The screens' route that calls the model when the owner's live server is up (npm run web:live). A request to it costs the same. */
-const LIVE_PATHS = ["/api/brain"];
+/**
+ * The screens' routes that call the model when the owner's live server is up (npm run web:live): the brain's, and
+ * the voice's reading and keys. A request to one costs what the call costs. A key costs nothing to make, but it opens
+ * a connection that is billed for what it hears.
+ */
+const LIVE_PATHS = ["/api/brain", "/api/voice"];
 /**
  * The port of the owner's live server, as package.json's web:live gives it.
  * Whatever is sent there is a round with the model. scripts/verify-hooks.ts

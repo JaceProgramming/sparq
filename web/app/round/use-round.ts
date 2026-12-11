@@ -1,16 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { defaultConfig } from "../../../src/harness/config.ts";
 import { SparSession } from "../../../src/harness/engine.ts";
 import { type SessionRecord, sessionRecord } from "../../../src/harness/record.ts";
-import { SLOW_AFTER_MS } from "../../lib/build.ts";
 import { turnNow } from "../../lib/copy.ts";
 import { type Effect, type InputMode, type Phase, type RoundEvent, type RoundView, initialView, transition } from "../../lib/round-machine.ts";
+import { RemoteBrain } from "../../lib/remote-brain.ts";
+import { runEffect } from "../../lib/round-driver.ts";
 import { unsentWords } from "../../lib/rounds.ts";
+import { StandInBrain, type StandInPlan, standInPlan } from "../../lib/standin-brain.ts";
+import { type NoteVoiceTiming, type VoiceProcessingStage, type VoiceTiming, patchVoiceTiming } from "../../lib/voice-diagnostics.ts";
 import { CONNECT_MS } from "../../lib/voice-standin.ts";
-import { BrainCallFailure, RemoteBrain } from "../../lib/remote-brain.ts";
-import { StandInBrain, StandInFailure, type StandInPlan, standInPlan } from "../../lib/standin-brain.ts";
+import type { VoiceDriver } from "./voice.ts";
 
 /** What the live screen shows that comes from the session and not from the round machine. */
 export interface RoundFacts {
@@ -20,66 +22,110 @@ export interface RoundFacts {
   maxTurns: number;
   /** The claim as the ledger has it, once the learner has stated one. Null while the motion stands in. */
   claim: string | null;
-  /** True when the harness has been working on a turn for longer than SLOW_AFTER_MS. */
-  slow: boolean;
-}
-
-/** Only a failure that passes is worth sending again. Anything else stops the round with its record kept. */
-function passes(error: unknown): boolean {
-  return (error instanceof StandInFailure || error instanceof BrainCallFailure) && error.retryable;
 }
 
 /**
  * One round in this tab: a SparSession on the stand-in brain, or on the model
- * through the server when the server was started for it, driven by the round machine. The machine says what to send; this hook sends it and feeds
- * the result back as an event. The examiner's line is passed on as it comes.
+ * through the server when the server was started for it, driven by the round
+ * machine. The machine says what to send; the round driver (web/lib/round-driver.ts)
+ * sends it and feeds the result back as an event. The examiner's line is passed on as it comes.
+ *
+ * In a voice round with a voice (`voice.current`, on the live server), the
+ * microphone is asked for before the opening line, and each line is read aloud
+ * before it is put on screen, so the words and the voice arrive together. The
+ * text read aloud is the line the session gave (docs/DECISIONS.md D-005).
  */
-export function useRound() {
+export function useRound(voice?: RefObject<VoiceDriver | null>) {
   const [view, setView] = useState<RoundView>(() => initialView("text"));
-  const [slow, setSlow] = useState(false);
+  const [processing, setProcessing] = useState<VoiceProcessingStage | null>(null);
+  const [timings, setTimings] = useState<VoiceTiming[]>([]);
   const viewRef = useRef(view);
+  const timingRef = useRef(timings);
   const sessionRef = useRef<SparSession | null>(null);
   const startedAtRef = useRef("");
   const planRef = useRef<StandInPlan>(standInPlan());
   /** How long the session's log was when the last turn went out. A longer log means the harness took that turn. */
   const sentAtRef = useRef(0);
+  /** True once a voice round has its microphone: its turns are spoken, and its record says so. */
+  const spokenRef = useRef(false);
+
+  /** The voice for this round, if it has one. The stand-in's voice rounds have none: they are typed. */
+  const voiceFor = (view: RoundView): VoiceDriver | null => (view.input === "voice" ? (voice?.current ?? null) : null);
+
+  const noteVoiceTiming = useCallback<NoteVoiceTiming>((lineNo, update) => {
+    if (viewRef.current.phase === "report" || !aliveRef.current) return;
+    timingRef.current = patchVoiceTiming(timingRef.current, lineNo, update);
+    setTimings(timingRef.current);
+  }, []);
+  // Exits (including pagehide) save a snapshot before any pending callbacks can change it.
+  const voiceTimings = useCallback(() => timingRef.current, []);
 
   const dispatch = useCallback((event: RoundEvent) => {
-    const step = transition(viewRef.current, event);
+    const before = viewRef.current;
+    const step = transition(before, event);
     viewRef.current = step.view;
     setView(step.view);
+    if (step.view.lineNo > before.lineNo && timingRef.current.some((row) => row.lineNo === step.view.lineNo)) {
+      noteVoiceTiming(step.view.lineNo, { status: "shown" });
+    }
+    // The learner asked for the microphone again and has it: the round's turns are spoken from here.
+    if (before.phase === "mic_blocked" && step.view.phase !== "mic_blocked" && event.type === "mic_back" && voiceFor(step.view) !== null) spokenRef.current = true;
     const session = sessionRef.current;
     const effect: Effect | null = step.effect;
     if (!effect || !session) return;
-    switch (effect.type) {
-      case "open": {
-        const opened = () => {
-          // A round that ended or was left while it was "connecting" is not opened afterwards.
-          if (sessionRef.current !== session || !aliveRef.current || viewRef.current.phase === "report") return;
-          dispatch({ type: "line_ready", line: session.open().final, closed: false });
-        };
-        // The voice stand-in takes a moment to "connect", so that state can be seen. Text has nothing to connect.
-        if (step.view.input === "voice") setTimeout(opened, CONNECT_MS);
-        else opened();
-        return;
-      }
-      case "respond":
-        sentAtRef.current = session.log.length;
-        session.respond(effect.text).then(
-          (entry) => {
-            // A session that is no longer this hook's takes no more lines.
-            if (sessionRef.current === session) dispatch({ type: "line_ready", line: entry.final, closed: session.done });
-          },
-          (error: unknown) => {
-            if (sessionRef.current === session) dispatch({ type: passes(error) ? "turn_failed" : "give_up" });
-          },
-        );
-        return;
-      case "stop_voice":
-        // Nothing speaks yet. A voice transport stops its audio here.
-        return;
+    const nextLine = before.lineNo + 1;
+    const hasVoice = voiceFor(before) !== null;
+    const openingWithVoice = effect.type === "open" && hasVoice;
+    const questionAt = effect.type === "respond" && hasVoice ? performance.now() : null;
+    if (openingWithVoice) noteVoiceTiming(nextLine, { status: "waiting-for-microphone" });
+    if (questionAt !== null) {
+      noteVoiceTiming(nextLine, { status: "waiting-for-question", thinkingMs: null });
+      setProcessing("preparing-question");
     }
-  }, []);
+    let audioAt: number | null = null;
+    const gone = () => sessionRef.current !== session || !aliveRef.current || viewRef.current.phase === "report";
+    const questionTime = (at: number) => questionAt === null ? null : Math.round(at - questionAt);
+    void runEffect(effect, {
+      session,
+      voiceNow: () => voiceFor(viewRef.current),
+      phaseNow: () => viewRef.current.phase,
+      // A round that ended or was left meanwhile is not opened afterwards, and a session that is no longer this hook's takes no more lines.
+      gone,
+      dispatch: (result) => {
+        if (gone()) return;
+        if (result.type === "line_ready" || result.type === "turn_failed" || result.type === "give_up") {
+          setProcessing(null);
+          if (questionAt !== null && audioAt === null) {
+            noteVoiceTiming(nextLine, {
+              status: result.type === "line_ready" ? "ready" : "question-unavailable",
+              thinkingMs: questionTime(performance.now()),
+            });
+          }
+          if (openingWithVoice && audioAt === null && result.type === "line_ready") noteVoiceTiming(nextLine, { status: "ready" });
+        }
+        dispatch(result);
+      },
+      ahead: (on) => {
+        if (gone()) return;
+        const at = performance.now();
+        if (on) {
+          audioAt = at;
+          noteVoiceTiming(nextLine, { status: "preparing-audio", thinkingMs: questionTime(at) });
+          setProcessing("preparing-audio");
+        } else if (audioAt !== null) {
+          noteVoiceTiming(nextLine, { status: "ready", audioMs: Math.round(at - audioAt) });
+        }
+      },
+      spoken: (on) => {
+        spokenRef.current = on;
+      },
+      sentAt: (length) => {
+        sentAtRef.current = length;
+      },
+      later: (then) => setTimeout(then, CONNECT_MS),
+    });
+    // voiceFor reads refs only.
+  }, [noteVoiceTiming]);
 
   // False once the screen has gone, so nothing that was waiting on a timer acts on a round nobody is in.
   const aliveRef = useRef(true);
@@ -95,13 +141,6 @@ export function useRound() {
     if (view.phase === "examiner_speaking" && view.input === "text") dispatch({ type: "line_spoken" });
   }, [view.phase, view.input, dispatch]);
 
-  useEffect(() => {
-    setSlow(false);
-    if (view.phase !== "thinking") return;
-    const timer = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
-    return () => clearTimeout(timer);
-  }, [view.phase]);
-
   /** Where the round is now, for code that runs outside a render. */
   const phase = useCallback((): Phase => viewRef.current.phase, []);
 
@@ -115,11 +154,15 @@ export function useRound() {
   }, []);
 
   const start = useCallback(
-    (motion: string, turns: number, input: InputMode = "text", live = false) => {
-      const cfg = defaultConfig({ maxTurns: turns, resilient: true });
+    (motion: string, turns: number, input: InputMode = "text", live = false, stuckSilenceMs?: number) => {
+      const cfg = defaultConfig({ maxTurns: turns, resilient: true, ...(stuckSilenceMs === undefined ? {} : { stuckSilenceMs }) });
       const brain = live ? new RemoteBrain() : new StandInBrain(planRef.current, cfg.maxWords);
       sessionRef.current = new SparSession(brain, cfg, motion);
       startedAtRef.current = new Date().toISOString();
+      spokenRef.current = false;
+    timingRef.current = [];
+    setTimings(timingRef.current);
+    setProcessing(null);
       const first = initialView(input);
       viewRef.current = first;
       setView(first);
@@ -132,16 +175,16 @@ export function useRound() {
   const record = useCallback((): SessionRecord | null => {
     const session = sessionRef.current;
     if (!session) return null;
-    // Every turn so far has been typed, in the voice stand-in too: no round has been spoken yet.
-    return sessionRecord(session, { input: "text", startedAt: startedAtRef.current, endedAt: new Date().toISOString() });
+    // A voice round is "voice" once it has its microphone. The voice stand-in's rounds are typed, so they are "text".
+    return sessionRecord(session, { input: spokenRef.current ? "voice" : "text", startedAt: startedAtRef.current, endedAt: new Date().toISOString() });
   }, []);
 
-  /** True when the harness's last line is waiting with a held round and has not been shown. */
-  const unseen = useCallback((): boolean => viewRef.current.arrived !== null, []);
+  /** A committed question can outlive its delivery, including when the round ends while it is being prepared. */
+  const unseen = useCallback((): boolean => (sessionRef.current?.log.length ?? 0) > viewRef.current.lineNo, []);
 
   const session = sessionRef.current;
   const stated = session?.ledger.thesisHistory.at(-1)?.from === "learner";
-  const fresh: Omit<RoundFacts, "slow"> | null = session
+  const fresh: RoundFacts | null = session
     ? {
         motion: session.ledger.topic,
         turn: turnNow(session.ledger.counters.turn, session.cfg.maxTurns),
@@ -149,14 +192,15 @@ export function useRound() {
         claim: stated ? session.ledger.thesis : null,
       }
     : null;
-  // While a line waits with a held round, the session is a turn ahead of the screen. The turn number and the
-  // claim stay as they were with the question that is still shown, and move on together with it.
-  // This leans on one thing: the session takes a turn and `line_ready` is dispatched in the same run of
-  // microtasks (the `then` above), so no render sees the session ahead while `arrived` is still null.
+  // While a line waits with a held round, or is being read aloud, the session is a turn ahead of the screen. The
+  // turn number and the claim stay as they were with the question that is still shown, and move on together with it.
+  // This leans on one thing: the session takes a turn and either `line_ready` is dispatched or `aheadRef` is set in
+  // the same run of microtasks (the `then` above), so no render sees the session ahead with neither.
   const shownRef = useRef(fresh);
-  if (view.arrived === null) shownRef.current = fresh;
-  const shown = view.arrived === null ? fresh : (shownRef.current ?? fresh);
-  const facts: RoundFacts | null = shown ? { ...shown, slow } : null;
+  const behind = (session?.log.length ?? 0) > view.lineNo;
+  if (!behind) shownRef.current = fresh;
+  const shown = behind ? (shownRef.current ?? fresh) : fresh;
+  const facts: RoundFacts | null = shown;
 
-  return { view, facts, dispatch, start, record, phase, unsent, unseen, plan: planRef.current, log: session?.log ?? [], silenceMs: session?.cfg.stuckSilenceMs ?? 0 };
+  return { view, facts, dispatch, start, record, phase, unsent, unseen, processing, timings, voiceTimings, noteVoiceTiming, plan: planRef.current, log: session?.log ?? [], silenceMs: session?.cfg.stuckSilenceMs ?? 0 };
 }

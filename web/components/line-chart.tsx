@@ -15,8 +15,8 @@ const RIGHT = 240;
 const TOP = 14;
 const BOTTOM = 114;
 
-export function LineChart({ name, values, format, when }: { name: string; values: (number | null)[]; format: (value: number) => string; when: string[] }) {
-  const top = axisTop(Math.max(0, ...values.map((value) => value ?? 0)));
+export function LineChart({ name, values, format, when, axisMaximum }: { name: string; values: (number | null)[]; format: (value: number) => string; when: string[]; axisMaximum?: number }) {
+  const top = axisMaximum ?? axisTop(Math.max(0, ...values.map((value) => value ?? 0)));
   const x = (index: number) => (values.length === 1 ? (LEFT + RIGHT) / 2 : LEFT + ((RIGHT - LEFT) * index) / (values.length - 1));
   const y = (value: number) => BOTTOM - ((BOTTOM - TOP) * value) / top;
 

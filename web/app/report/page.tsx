@@ -10,6 +10,7 @@ import { ReportView } from "../../components/report-view.tsx";
 import { TurnLogTable } from "../../components/turn-log.tsx";
 import { DEV_TOOLS } from "../../lib/build.ts";
 import { KEPT_HERE } from "../../lib/copy.ts";
+import { reportProgress } from "../../lib/progress-model.ts";
 import { buildReport } from "../../lib/report-model.ts";
 import { removeRound, setAgain } from "../../lib/rounds.ts";
 import { SAMPLES } from "../../lib/samples.ts";
@@ -22,10 +23,12 @@ function Report() {
   const record = found?.record;
   const unsent = found?.unsent;
   const unseen = found?.unseen;
+  const voiceTimings = found?.voiceTimings;
   // Built from the round's record, not from the whole entry: keeping the second answer does not rebuild the report.
-  const report = useMemo(() => (record ? buildReport(record, { unsent, unseen }) : null), [record, unsent, unseen]);
+  const report = useMemo(() => (record ? buildReport(record, { unsent, unseen, voiceTimings }) : null), [record, unsent, unseen, voiceTimings]);
   const router = useRouter();
   const sample = found !== undefined && !rounds.includes(found);
+  const history = useMemo(() => found ? reportProgress(sample ? SAMPLES : rounds, found) : [], [found, rounds, sample]);
   // A sample round is not kept, so its second answer lasts as long as this screen.
   const [tried, setTried] = useState<{ id: string; text: string } | null>(null);
   // The round was deleted here and History is on its way: nothing is said about a round that is not in the browser.
@@ -51,7 +54,9 @@ function Report() {
   return (
     <>
       <ReportView
+        key={found.id}
         report={report}
+        history={history}
         again={found.again?.text ?? (tried?.id === found.id ? tried.text : null)}
         onAgain={(text) => (sample ? setTried({ id: found.id, text }) : setAgain(found.id, { text, at: new Date().toISOString() }))}
         remove={
@@ -69,9 +74,11 @@ function Report() {
         }
       />
       {DEV_TOOLS ? (
-        <Row ruled>
-          <TurnLogTable log={found.record.log} />
-        </Row>
+        <div className="report-actions">
+          <Row ruled>
+            <TurnLogTable log={found.record.log} />
+          </Row>
+        </div>
       ) : null}
     </>
   );

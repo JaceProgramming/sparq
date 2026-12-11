@@ -38,6 +38,16 @@ export function progressPoints(rounds: readonly StoredRound[]): ProgressPoint[] 
     });
 }
 
+/** Compare the report only to rounds through this one, in the same input mode. */
+export function reportProgress(rounds: readonly StoredRound[], current: StoredRound): ProgressPoint[] {
+  const currentIndex = rounds.findIndex(({ id }) => id === current.id);
+  const { input, startedAt } = current.record;
+  const comparable = rounds.filter(({ record }, index) =>
+    record.input === input && (record.startedAt < startedAt || (record.startedAt === startedAt && index <= currentIndex)),
+  );
+  return progressPoints(comparable).slice(-8);
+}
+
 /** A whole number at or above `value` that an axis can end on: 1, 2 or 5 times a power of ten. */
 export function axisTop(value: number): number {
   if (!(value > 0)) return 1;

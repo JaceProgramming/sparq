@@ -56,9 +56,12 @@
 .mark--voice {
   background: var(--color-voice);
 }
-/* The learner's mark while the microphone is on. Its length follows the input level. */
+/* The voice stand-in has no microphone. Its learner mark is longer when the stand-in can hear typed keys. */
+.row--live {
+  --level: 1;
+}
 .mark--live {
-  height: var(--mark-length-live);
+  height: calc(var(--mark-length) + (var(--mark-length-live) - var(--mark-length)) * var(--level));
 }
 /* Room for the mark at its longest, so the rows below do not move while the learner speaks. */
 .row--live > .body {
@@ -126,7 +129,9 @@
 .btn--quiet:hover {
   border-color: var(--color-rule-strong);
 }
-.btn:disabled {
+/* A voice round marks a control unavailable instead of disabling it, so focus stays on it (web/components/live-view.tsx). */
+.btn:disabled,
+.btn[aria-disabled="true"] {
   background: transparent;
   border-color: var(--color-rule);
   color: var(--color-text-muted);
@@ -134,10 +139,12 @@
   transform: none;
   cursor: default;
 }
-.btn--primary:disabled {
+.btn--primary:disabled,
+.btn--primary[aria-disabled="true"] {
   background: var(--color-rule);
 }
-.btn--quiet:disabled {
+.btn--quiet:disabled,
+.btn--quiet[aria-disabled="true"] {
   border-color: transparent;
 }
 
@@ -160,12 +167,38 @@
   border-color: var(--color-rule-strong);
   color: var(--color-text);
 }
-.mic:disabled {
+.mic:disabled,
+.mic[aria-disabled="true"] {
   background: transparent;
   border-color: var(--color-rule);
   color: var(--color-text-muted);
   transform: none;
   cursor: default;
+}
+
+.mic-feedback {
+  min-width: 0;
+}
+.mic-input {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
+  color: var(--color-text-soft);
+  font-size: var(--text-sm);
+}
+.input-level {
+  display: block;
+  width: var(--mic-size);
+  height: var(--space-2);
+  background: var(--color-rule);
+}
+.input-level > span {
+  display: block;
+  height: 100%;
+  background: var(--color-voice);
+  transform: scaleX(var(--level, 0));
+  transform-origin: left;
 }
 
 /* The answer field takes the microphone's place in a text round. What is typed is set like the record. */
@@ -331,6 +364,9 @@ fieldset:disabled .choice,
 .status {
   color: var(--color-text-soft);
 }
+.voice-stage {
+  min-height: calc(var(--text-base) * var(--leading-body));
+}
 .clock {
   padding-left: var(--space-2);
   font-family: var(--font-mono);
@@ -426,6 +462,36 @@ fieldset:disabled .choice,
 }
 .m-vague {
   text-decoration-style: solid;
+}
+.transcript-phrase {
+  display: inline;
+  max-width: 100%;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.transcript-phrase:hover,
+.transcript-phrase[aria-expanded="true"] {
+  background: var(--color-desk);
+}
+.transcript-feedback {
+  max-width: var(--measure);
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-inline-start: var(--border-strong) solid var(--color-rule-strong);
+  background: var(--color-desk);
+}
+.transcript-comparison {
+  display: grid;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-3);
+}
+@media (min-width: 40rem) {
+  .transcript-comparison:has(div + div) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .legend {
   display: flex;
