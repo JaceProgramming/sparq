@@ -4,6 +4,7 @@
 @import "tailwindcss/utilities.css" layer(utilities);
 @import "../../design-system/tokens.css";
 @import "./ui.css" layer(components);
+@import "./report.css" layer(components);
 
 @layer base {
   html {

@@ -24,7 +24,7 @@ export default function RoundPage() {
   const router = useRouter();
   const settings = useSettings();
   const driver = useRef<VoiceDriver | null>(null);
-  const { view, facts, dispatch, start, record, phase, unsent, unseen, plan, log, silenceMs } = useRound(driver);
+  const { view, facts, dispatch, start, record, phase, unsent, unseen, processing, timings, voiceTimings, noteVoiceTiming, plan, log, silenceMs } = useRound(driver);
   const [answer, setAnswer] = useState("");
   const saved = useRef(false);
   // The id the round was kept under when the page was being closed. If the page comes back, the round goes on
@@ -44,8 +44,8 @@ export default function RoundPage() {
     const finished = record();
     if (!finished) return;
     saved.current = true;
-    router.replace(`/report?id=${addRound(finished, { unsent: unsent() ?? endedWith.current, unseen: unseen(), replace: keptAs.current })}`);
-  }, [view.phase, record, unsent, unseen, router]);
+    router.replace(`/report?id=${addRound(finished, { unsent: unsent() ?? endedWith.current, unseen: unseen(), voiceTimings: voiceTimings(), replace: keptAs.current })}`);
+  }, [view.phase, record, unsent, unseen, voiceTimings, router]);
 
   // The learner went to another screen while the round was going on. A round cannot be picked up again
   // (docs/UX_GUIDE.md, section 7.3), so it stops here and its record is kept, as it is when they end it themselves.
@@ -55,9 +55,9 @@ export default function RoundPage() {
       const stopped = record();
       if (!stopped) return;
       saved.current = true;
-      addRound(stopped, { unsent: notTaken(), unseen: unseen(), left: true, replace: keptAs.current });
+      addRound(stopped, { unsent: notTaken(), unseen: unseen(), voiceTimings: voiceTimings(), left: true, replace: keptAs.current });
     },
-    [phase, record, notTaken, unseen],
+    [phase, record, notTaken, unseen, voiceTimings],
   );
 
   // The tab is being closed or reloaded with a round going on. Nothing above runs then, so the record is kept
@@ -66,7 +66,7 @@ export default function RoundPage() {
     const keep = () => {
       if (saved.current || phase() === "idle") return;
       const stopped = record();
-      if (stopped) keptAs.current = addRound(stopped, { unsent: notTaken(), unseen: unseen(), left: true, replace: keptAs.current });
+      if (stopped) keptAs.current = addRound(stopped, { unsent: notTaken(), unseen: unseen(), voiceTimings: voiceTimings(), left: true, replace: keptAs.current });
     };
     // A phone drops a tab in the background without a word, so the record is also kept when the tab is hidden.
     const hidden = () => {
@@ -85,7 +85,7 @@ export default function RoundPage() {
       window.removeEventListener("pageshow", back);
       document.removeEventListener("visibilitychange", hidden);
     };
-  }, [phase, record, notTaken, unseen]);
+  }, [phase, record, notTaken, unseen, voiceTimings]);
 
   const begin = (motion: string, turns: number, input: InputMode) => {
     // A new round is under way: the one that was walked away from is in History and is no longer pointed to.
@@ -110,7 +110,7 @@ export default function RoundPage() {
   };
 
   // The live server: the microphone, the live transcription and the examiner's voice.
-  const heard = useVoice({ on: HEARS, view, dispatch: send, phaseNow: phase, silenceMs, voice: settings.voice, driverRef: driver });
+  const heard = useVoice({ on: HEARS, view, dispatch: send, phaseNow: phase, silenceMs, voice: settings.voice, driverRef: driver, noteVoiceTiming });
   const { pending, draft } = heard;
   useEffect(() => {
     voiceWords.current = { pending, draft };
@@ -134,7 +134,7 @@ export default function RoundPage() {
 
   return (
     <>
-      <LiveView view={view} facts={facts} answer={answer} onAnswer={setAnswer} dispatch={send} voice={voice} examiner={EXAMINER} />
+      <LiveView view={view} facts={facts} answer={answer} onAnswer={setAnswer} dispatch={send} voice={voice} examiner={EXAMINER} processing={processing} />
       {DEV_TOOLS ? (
         <Row ruled>
           <DevPanel
@@ -145,7 +145,7 @@ export default function RoundPage() {
             heard={answer}
             silenceMs={silenceMs}
             standIn={!HEARS}
-            timings={heard.timings}
+            timings={timings}
           />
         </Row>
       ) : null}

@@ -30,6 +30,7 @@ import {
 } from "../web/lib/hearing.ts";
 import { Downsampler, HEARING_MIME, HEARING_RATE, fromBase64, fromPcm16, loudness, toBase64, toPcm16 } from "../web/lib/pcm.ts";
 import { type DriverRefs, type LineVoice, runEffect } from "../web/lib/round-driver.ts";
+import { patchVoiceTiming, transcriptionStatus } from "../web/lib/voice-diagnostics.ts";
 import { type RoundEvent, type RoundView, initialView, transition } from "../web/lib/round-machine.ts";
 import { StandInBrain, standInPlan } from "../web/lib/standin-brain.ts";
 import { speakingMs } from "../web/lib/voice-standin.ts";
@@ -364,6 +365,32 @@ test("a turn stopped by a pause or a lost connection keeps what it heard: the wo
 
 // ── What is read aloud ───────────────────────────────────────────────────────
 
+test("transcription reports the connection and what the service received independently of local audio", () => {
+  const empty = startHearing();
+  const speech = hear(empty, { speechStart: true }, 100);
+  const words = hear(empty, { interim: "My claim" }, 200);
+  assert.equal(transcriptionStatus(false, true, words), "idle");
+  assert.equal(transcriptionStatus(true, false, empty), "connecting");
+  assert.equal(transcriptionStatus(true, true, empty), "listening");
+  assert.equal(transcriptionStatus(true, true, speech), "speech-detected");
+  assert.equal(transcriptionStatus(true, true, words), "receiving-words");
+  assert.equal(transcriptionStatus(true, true, heardAgain(words, 300)), "receiving-words");
+});
+
+test("voice timings keep partial work and use one row for a line played again", () => {
+  const opening = patchVoiceTiming([], 1, { status: "playback-started", readingMs: 5200 });
+  const waiting = patchVoiceTiming(opening, 2, { status: "waiting-for-transcription" });
+  const reading = patchVoiceTiming(waiting, 2, { status: "preparing-audio", transcriptionMs: 400, thinkingMs: 1500 });
+  assert.equal(reading[1]?.waitMs, null, "an unfinished question has no playback time");
+  const played = patchVoiceTiming(reading, 2, { status: "playback-started", waitMs: 7200 });
+  const replayed = patchVoiceTiming(played, 2, { status: "playback-started", waitMs: 22000 });
+  assert.equal(replayed.length, 2);
+  assert.equal(replayed[0], opening[0]);
+  assert.equal(replayed[1]?.waitMs, 7200, "a replay does not replace first playback");
+  assert.equal(replayed[1]?.thinkingMs, 1500);
+  assert.equal(waiting[1]?.transcriptionMs, null, "a saved snapshot does not change");
+});
+
 test("the voice reads the line on screen while the examiner has the floor, and the closing line, and nothing in a text round", () => {
   const line = "What do you mean by creative?";
   const on = (phase: RoundView["phase"], input: RoundView["input"] = "voice"): RoundView => ({ ...initialView(input), phase, line, lineNo: 3 });
@@ -379,7 +406,7 @@ test("the voice reads the line on screen while the examiner has the floor, and t
  * effect against a session on the stand-in brain. The voice notes each line it is asked to read before it is
  * shown, and each line `lineToSpeak` finds on screen, which is what voice.ts plays.
  */
-function voiceRound(input: RoundView["input"] = "voice", connects = true) {
+function voiceRound(input: RoundView["input"] = "voice", connects = true, prepare: (lineNo: number) => Promise<void> = async () => {}) {
   const cfg = defaultConfig({ maxTurns: 4, resilient: true });
   const plan = { ...standInPlan(), delayMs: 0 };
   const session = new SparSession(new StandInBrain(plan, cfg.maxWords), cfg, MOTION);
@@ -388,7 +415,7 @@ function voiceRound(input: RoundView["input"] = "voice", connects = true) {
     plan,
     view: initialView(input),
     /** Each line the voice was asked to read, and how many lines were on screen when it was. */
-    read: [] as { line: string; shown: number }[],
+    read: [] as { line: string; lineNo: number; shown: number }[],
     /** Each line found on screen to be played, once per line. */
     played: [] as { lineNo: number; text: string }[],
     ahead: false,
@@ -408,8 +435,9 @@ function voiceRound(input: RoundView["input"] = "voice", connects = true) {
   };
   const voice: LineVoice = {
     connect: async () => connects,
-    prepare: async (line) => {
-      round.read.push({ line, shown: round.view.lineNo });
+    prepare: async (line, lineNo) => {
+      round.read.push({ line, lineNo, shown: round.view.lineNo });
+      await prepare(lineNo);
     },
     stop: () => {},
   };
@@ -417,7 +445,7 @@ function voiceRound(input: RoundView["input"] = "voice", connects = true) {
     session,
     voiceNow: () => (round.view.input === "voice" ? voice : null),
     phaseNow: () => round.view.phase,
-    gone: () => false,
+    gone: () => round.view.phase === "report",
     dispatch: (event) => round.dispatch(event),
     ahead: (on) => {
       round.ahead = on;
@@ -454,6 +482,7 @@ test("every line of a voice round is read aloud before it is shown and played as
     "a line was read aloud that the session did not give, or one it gave was not read",
   );
   round.read.forEach((entry, index) => assert.equal(entry.shown, index, `line ${index + 1} was read after it was shown, not before`));
+  assert.deepEqual(round.read.map((entry) => entry.lineNo), round.played.map((entry) => entry.lineNo));
   assert.deepEqual(
     round.played.map((line) => line.text),
     finals,
@@ -490,6 +519,29 @@ test("a line that comes while the round is paused is read before it is shown, an
   const finals = round.session.log.map((entry) => entry.final);
   assert.deepEqual(round.read.map((entry) => entry.line), finals);
   assert.deepEqual(round.played.map((line) => line.text), finals, "the line played on Resume is the session's final line");
+});
+
+test("ending a round while its next line is being read keeps that line off screen", async () => {
+  let readingStarted = () => {};
+  let readingFinished = () => {};
+  const started = new Promise<void>((resolve) => { readingStarted = resolve; });
+  const reading = new Promise<void>((resolve) => { readingFinished = resolve; });
+  const round = voiceRound("voice", true, (lineNo) => {
+    if (lineNo === 1) return Promise.resolve();
+    readingStarted();
+    return reading;
+  });
+  await round.act({ type: "start" });
+  await round.act({ type: "line_spoken" });
+  round.dispatch({ type: "tap_done", text: "Remote teams share fewer ideas." });
+  await started;
+  assert.equal(round.ahead, true);
+  round.dispatch({ type: "tap_end" });
+  readingFinished();
+  await round.act({ type: "line_spoken" });
+  assert.equal(round.view.phase, "report");
+  assert.equal(round.view.lineNo, 1);
+  assert.equal(round.played.length, 1);
 });
 
 test("a round whose microphone is refused at the start reads nothing aloud, and goes on in text with the line as the session gave it", async () => {

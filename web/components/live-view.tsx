@@ -6,13 +6,14 @@ import { LINK_LOST, LINK_NOT_BACK, MIC_STILL_UNAVAILABLE, MIC_UNAVAILABLE, exami
 import type { Examiner } from "../lib/examiner.ts";
 import { easeLevel } from "../lib/orb.ts";
 import { type RoundEvent, type RoundView, SILENT_TURNS_BEFORE_PAUSE, transition } from "../lib/round-machine.ts";
+import type { TranscriptionStatus, VoiceProcessingStage } from "../lib/voice-diagnostics.ts";
 import { Orb } from "./orb.tsx";
 import { Mark, Notice, Row } from "./parts.tsx";
 
 /**
  * The live round, drawn from the round machine's view and a few facts from the
- * session. It shows the examiner's line as it was given and says only what the
- * state is: no stage names, no move names, no comment on the answer.
+ * session. It shows the examiner's line as it was given and describes what
+ * the browser is doing without commenting on the answer.
  */
 
 export interface LiveFacts {
@@ -37,8 +38,10 @@ export interface VoiceFacts {
   examinerLevel: () => number;
   /** True while the examiner's voice is playing. Absent where the examiner speaks for as long as the state says. */
   speaking?: boolean;
-  /** The learner's input level now, from 0 to 1, read on every frame for the length of their mark. Absent where nothing is heard. */
+  /** The local microphone's input level now, from 0 to 1. Absent where there is no microphone. */
   learnerLevel?: () => number;
+  /** What the transcription service has received, independent of the local input level. */
+  transcription?: TranscriptionStatus;
   /** Done, where the transport ends the turn: it waits for the last words and sends what was heard. Absent where Done sends what was typed. */
   onDone?: () => void;
   /** True from Done until the turn is sent, while the last words are written down. The screen waits as it does for the examiner. */
@@ -58,26 +61,25 @@ export interface VoiceFacts {
 }
 
 /**
- * The learner's mark in a voice round. While the microphone is on, its length
- * follows the input level, eased so that it falls slower than it rises
- * (docs/DESIGN_GUIDE.md, section 5). The level is set on every frame as a
- * style value, not as state, so the screen does not render for it. With
- * reduced motion it stands at its full length, as the examiner's orb stands
- * still (docs/DESIGN_GUIDE.md, section 6).
+ * Show the local microphone's signal beside its on/off control. Updating the
+ * bar directly keeps the rest of the screen at its own rendering pace. With
+ * reduced motion the level changes in discrete steps without easing.
  */
-function LearnerMark({ live, level }: { live: boolean; level?: () => number }) {
-  const box = useRef<HTMLSpanElement>(null);
+function InputLevel({ live, level }: { live: boolean; level?: () => number }) {
+  const fill = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    const element = box.current;
+    const element = fill.current;
     if (!live || !level || !element) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0;
     let shown = 0;
     let at = performance.now();
     const draw = (time: number) => {
-      shown = easeLevel(shown, level(), time - at);
+      const input = level();
+      const next = reduce.matches ? Math.round(input * 4) / 4 : easeLevel(shown, input, time - at);
       at = time;
-      element.style.setProperty("--level", shown.toFixed(3));
+      if (next !== shown) element.style.setProperty("--level", next.toFixed(3));
+      shown = next;
       frame = requestAnimationFrame(draw);
     };
     frame = requestAnimationFrame(draw);
@@ -87,11 +89,19 @@ function LearnerMark({ live, level }: { live: boolean; level?: () => number }) {
     };
   }, [live, level]);
   return (
-    <span ref={box} className="contents">
-      <Mark speaker="learner" live={live} />
+    <span className="input-level" aria-hidden="true">
+      <span ref={fill} />
     </span>
   );
 }
+
+const TRANSCRIPTION_LABEL: Record<TranscriptionStatus, string> = {
+  idle: "Transcription waiting",
+  connecting: "Connecting transcription",
+  listening: "Listening for speech",
+  "speech-detected": "Speech detected",
+  "receiving-words": "Words received",
+};
 
 function MicIcon({ on }: { on: boolean }) {
   return (
@@ -109,6 +119,7 @@ export function LiveView({
   onAnswer,
   dispatch,
   voice,
+  processing,
   examiner,
   played = true,
 }: {
@@ -118,6 +129,7 @@ export function LiveView({
   onAnswer: (text: string) => void;
   dispatch: (event: RoundEvent) => void;
   voice?: VoiceFacts;
+  processing?: VoiceProcessingStage | null;
   /** Which examiner the round has, said under the controls. Null where a state is drawn to be looked at. */
   examiner: Examiner | null;
   /** False where a state is drawn to be looked at and no round is going on: focus is not moved and nothing is read out. */
@@ -126,6 +138,7 @@ export function LiveView({
   const { phase } = view;
   const field = useRef<HTMLTextAreaElement>(null);
   const fieldId = useId();
+  const stuckHelpId = useId();
   // The one control that answers the state the round has just come to.
   const next = useRef<HTMLButtonElement>(null);
   const doneControl = useRef<HTMLButtonElement>(null);
@@ -157,9 +170,13 @@ export function LiveView({
   const finishing = !text && voice?.finishing === true;
   const learnersTurn = (phase === "listening" || phase === "learner_speaking") && !finishing;
   const waiting = phase === "thinking" || phase === "connecting" || finishing;
-  // The learner is waiting for their turn to be read: from Done in a voice round, which first waits for the last
-  // words, and from the turn being sent in text.
-  const readingTurn = phase === "thinking" || finishing;
+  // Name the longest waits separately. In voice, the opening line can already be in audio preparation while
+  // the round machine is still in its connecting phase.
+  let waitFor: VoiceProcessingStage | "reading" | null = null;
+  if (waiting && !finishing) {
+    waitFor = processing ?? null;
+    if (waitFor === null && phase === "thinking") waitFor = text ? "reading" : "preparing-question";
+  }
   const [waitedLong, setWaitedLong] = useState(false);
   const paused = phase === "paused";
   const ended = phase === "closing" || phase === "error" || phase === "report";
@@ -171,20 +188,20 @@ export function LiveView({
   // When the round stops, the field goes. The words that were in it, sent or not, stay in sight.
   const kept = heldWords ?? (answer.trim() !== "" ? answer : null);
   const micOn = voice?.micOn === true && learnersTurn;
+  const voiceInput = voice?.transcription !== undefined;
   // The machine is asked, so a button is never drawn that it would not act on.
   const canPause = !paused && transition(view, { type: "tap_pause" }).view.phase === "paused";
   const { line, lineNo } = view;
   // The lost connection could not be made again, and the transport has stopped trying until the learner asks.
   const notBack = phase === "reconnecting" && voice?.gaveUp === true;
 
-  // After SLOW_AFTER_MS of waiting the line changes, so a slow turn does not look like a stopped screen
-  // (docs/UX_GUIDE.md, section 5.6). The wait is counted as the learner has it, so the wait for the last words counts.
+  // After SLOW_AFTER_MS in a long stage the line changes, so a slow turn does not look like a stopped screen.
   useEffect(() => {
     setWaitedLong(false);
-    if (!played || !readingTurn) return;
+    if (!played || waitFor === null) return;
     const timer = setTimeout(() => setWaitedLong(true), SLOW_AFTER_MS);
     return () => clearTimeout(timer);
-  }, [played, readingTurn]);
+  }, [played, waitFor]);
   const slow = played ? waitedLong : facts.slow === true;
 
   // A new question, and the learner's turn: the answer field is where typing should land.
@@ -317,7 +334,16 @@ export function LiveView({
     if (gone && (active === null || active === document.body)) doneControl.current?.focus();
   }, [played, transport, phase, notBack, noticeText]);
 
-  const waitingLine = phase === "connecting" ? "Connecting the microphone" : slow ? "Still reading your turn" : "Reading your turn";
+  let voiceStage = "";
+  if (paused) voiceStage = "Paused";
+  else if (phase === "reconnecting" && !notBack) voiceStage = "Reconnecting transcription";
+  else if (finishing) voiceStage = "Finishing transcription";
+  else if (waiting && waitFor === "preparing-audio") voiceStage = slow ? "Still preparing audio" : "Preparing audio";
+  else if (phase === "connecting") voiceStage = "Connecting the microphone";
+  else if (phase === "thinking") voiceStage = slow ? "Still preparing the reply" : "Preparing the reply";
+  else if (phase === "examiner_speaking") voiceStage = voice?.speaking === false ? "Preparing audio" : "Examiner speaking";
+  else if (phase === "closing") voiceStage = "Round over";
+  else if (learnersTurn) voiceStage = "Your turn";
   // The learner's row: a turn to take, a turn that is waiting or failed, or a pause to come back from.
   const learnerRow = !ended && phase !== "connecting" && phase !== "idle" && (line !== null || paused);
   // Their mark stands only on a row that holds their words or their turn (docs/DESIGN_GUIDE.md, section 5).
@@ -332,13 +358,30 @@ export function LiveView({
   // next turn. Disabling it would drop focus to the top of the page. In text the answer field takes focus instead.
   const unavailable = (off: boolean) => (text ? { disabled: off } : { "aria-disabled": off });
   const stuck = (
-    <button className="btn" type="button" {...unavailable(!learnersTurn)} onClick={() => learnersTurn && dispatch({ type: "tap_stuck" })}>
+    <button
+      className="btn"
+      type="button"
+      aria-describedby={stuckHelpId}
+      {...unavailable(!learnersTurn)}
+      onClick={() => learnersTurn && dispatch({ type: "tap_stuck" })}
+    >
       Stuck
     </button>
   );
   const doneButton = (
     <button ref={doneControl} className="btn btn--primary" type="button" {...unavailable(!learnersTurn)} onClick={() => learnersTurn && done()}>
       Done
+    </button>
+  );
+  const micButton = (
+    <button
+      className={micOn ? "mic" : "mic mic--off"}
+      type="button"
+      aria-label={micOn ? "Microphone, on" : "Microphone, off"}
+      {...unavailable(!learnersTurn)}
+      onClick={() => learnersTurn && voice?.onMic()}
+    >
+      <MicIcon on={micOn} />
     </button>
   );
 
@@ -370,16 +413,24 @@ export function LiveView({
         </Row>
       ) : null}
 
-      {waiting ? (
-        <Row mark={<Mark speaker="examiner" busy />}>
-          <p className="status" role="status">
-            {waitingLine}
+      {!text && phase !== "idle" && phase !== "report" ? (
+        <Row mark={waiting ? <Mark speaker="examiner" busy /> : undefined}>
+          <p className="status voice-stage" role={played ? "status" : undefined}>
+            {voiceStage}
           </p>
         </Row>
-      ) : line !== null ? (
+      ) : null}
+
+      {text && waiting ? (
+        <Row mark={<Mark speaker="examiner" busy />}>
+          <p className="status" role="status">
+            {slow ? "Still reading your turn" : "Reading your turn"}
+          </p>
+        </Row>
+      ) : line !== null && (!waiting || !text) ? (
         <Row turn={phase === "closing" ? null : facts.turn} mark={<Mark speaker="examiner" />}>
           <p className="question">{line}</p>
-          {phase === "closing" ? <p className="status pt-4">Round over</p> : null}
+          {text && phase === "closing" ? <p className="status pt-4">Round over</p> : null}
         </Row>
       ) : null}
 
@@ -409,19 +460,9 @@ export function LiveView({
       ) : null}
 
       {learnerRow ? (
-        <Row live={!text} mark={theirs ? text ? <Mark speaker="learner" /> : <LearnerMark live={micOn} level={voice?.learnerLevel} /> : undefined}>
-          {learnersTurn ? (
-            <p className="status">
-              Your turn
-              {voice ? (
-                <span className="clock" aria-hidden="true">
-                  {voice.clock}
-                </span>
-              ) : null}
-            </p>
-          ) : paused ? (
-            <p className="status">Paused</p>
-          ) : null}
+        <Row live={!text && !voiceInput} mark={theirs ? <Mark speaker="learner" live={!voiceInput && micOn} /> : undefined}>
+          {text && learnersTurn ? <p className="status">Your turn</p> : null}
+          {text && paused ? <p className="status">Paused</p> : null}
 
           {text ? (
             <div className={learnersTurn || paused ? "pt-4" : undefined}>
@@ -448,28 +489,44 @@ export function LiveView({
                   <p className="record">{heldWords}</p>
                 </>
               ) : null}
-              {pausedBySilence ? null : (
+              {pausedBySilence ? null : paused ? (
+                resume
+              ) : voice?.transcription !== undefined ? (
+                <>
+                  <div className="flex flex-wrap items-center gap-4">
+                    {micButton}
+                    <div className="mic-feedback">
+                      <p className="status">
+                        {learnersTurn ? (micOn ? "Mic on" : "Mic off") : "Mic idle"}
+                        {learnersTurn ? <span className="clock" aria-hidden="true">{voice.clock}</span> : null}
+                      </p>
+                      <p className="mic-input">
+                        Input level <InputLevel live={micOn} level={voice.learnerLevel} />
+                      </p>
+                      <p className="status voice-stage" role={played ? "status" : undefined}>
+                        {learnersTurn ? (micOn ? TRANSCRIPTION_LABEL[voice.transcription] : "Transcription off") : null}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap justify-between gap-3 pt-4">
+                    {stuck}
+                    {doneButton}
+                  </div>
+                </>
+              ) : (
                 <div className="flex flex-wrap items-center gap-4 pt-4">
-                  {paused ? (
-                    resume
-                  ) : (
-                    <>
-                      {stuck}
-                      <button
-                        className={micOn ? "mic" : "mic mic--off"}
-                        type="button"
-                        aria-label={micOn ? "Microphone, on" : "Microphone, off"}
-                        {...unavailable(!learnersTurn)}
-                        onClick={() => learnersTurn && voice?.onMic()}
-                      >
-                        <MicIcon on={micOn} />
-                      </button>
-                      {doneButton}
-                    </>
-                  )}
+                  {stuck}
+                  {micButton}
+                  {doneButton}
+                  {learnersTurn && voice ? <span className="clock" aria-hidden="true">{voice.clock}</span> : null}
                 </div>
               )}
             </>
+          )}
+          {paused ? null : (
+            <p className="taken pt-2" id={stuckHelpId}>
+              Use Stuck if you need help answering. It ends your turn without sending an answer.
+            </p>
           )}
         </Row>
       ) : null}

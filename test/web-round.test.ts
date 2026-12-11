@@ -632,6 +632,30 @@ test("the round lengths on offer include the harness default and none is below t
   assert.ok(TURN_CHOICES.every((turns) => turns >= MIN_TURNS));
 });
 
+test("setup and Settings offer two and three turns alongside the existing lengths", () => {
+  assert.equal(MIN_TURNS, 2);
+  assert.deepEqual(TURN_CHOICES, [2, 3, 6, 8, 12, 16]);
+});
+
+test("a two-turn round opens, asks for the final synthesis, and closes in two learner turns", async () => {
+  const plan = standInPlan();
+  plan.delayMs = 0;
+  const cfg = defaultConfig({ maxTurns: MIN_TURNS, resilient: true });
+  const session = new SparSession(new StandInBrain(plan, cfg.maxWords), cfg, MOTIONS[0] ?? "");
+
+  const opening = session.open();
+  const synthesis = await session.respond("I think remote teams share fewer new ideas.");
+  assert.equal(opening.move.kind, "open");
+  assert.equal(synthesis.move.kind, "request_synthesis");
+  assert.equal(session.done, false);
+
+  const closing = await session.respond("Remote teams share fewer ideas because feedback is less frequent.");
+  assert.equal(closing.move.kind, "close");
+  assert.equal(session.ledger.counters.turn, 2);
+  assert.equal(session.done, true);
+  for (const entry of session.log) assert.deepEqual(check(entry.final, entry.move, cfg.maxWords).violations, [], entry.final);
+});
+
 test("the stand-in's voice level is silent outside the line, rises within each word and stays between 0 and 1", () => {
   const line = "What is one specific case that shows it?";
   const total = speakingMs(line);

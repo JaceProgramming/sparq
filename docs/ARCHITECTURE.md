@@ -165,6 +165,8 @@ eval/ , test/  ─────────────────────�
 | `stats` | `speechStats` 결과: 턴 수, 빈 턴 수, 단어 수, 턴당 단어, 말버릇 집계 |
 
 이 파일은 학습자 본인의 발화를 담는다. git에 올리지 않는다([SECURITY_PRIVACY.md](SECURITY_PRIVACY.md)).
+웹 음성 라운드의 `voiceTimings`는 코어의 세션 기록을 바꾸지 않고 브라우저 저장 항목에 붙는다.
+`web/lib/voice-diagnostics.ts`의 줄 번호, 단계별 시간, 종료 시점의 상태만 담고, 값이 없는 이전 라운드도 열 수 있다.
 
 ## 6. 화면을 모델 없이 만드는 법
 

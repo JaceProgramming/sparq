@@ -21,7 +21,7 @@ export interface LineVoice {
   /** Ask for the microphone and get ready to play. False when the learner or the browser refused it. */
   connect(): Promise<boolean>;
   /** Have a line read aloud before it is shown, so the words and the voice arrive together. Never fails: a line that cannot be read is shown without its voice. */
-  prepare(line: string): Promise<void>;
+  prepare(line: string, lineNo: number): Promise<void>;
   /** Stop the examiner's voice. */
   stop(): void;
 }
@@ -60,7 +60,7 @@ async function readThenShow(voice: LineVoice | null, event: Extract<RoundEvent, 
   if (voice) {
     on.ahead(true);
     try {
-      await voice.prepare(event.line);
+      await voice.prepare(event.line, on.session.log.length);
     } finally {
       on.ahead(false);
     }

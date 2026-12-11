@@ -82,6 +82,74 @@ test("what was left open is apart from what was closed later, each with the lear
   );
 });
 
+test("practice review links a next step to evidence from the recorded answer and gives examples", async () => {
+  const record = await fixture("normal");
+  const { review } = buildReport(record, { unsent: "This draft was not heard." });
+  assert.equal(review.headline, "Define your key term");
+  assert.ok(review.diagnosis.includes("good ideas"));
+  assert.equal(review.evidence?.turn, 4);
+  assert.ok(record.log[4]?.userText?.includes(review.evidence?.quote ?? ""));
+  assert.ok(review.exercises.some((instruction) => instruction.includes("observe")));
+  assert.ok(review.vocabulary.some(({ text }) => text === "brainstorm"));
+  assert.ok(review.sentences.length >= 2);
+  assert.equal(review.turns.length, 8);
+  assert.equal(review.turns.reduce((total, row) => total + row.words, 0), record.stats.words);
+  assert.equal(review.turns.reduce((total, row) => total + row.flagged, 0), record.stats.crutch.concat(record.stats.hedge, record.stats.vague).reduce((sum, [, count]) => sum + count, 0));
+  assert.ok(!JSON.stringify(review).includes("This draft was not heard."));
+});
+
+test("practice review gives a starting drill without fabricating a quote from an empty or quiet round", async () => {
+  const record = await fixture("quiet");
+  for (const log of [record.log.slice(0, 1), record.log.filter((turn) => turn.turn === 0 || turn.silent)]) {
+    const round = { ...record, log };
+    const { review } = buildReport(round);
+    assert.equal(review.headline, "Start with one direct answer");
+    assert.equal(review.evidence, null);
+    assert.equal(review.rehearsal.example, null);
+    assert.ok(review.diagnosis.includes("no submitted words"));
+    assert.ok(review.turns.every(({ words }) => words === 0));
+    assert.ok(!JSON.stringify(review).includes("(said nothing)"));
+  }
+});
+
+test("practice review does not turn an unread answer or an uncertain expression into a grade", async () => {
+  const record = await fixture("long");
+  const unread = record.log.find((entry) => entry.observerFailed);
+  assert.ok(unread);
+  const short = {
+    ...record,
+    ledger: { ...record.ledger, weakPoints: [], contradictions: [] },
+    log: record.log.slice(0, 1).concat({ ...unread, kind: "evaded", userText: "I think the idea probably works in some teams." }),
+  };
+  const { review } = buildReport(short);
+  assert.equal(review.headline, "Replace a broad phrase with a specific detail");
+  assert.ok(review.exercises.some((instruction) => instruction.includes("Keep uncertainty")));
+  assert.ok(!review.diagnosis.includes("change of subject"));
+});
+
+test("word-choice practice quotes the relevant expression even when it is late in a long answer", async () => {
+  const record = await fixture("long");
+  const text = `Preparation takes time. ${"People need clear goals and support. ".repeat(14)}I think this is really good.`;
+  const reply = { ...record.log[1]!, userText: text };
+  const round = { ...record, ledger: { ...record.ledger, weakPoints: [], contradictions: [] }, log: [record.log[0]!, reply] };
+  const { review } = buildReport(round);
+  assert.match(review.evidence?.quote ?? "", /I think this is really good/);
+  assert.ok(text.includes(review.evidence?.quote ?? ""));
+});
+
+test("rehearsal gives a focus-specific prompt and observable self-checks", async () => {
+  const record = await fixture("normal");
+  const defined = buildReport(record).review.rehearsal;
+  assert.equal(defined.prompt, "What exactly do you mean by “good ideas”? Give one example that fits.");
+  assert.equal(defined.checks.length, 3);
+  assert.ok(defined.checks.some((check) => check.includes("observe")));
+
+  const directed = buildReport({ ...record, ledger: { ...record.ledger, weakPoints: [], contradictions: [] } }).review.rehearsal;
+  assert.equal(directed.prompt, record.log[2]?.final, "practice the recorded question behind the redirected answer");
+  assert.equal(directed.pattern, "[Direct answer]. [One supporting detail].");
+  assert.notDeepEqual(directed.checks, defined.checks);
+});
+
 test("the one thing for next time is the open item recorded last, with the harness's fixed question for it", async () => {
   const normal = await fixture("normal");
   const report = buildReport(normal);

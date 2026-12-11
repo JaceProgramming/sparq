@@ -91,6 +91,7 @@
 | 턴의 분포 | How your turns were taken | |
 | 리포트 머리의 한 줄 | 5 Dec 2026, 17:30. 8 of 12 turns. | 날짜는 보는 사람의 시간대로 |
 | 리포트 안의 이동 | Record, Notes, Counts, One thing for next time, Say it again | 구간 이름 그대로. 다시 말한 뒤에는 마지막이 Your answer again이 된다. 열린 것 없이 끝난 라운드에는 뒤의 둘이 없다 |
+| 라운드 평가 | Round levels, Level 2 of 3, Not observed, Level criteria | 학습자 발화의 Turn 번호와 근거를 펼친 행에서 함께 보여 준다. 수준은 이번 라운드의 항목별 관측으로 한정한다 |
 
 리포트의 작은 라벨. 원장에서 온 글에는 "as noted"를, 대화록에서 온 글에는 "you said"를 붙여 둘을 가른다.
 
@@ -172,7 +173,7 @@
 | 다른 모션 고르기 | Choose another motion |
 | 라운드 시작 | Start round |
 | 턴 끝내기 | Done |
-| 막힘 알리기 | Stuck |
+| 막힘 알리기 | Stuck / Use Stuck if you need help answering. It ends your turn without sending an answer. |
 | 멈춤, 이어 하기 | Pause, Resume |
 | 라운드 끝내기 | End round |
 | 실패한 턴 다시 보내기 | Send again |
@@ -187,14 +188,15 @@
 
 | 상태 | 문구 |
 |---|---|
-| `connecting` | Connecting the microphone |
-| `examiner_speaking` | Examiner (화자 표시의 화면 읽기용 이름이다. 화면에 보이는 상태 문구는 없고 질문이 그 자리에 있다) |
+| `connecting` | Connecting the microphone / Preparing audio |
+| `examiner_speaking` | Examiner (화자 표시의 화면 읽기용 이름) / Examiner speaking (음성 재생 중 상태) |
 | `listening`, `learner_speaking` | Your turn |
-| `thinking` | Reading your turn (음성 라운드에서 Done을 누른 뒤 받아쓰기가 끝나기를 기다리는 동안에도 같은 문구다. 학습자에게는 그것도 턴을 읽는 시간이다) |
-| 턴을 읽는 기다림이 3초를 넘김 (음성 라운드에서는 Done부터 센다) | Still reading your turn |
+| `thinking`과 음성 답변의 마무리 | 텍스트 Reading your turn / 음성 Finishing transcription, Preparing the reply, Preparing audio |
+| 처리 대기가 길어짐 | Still reading your turn / Still preparing the reply / Still preparing audio |
 | `closing` | Round over |
 | `paused` | Paused |
 | 마이크의 이름 (화면 읽기용) | Microphone, on / Microphone, off (off는 소리를 보내지 않는다는 뜻이다. 브라우저는 라운드 내내 마이크를 쥐고 있어서 사용 중 표시가 남는다. 학습자의 차례가 아닐 때와 Done 뒤에는 off로 읽힌다) |
+| 음성 입력과 받아쓰기 | Mic on / Mic off / Mic idle / Input level / Transcription waiting / Transcription off / Connecting transcription / Reconnecting transcription / Listening for speech / Speech detected / Words received |
 | 입력란의 이름 (텍스트 모드) | Your answer (`error`에서 입력란이 사라진 뒤 남겨 보여 주는 보낸 말의 라벨로도 쓴다) |
 | `error`에 남은, 보내지 않은 글의 라벨 | Not sent |
 | 라이브 화면의 제목 (화면 읽기용) | Round |
@@ -261,11 +263,26 @@ reducer의 규칙에서 오는 숫자는 3절의 약점 표 아래에 적은 대
 
 ## 6. 리포트의 문장
 
+- 리포트는 모션, Round levels, 다음 연습의 제목으로 시작한다. 어휘·문장 참고 자료는 Words and sentence examples에서 연다.
+- Edit practice draft와 Try one answer는 같은 리포트의 질문과 Practice draft로 이동한다. 문장 틀은 채울 자리의 한 줄 안내와 함께 두고
+  녹음 옆에 로컬 보관 안내를 한 번 쓴다. Original excerpt와 Self-check는 필요할 때 펼친다. 녹음 버튼은
+  Start recording, Stop recording, Record again, Delete recording이다.
+- 대화록에서 밑줄을 누르면 먼저 표현의 이유를 읽는다. 필요한 경우 Original과 Revision을 나란히 보여 주고,
+  같은 문장을 유지할 때는 Keep this wording 한 번만 쓴다. Use in practice로 가져온 내용은 Transcript revision으로
+  표시한다. 쓰던 초안이 있을 때는 가져올 문장과 이미 쓴 내용을 구분하고 학습자가 선택하게 한다.
+- 원문으로 만든 예시가 있으면 Practice draft를 미리 채우고 Turn 번호와 원문을 바로 위에 둔다.
+  직접 채워야 할 자리가 있으면 “Replace the brackets with your own detail.”을 표시한다.
+- Your answers에 Words by turn, How your turns were taken 차트를 둔다. 말버릇 표시 횟수는 목록과 일치한 수다.
+  원래 대화는 Transcript, 관측은 Examiner notes, 음성 처리 기록은 Voice timing에서 연다. 연습 자료 인쇄는 Print practice review다.
+- Charts로 차트에 이동한다. Marked expressions는 표시된 전체 표현에서 각 종류가 차지하는 몫을,
+  Study trends는 같은 입력 방식의 최근 라운드에서 잰 값을 보여 준다. 답변 수와 표현 수의 분모는 가까운 곳에 적는다.
 - 센 것을 말하고, 읽은 것은 읽은 것으로 말한다: "3 of 12 turns were taken as not an answer to the question."
 - 학습자의 말을 인용해 보여 주고, 그 말에 대한 형용사를 붙이지 않는다. 인용은 대화록에서만 가져온다.
 - 변화는 방향 없이 적는다: "Words per turn: 34. Last round: 27." 좋아졌다거나 나빠졌다고 쓰지 않는다.
 - 생성 구간의 다시 쓴 문장에는 "Your sentence"와 "Rewritten" 두 라벨만 붙인다.
 - 원장에서 온 구간은 Notes 아래에 묶고 그 머리말을 한 번 단다.
+- Voice timing은 Opening question, After turn N, Closing line after turn N으로 줄을 부른다. 수치는 Done to playback, Finish transcription, Prepare question, Prepare audio, Server time to first audio, Server reading, Audio generated, Audio sent for transcription이다. 잰 수치만 표시한다.
+- 음성 줄의 상태는 Playback started, Text shown, Shown without audio, Line ready, not shown, Ended while preparing audio, Ended before the next line was ready, Ended before transcription was complete, Ended before the microphone was ready, No words were heard, Question unavailable을 쓴다.
 
 ## 7. 검사
 

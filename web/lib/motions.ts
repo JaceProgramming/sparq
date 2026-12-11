@@ -8,11 +8,11 @@ export const MOTIONS: readonly string[] = [
   "Cities should close their centres to private cars.",
 ];
 
-/** Fewest turns a round can have. The CLI has the same floor; the harness does not check it. */
-export const MIN_TURNS = 3;
+/** Fewest learner turns the web app offers, enough for an opening answer and a synthesis. */
+export const MIN_TURNS = 2;
 
-/** Round lengths the setup offers. The harness default is among them. */
-export const TURN_CHOICES: readonly number[] = [6, 8, 12, 16];
+/** Round lengths offered in setup and Settings, including the harness default. */
+export const TURN_CHOICES: readonly number[] = [MIN_TURNS, 3, 6, 8, 12, 16];
 
 /**
  * Whether a motion the learner wrote can open a round. The opening line reads

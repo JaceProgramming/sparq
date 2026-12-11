@@ -5,7 +5,7 @@ import type { TurnLog } from "../../../src/harness/engine.ts";
 import { TurnLogTable } from "../../components/turn-log.tsx";
 import type { RoundEvent, RoundView } from "../../lib/round-machine.ts";
 import { DEFAULT_DELAY_MS, type Reading, type StandInPlan } from "../../lib/standin-brain.ts";
-import type { VoiceTiming } from "./voice.ts";
+import type { VoiceTiming } from "../../lib/voice-diagnostics.ts";
 
 /**
  * Development only: what the voice measured of each examiner line, for the
@@ -16,7 +16,7 @@ import type { VoiceTiming } from "./voice.ts";
 function VoiceTimings({ timings }: { timings: VoiceTiming[] }) {
   return (
     <div className="pt-4">
-      <p className="label">Voice, per line. Measured in this tab and on the server; not kept with the round.</p>
+      <p className="label">Voice, per line. Timing is kept with the round in this browser.</p>
       <div className="tablewrap">
       <table className="table">
         <thead>
@@ -33,8 +33,8 @@ function VoiceTimings({ timings }: { timings: VoiceTiming[] }) {
             <tr key={index}>
               <td className="num">{timing.lineNo}</td>
               <td className="num">{timing.waitMs === null ? "" : `${timing.waitMs} ms`}</td>
-              <td className="num">{`${timing.firstAudioMs} / ${timing.readingMs} ms`}</td>
-              <td className="num">{`${timing.spokenS} s`}</td>
+            <td className="num">{timing.firstAudioMs === null || timing.readingMs === null ? "" : `${timing.firstAudioMs} / ${timing.readingMs} ms`}</td>
+            <td className="num">{timing.spokenS === null ? "" : `${timing.spokenS} s`}</td>
               <td className="num">{timing.heardS === null ? "" : `${timing.heardS} s`}</td>
             </tr>
           ))}

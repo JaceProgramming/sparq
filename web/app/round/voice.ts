@@ -31,6 +31,7 @@ import { easeLevel } from "../../lib/orb.ts";
 import { Downsampler, HEARING_RATE, fromPcm16, loudness, toBase64, toPcm16 } from "../../lib/pcm.ts";
 import type { LineVoice } from "../../lib/round-driver.ts";
 import type { Phase, RoundEvent, RoundView } from "../../lib/round-machine.ts";
+import { type NoteVoiceTiming, type TranscriptionStatus, transcriptionStatus } from "../../lib/voice-diagnostics.ts";
 import { clockText, micIsOn } from "../../lib/voice-standin.ts";
 import { MAX_SPOKEN_CHARS, type SpokenLine, VoiceCallFailure, requestKey, requestSpeech } from "../../lib/voice-wire.ts";
 
@@ -53,26 +54,11 @@ import { MAX_SPOKEN_CHARS, type SpokenLine, VoiceCallFailure, requestKey, reques
  *   (docs/SECURITY_PRIVACY.md, section 3).
  *
  * What decides is in web/lib/hearing.ts, as pure functions, and what reaches
- * the harness is in web/lib/round-driver.ts. Nothing here has been run against
- * the real models (unmeasured).
+ * the harness is in web/lib/round-driver.ts.
  */
 
 /** What the round's driver asks of the voice. */
 export type VoiceDriver = LineVoice;
-
-/** What was measured of one examiner line, for the development tools. */
-export interface VoiceTiming {
-  lineNo: number;
-  /** From Done to the first sound of this line. Null for a line no Done came before. */
-  waitMs: number | null;
-  /** How long the speech model took on the server, to the first sound and in all. */
-  firstAudioMs: number;
-  readingMs: number;
-  /** Seconds of the examiner's voice. */
-  spokenS: number;
-  /** Seconds of the learner's sound sent to be written down in the turn before this line. */
-  heardS: number | null;
-}
 
 /** Sound goes out in pieces of this many samples: 100 ms at 16 kHz, as the Live API docs advise. */
 const CHUNK = HEARING_RATE / 10;
@@ -172,6 +158,12 @@ async function openMic(context: AudioContext, onSamples: (samples: Float32Array)
   }
 }
 
+/** A message to Live and the number of microphone samples it carries. */
+interface AudioPacket {
+  message: string;
+  samples: number;
+}
+
 /** One live transcription connection: open, set up, then audio in and transcription out. */
 interface Link {
   /** When it could first hear, from performance.now(). Null until then. */
@@ -180,9 +172,18 @@ interface Link {
   over: boolean;
   /** Settles when the connection can hear, or has failed first. It always settles: a connection that does not open in time has failed. */
   ready: Promise<boolean>;
+  sentSamples: number;
   /** Sends a message, or keeps it until the connection is set up. Kept messages go in order. */
-  send(message: string): void;
+  send(packet: AudioPacket): void;
   close(): void;
+}
+
+function samplesSent(turn: { sentBefore: number; link: Link | null }): number {
+  return turn.sentBefore + (turn.link?.sentSamples ?? 0);
+}
+
+function secondsSent(turn: { sentBefore: number; link: Link | null }): number {
+  return Math.round(samplesSent(turn) / HEARING_RATE * 10) / 10;
 }
 
 /** A new connection, or why there is none: whether asking for a key again can help. */
@@ -197,7 +198,7 @@ async function textOf(data: unknown): Promise<string> {
 
 function openLink(key: string, onMessage: (heard: HeardMessage, link: Link) => void, onLost: (why: string, link: Link) => void): Link {
   const socket = new WebSocket(liveSocketUrl(key));
-  const waiting: string[] = [];
+  const waiting: AudioPacket[] = [];
   let settle: (ok: boolean) => void = () => {};
   const finish = () => {
     clearTimeout(late);
@@ -210,10 +211,14 @@ function openLink(key: string, onMessage: (heard: HeardMessage, link: Link) => v
     ready: new Promise<boolean>((resolve) => {
       settle = resolve;
     }),
-    send(message) {
+    sentSamples: 0,
+    send(packet) {
       if (link.over) return;
-      if (link.openedAt === null) waiting.push(message);
-      else socket.send(message);
+      if (link.openedAt === null) waiting.push(packet);
+      else if (socket.readyState === WebSocket.OPEN) {
+        socket.send(packet.message);
+        link.sentSamples += packet.samples;
+      }
     },
     close() {
       if (link.over) return;
@@ -252,7 +257,7 @@ function openLink(key: string, onMessage: (heard: HeardMessage, link: Link) => v
         if (heard.ready && link.openedAt === null) {
           clearTimeout(late);
           link.openedAt = performance.now();
-          for (const message of waiting.splice(0)) socket.send(message);
+          for (const packet of waiting.splice(0)) link.send(packet);
           settle(true);
         }
         onMessage(heard, link);
@@ -323,6 +328,7 @@ export function useVoice({
   silenceMs,
   voice,
   driverRef,
+  noteVoiceTiming,
 }: {
   /** True on a server that calls the model. Elsewhere a voice round is the stand-in's. */
   on: boolean;
@@ -334,9 +340,9 @@ export function useVoice({
   voice: ExaminerVoice;
   /** Where the round's driver finds this voice. */
   driverRef: RefObject<VoiceDriver | null>;
+  noteVoiceTiming: NoteVoiceTiming;
 }): {
   facts: VoiceFacts | undefined;
-  timings: VoiceTiming[];
   /** The words of a turn the learner pressed Done on that has not gone to the examiner. Null when there are none. */
   pending: () => string | null;
   /** What was heard of the learner's turn under the line on screen and not sent. "" when nothing was. */
@@ -358,7 +364,7 @@ export function useVoice({
   const [gaveUp, setGaveUp] = useState(false);
   const [askingMic, setAskingMic] = useState(false);
   const [micRefusals, setMicRefusals] = useState(0);
-  const [timings, setTimings] = useState<VoiceTiming[]>([]);
+  const [transcription, setTranscription] = useState<TranscriptionStatus>("idle");
 
   // The latest of what the callbacks below read. They outlive the render they were made in.
   const now = useRef({ view, dispatch, silenceMs, voice, micOn });
@@ -387,17 +393,15 @@ export function useVoice({
     offered: false,
     /** When Done was pressed, in ms from the start of the turn. Null before it is, and again once the turn is sent. */
     doneAt: null as number | null,
-    /** When Done was pressed, from performance.now(), kept after the turn is sent for the next line's timing. */
-    pressedAt: null as number | null,
     /** When the microphone was last switched back on, in ms from the start of the turn. Quiet before it is not silence. */
     quietFrom: 0,
     forwarding: false,
     link: null as Link | null,
     /** What was said before this turn's connection was there to take it. */
-    outbox: [] as string[],
+    outbox: [] as AudioPacket[],
     down: null as Downsampler | null,
     gathered: new Float32Array(0),
-    sentSamples: 0,
+    sentBefore: 0,
   });
   /** A connection opened while the examiner speaks, for the turn that follows. */
   const next = useRef<Promise<Link | null> | null>(null);
@@ -405,15 +409,16 @@ export function useVoice({
   const stopped = useRef<{ lineNo: number; hearing: Hearing; clockFrom: number; done: boolean; sent: number } | null>(null);
   /** The line whose voice could not be played, if the one on screen is. Its turn gets the time to read it. */
   const unplayed = useRef<{ lineNo: number; text: string } | null>(null);
-  /** What the next line's timing measures from: when the learner pressed Done, and what was sent in that turn. */
-  const lastTurn = useRef<{ doneAt: number; heardS: number } | null>(null);
+  /** The last Done that can be timed to playback, tied to the following line. */
+  const lastDone = useRef<{ lineNo: number; at: number } | null>(null);
   const prepared = useRef(new Map<string, Promise<SpokenLine | null>>());
   const sound = useRef<{ source: AudioBufferSourceNode; slack: ReturnType<typeof setTimeout> } | null>(null);
 
-  const sendAudio = useCallback((message: string) => {
+  const sendAudio = useCallback((message: string, samples = 0) => {
     const current = turn.current;
-    if (current.link) current.link.send(message);
-    else current.outbox.push(message);
+    const packet = { message, samples };
+    if (current.link) current.link.send(packet);
+    else current.outbox.push(packet);
   }, []);
 
   /** Turn the gathered samples into a 100 ms piece and send it; with `all`, send the rest too. */
@@ -423,8 +428,7 @@ export function useVoice({
       while (current.gathered.length >= CHUNK || (all && current.gathered.length > 0)) {
         const piece = current.gathered.subarray(0, CHUNK);
         current.gathered = current.gathered.slice(piece.length);
-        current.sentSamples += piece.length;
-        sendAudio(audioMessage(toBase64(toPcm16(piece))));
+        sendAudio(audioMessage(toBase64(toPcm16(piece))), piece.length);
       }
     },
     [sendAudio],
@@ -454,6 +458,7 @@ export function useVoice({
     if (DEV_TOOLS && Object.keys(heard).length > 0) console.debug(`[voice] heard at ${Math.round(at)} ms`, heard);
     const before = spoke(current.hearing);
     current.hearing = hear(current.hearing, heard, at);
+    setTranscription(transcriptionStatus(current.live, link.openedAt !== null, current.hearing));
     if (!before && spoke(current.hearing)) {
       setNotice(null);
       if (now.current.view.phase === "listening") now.current.dispatch({ type: "speech_start" });
@@ -462,6 +467,7 @@ export function useVoice({
 
   const lose = useCallback((why: string) => {
     console.warn(`[voice] the hearing connection was lost: ${why}`);
+    setTranscription("idle");
     const { phase: at } = now.current.view;
     if (at === "listening" || at === "learner_speaking") now.current.dispatch({ type: "connection_lost" });
   }, []);
@@ -557,14 +563,19 @@ export function useVoice({
           return false;
         }
       },
-      async prepare(line) {
+      async prepare(line, lineNo) {
         const known = prepared.current.get(line);
         const failedBefore = known !== undefined && (await known) === null;
-        await audioFor(line, failedBefore);
+        const audio = await audioFor(line, failedBefore);
+        if (audio === null) return;
+        const spokenS = Math.round((audio.pcm.byteLength / 2 / audio.sampleRate) * 10) / 10;
+        noteVoiceTiming(lineNo, known === undefined || failedBefore
+          ? { spokenS, firstAudioMs: Math.round(audio.firstAudioMs), readingMs: Math.round(audio.totalMs) }
+          : { spokenS });
       },
       stop: stopSound,
     }),
-    [onSamples, audioFor, stopSound],
+    [onSamples, audioFor, noteVoiceTiming, stopSound],
   );
 
   useEffect(() => {
@@ -610,6 +621,7 @@ export function useVoice({
     current.gathered = new Float32Array(0);
     current.doneAt = null;
     setFinishing(false);
+    setTranscription("idle");
   }, []);
 
   /**
@@ -632,16 +644,16 @@ export function useVoice({
         listenFrom,
         offered: keep.offered ?? false,
         doneAt: null,
-        pressedAt: null,
         quietFrom: listenFrom,
         forwarding: true,
         link: null,
         outbox: [],
         down: new Downsampler(rate, HEARING_RATE),
         gathered: new Float32Array(0),
-        sentSamples: keep.sent ?? 0,
+        sentBefore: keep.sent ?? 0,
       });
       setFinishing(false);
+      setTranscription("connecting");
       // The clock goes on from where the turn's clock was: it only counts up.
       setClock(clockText(turnClock(from, listenFrom)));
       const ahead = next.current;
@@ -659,7 +671,8 @@ export function useVoice({
           return;
         }
         current.link = link;
-        for (const message of current.outbox.splice(0)) link.send(message);
+        setTranscription(transcriptionStatus(true, link.openedAt !== null, current.hearing));
+        for (const packet of current.outbox.splice(0)) link.send(packet);
       })();
     },
     [openFresh, lose],
@@ -700,18 +713,22 @@ export function useVoice({
       if (openedAt === null || !settled(current.hearing, current.doneAt, at)) return;
       // Done, and the words are in. A turn with none goes on, and says so; one with words is sent.
       const words = heardWords(current.hearing);
+      const elapsed = { transcriptionMs: Math.round(at - current.doneAt), heardS: secondsSent(current) };
       if (words === "") {
+        lastDone.current = null;
+        noteVoiceTiming(lineNo + 1, { ...elapsed, status: "no-words-heard" });
         const off = !now.current.micOn;
         // Heard again on a new connection, as the same turn, its clock going on from Done. Silence no longer ends it
         // (`silent`): the learner pressed Done because they spoke, and one who spoke too softly to be heard is not
         // taken as stuck. Only Stuck sends this turn empty.
         const again = heardAgain(current.hearing, current.doneAt);
-        const keep = { clockFrom: clockAgain(current.hearing, current.doneAt), sent: current.sentSamples };
+        const keep = { clockFrom: clockAgain(current.hearing, current.doneAt), sent: samplesSent(current) };
         endTurn();
         beginTurn(again, keep);
         setNotice(off ? MIC_OFF : NOTHING_HEARD);
         return;
       }
+      noteVoiceTiming(lineNo + 1, elapsed);
       const signals = turnSignals(current.hearing, current.doneAt);
       current.doneAt = null;
       now.current.dispatch({ type: "tap_done", text: words, signals });
@@ -720,24 +737,28 @@ export function useVoice({
       clearInterval(tick);
       const current = turn.current;
       const after = phaseNow();
-      // A turn that went to the examiner (Done, Stuck or silence): the next line's wait is measured from here.
-      if (after === "thinking") lastTurn.current = { doneAt: current.pressedAt ?? performance.now(), heardS: current.sentSamples / HEARING_RATE };
+      // Also count the samples sent on turns that ended with Stuck or silence.
+      if (after === "thinking") {
+        const pressedDone = lastDone.current?.lineNo === lineNo + 1;
+        noteVoiceTiming(lineNo + 1, pressedDone ? { heardS: secondsSent(current) } : { heardS: secondsSent(current), transcriptionMs: null });
+      }
       // A pause, a lost connection or the microphone stops the turn without ending it. No sound goes out meanwhile,
       // and what was heard is kept, so that the learner does not say it again and the turn is not sent without it.
       if (after === "paused" || after === "reconnecting" || after === "mic_blocked") {
         // Stopped after Done, the learner had stopped speaking when they pressed it.
+        if (current.doneAt !== null) lastDone.current = null;
         const stoppedAt = current.doneAt ?? performance.now() - current.startedAt;
         stopped.current = {
           lineNo,
           hearing: heardAgain(current.hearing, stoppedAt),
           clockFrom: clockAgain(current.hearing, stoppedAt),
           done: current.doneAt !== null || current.offered,
-          sent: current.sentSamples,
+          sent: samplesSent(current),
         };
       }
       endTurn();
     };
-  }, [learnersTurn, lineNo, beginTurn, endTurn, lose, phaseNow]);
+  }, [learnersTurn, lineNo, beginTurn, endTurn, lose, noteVoiceTiming, phaseNow]);
 
   // A notice belongs to the line it came with, and to the turn as it was: a stop takes it down, and it does not come back,
   // or get read out again, when the round goes on.
@@ -751,15 +772,18 @@ export function useVoice({
     const current = turn.current;
     const at = now.current.view.phase;
     if ((at !== "listening" && at !== "learner_speaking") || current.doneAt !== null) return;
-    current.pressedAt = performance.now();
-    current.doneAt = current.pressedAt - current.startedAt;
+    const pressedAt = performance.now();
+    const nextLine = now.current.view.lineNo + 1;
+    lastDone.current = { lineNo: nextLine, at: pressedAt };
+    current.doneAt = pressedAt - current.startedAt;
     current.hearing = pressedDone(current.hearing, current.doneAt);
     current.forwarding = false;
     flush(true);
+    noteVoiceTiming(nextLine, { status: "waiting-for-transcription", transcriptionMs: null, heardS: secondsSent(current) });
     sendAudio(END_OF_AUDIO);
     setNotice(null);
     setFinishing(true);
-  }, [flush, sendAudio]);
+  }, [flush, noteVoiceTiming, sendAudio]);
 
   // The examiner's line: played when it is the examiner's turn, the closing line too. A connection is opened meanwhile for the turn that follows.
   useEffect(() => {
@@ -777,14 +801,25 @@ export function useVoice({
     // The words are on screen without their voice. The turn that follows gets the time to read them.
     const notPlayed = () => {
       unplayed.current = { lineNo, text };
+      noteVoiceTiming(lineNo, { status: "audio-unavailable" });
       setNotice(NOT_PLAYED);
       spoken();
     };
     void (async () => {
+      const alreadyPrepared = prepared.current.has(text);
+      const requestedAt = performance.now();
       const audio = await audioFor(text);
       const made = context.current;
       const meter = analyser.current;
       if (cancelled) return;
+      if (!alreadyPrepared) {
+        // A microphone restored after its initial refusal has no preparation from the round driver.
+        noteVoiceTiming(lineNo, {
+          audioMs: Math.round(performance.now() - requestedAt),
+          firstAudioMs: audio === null ? null : Math.round(audio.firstAudioMs),
+          readingMs: audio === null ? null : Math.round(audio.totalMs),
+        });
+      }
       if (audio === null || made === null || meter === null) {
         notPlayed();
         return;
@@ -821,28 +856,33 @@ export function useVoice({
       // A browser that never says the line ended must not hold the round.
       const slack = setTimeout(ended, buffer.duration * 1000 + PLAY_SLACK_MS);
       sound.current = { source, slack };
-      source.start();
+      try {
+        source.start();
+      } catch {
+        stopSound();
+        source.disconnect();
+        console.warn("[voice] the browser did not start playing the line");
+        notPlayed();
+        return;
+      }
       setPlaying(true);
-      const before = lastTurn.current;
-      lastTurn.current = null;
-      const timing: VoiceTiming = {
-        lineNo,
-        waitMs: before === null ? null : Math.round(performance.now() - before.doneAt),
-        firstAudioMs: Math.round(audio.firstAudioMs),
-        readingMs: Math.round(audio.totalMs),
+      const before = lastDone.current;
+      const waitMs = before?.lineNo === lineNo ? Math.round(performance.now() - before.at) : null;
+      if (before?.lineNo === lineNo) lastDone.current = null;
+      noteVoiceTiming(lineNo, {
+        status: "playback-started",
+        waitMs,
         spokenS: Math.round(buffer.duration * 10) / 10,
-        heardS: before === null ? null : Math.round(before.heardS * 10) / 10,
-      };
-      setTimings((list) => [...list, timing]);
+      });
       console.info(
-        `[voice] line ${timing.lineNo}: ${timing.waitMs === null ? "" : `${timing.waitMs} ms from Done to the first sound, `}read in ${timing.readingMs} ms (first sound ${timing.firstAudioMs} ms), ${timing.spokenS} s spoken${timing.heardS === null ? "" : `, ${timing.heardS} s heard before it`}`,
+        `[voice] line ${lineNo}: playback started${waitMs === null ? "" : ` ${waitMs} ms from Done`}`,
       );
     })();
     return () => {
       cancelled = true;
       stopSound();
     };
-  }, [sayText, phase, lineNo, audioFor, openFresh, stopSound]);
+  }, [sayText, phase, lineNo, audioFor, noteVoiceTiming, openFresh, stopSound]);
 
   // While the connection is lost, try again, waiting longer each time, until it is back or the round moves on. A key
   // the server cannot make is not asked for again, and after the last try the learner is told; Try again starts over.
@@ -947,7 +987,7 @@ export function useVoice({
     return words === "" ? null : words;
   }, []);
 
-  if (!on || view.input !== "voice") return { facts: undefined, timings, pending, draft };
+  if (!on || view.input !== "voice") return { facts: undefined, pending, draft };
   return {
     facts: {
       micOn,
@@ -955,6 +995,7 @@ export function useVoice({
       onMic,
       examinerLevel,
       learnerLevel,
+      transcription: learnersTurn && micOn ? transcription : "idle",
       onDone,
       finishing,
       notice,
@@ -965,7 +1006,6 @@ export function useVoice({
       gaveUp: gaveUp && phase === "reconnecting",
       retryLink,
     },
-    timings,
     pending,
     draft,
   };

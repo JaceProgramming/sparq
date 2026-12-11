@@ -4,6 +4,9 @@ import type { SessionRecord } from "../../src/harness/record.ts";
 import { type MarkKind, speechMarks, speechStats } from "../../src/harness/stats.ts";
 import type { Move, TurnKind, WeakPoint } from "../../src/harness/types.ts";
 import { NO_REPLY, NO_WORDS, NOT_READ, NOT_SHOWN, SENT_NOT_READ, TAKEN_AS, closedLabel, moveLabel, turnNow, weakLabel } from "./copy.ts";
+import { type PracticeReview, buildPracticeReview } from "./practice-review.ts";
+import { type AssessmentCriterion, buildRoundAssessment } from "./round-assessment.ts";
+import type { VoiceTiming } from "./voice-diagnostics.ts";
 
 /**
  * What the report screen draws, worked out from one session record with no
@@ -71,6 +74,11 @@ export interface Tally {
   phrases: [phrase: string, count: number][];
 }
 
+export interface VoiceTimingRow extends VoiceTiming {
+  line: string;
+  statusLabel: string;
+}
+
 export interface ReportModel {
   motion: string;
   startedAt: string;
@@ -81,6 +89,9 @@ export interface ReportModel {
   /** Set when the learner left before the closing line: the turn they were on. */
   stoppedAtTurn: number | null;
   record: RecordTurn[];
+  assessment: AssessmentCriterion[];
+  review: PracticeReview;
+  voiceTiming: VoiceTimingRow[];
   /** True when any learner line carries a flagged phrase, so the legend has something to explain. */
   hasMarks: boolean;
   claim: ClaimNote;
@@ -227,6 +238,26 @@ export interface RoundEnd {
   unsent?: string | null;
   /** The harness's last line arrived while the round was held and was never put on screen. */
   unseen?: boolean;
+  voiceTimings?: readonly VoiceTiming[];
+}
+
+const VOICE_STATUS: Record<VoiceTiming["status"], string> = {
+  "waiting-for-microphone": "Ended before the microphone was ready",
+  "waiting-for-transcription": "Ended before transcription was complete",
+  "waiting-for-question": "Ended before the next line was ready",
+  "preparing-audio": "Ended while preparing audio",
+  ready: "Line ready, not shown",
+  shown: "Text shown",
+  "playback-started": "Playback started",
+  "audio-unavailable": "Shown without audio",
+  "no-words-heard": "No words were heard",
+  "question-unavailable": "Question unavailable",
+};
+
+function voiceLineLabel(lineNo: number, log: readonly TurnLog[]): string {
+  if (lineNo === 1) return "Opening question";
+  const turn = lineNo - 1;
+  return log[turn]?.move.kind === "close" ? `Closing line after turn ${turn}` : `After turn ${turn}`;
 }
 
 export function buildReport(record: SessionRecord, end: RoundEnd = {}): ReportModel {
@@ -281,6 +312,13 @@ export function buildReport(record: SessionRecord, end: RoundEnd = {}): ReportMo
     maxTurns: settings.maxTurns,
     stoppedAtTurn: record.ended === "stopped" ? turnNow(ledger.counters.turn, settings.maxTurns) : null,
     record: rows,
+    assessment: buildRoundAssessment(record),
+    review: buildPracticeReview(record, last),
+    voiceTiming: (end.voiceTimings ?? []).map((timing) => ({
+      ...timing,
+      line: voiceLineLabel(timing.lineNo, log),
+      statusLabel: VOICE_STATUS[timing.status],
+    })),
     hasMarks: rows.some((row) => row.learner?.segments.some((s) => s.mark !== null)),
     claim: claimNote(record),
     definitions: ledger.definitions.map(({ term, meaning, turn }) => ({ term, meaning, turn })),
