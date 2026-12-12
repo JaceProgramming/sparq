@@ -13,9 +13,6 @@ export function ReportPractice({ review }: { review: ReportModel["review"] }) {
         <ol className={hasExample ? "review-steps review-print-only" : "review-steps"}>
           {review.exercises.map((instruction) => <li key={instruction}>{instruction}</li>)}
         </ol>
-        <a className="btn btn--primary review-priority-action report-actions" href="#rehearse">
-          {hasExample ? "Edit practice draft" : "Try one answer"}
-        </a>
       </section>
     </Row>
   );
@@ -115,7 +112,7 @@ function StudyTrends({ history, input }: { history: readonly ProgressPoint[]; in
       <Row ruled>
         <h2 className="part" id="study-trends" tabIndex={-1}>Study trends</h2>
         {history.length < 2 ? (
-          <p className="review-secondary">{`Compare after two ${mode.toLowerCase()} rounds with recorded turns.`}</p>
+          <p className="review-secondary">Complete a second live round with the same mode, input, difficulty and length to see a trend.</p>
         ) : (
           <>
             <p className="review-secondary">{`${mode} rounds through this report · ${dates[0]} to ${dates.at(-1)}`}</p>
@@ -170,7 +167,8 @@ export function ReportCharts({ report, history = [] }: { report: ReportModel; hi
       <section id="answers" tabIndex={-1} aria-labelledby="answer-charts">
         <Row ruled>
           <h2 className="part" id="answer-charts">Your answers</h2>
-          {turns.length === 0 && read === 0 ? <p className="review-secondary">No learner turns were recorded in this round.</p> : (
+          {report.omitted ? <p className="review-secondary">These counts omit excluded turns and uncertain transcripts.</p> : null}
+          {turns.length === 0 && read === 0 ? <p className="review-secondary">No turns are available for these counts.</p> : (
             <div className="review-columns review-chart-grid">
               {turns.length > 0 ? (
                 <figure className="review-chart" data-review-chart>
@@ -196,7 +194,7 @@ export function ReportCharts({ report, history = [] }: { report: ReportModel; hi
                 {read > 0 ? (
                   <figure className="review-chart" data-review-chart>
                     <figcaption>How your turns were taken</figcaption>
-                  <p className="review-secondary">Share of recorded turns.</p>
+                  <p className="review-secondary">Share of included turns.</p>
                     <ul className="review-distribution">
                       {report.distribution.map(({ label, count }) => (
                         <li key={label}>
@@ -214,7 +212,7 @@ export function ReportCharts({ report, history = [] }: { report: ReportModel; hi
           )}
         </Row>
       </section>
-      <StudyTrends history={history} input={report.input} />
+      {history.length ? <StudyTrends history={history} input={report.input} /> : null}
     </>
   );
 }

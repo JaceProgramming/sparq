@@ -3,7 +3,19 @@ import { type ViolationCode, check, describe, fallbackLine, openingLine, repair,
 import { LlmFailure } from "./failure.ts";
 import { type Observation, neutralObservation } from "./observation.ts";
 import { commitUtterance, createLedger, step, turnKind } from "./reducer.ts";
-import { type Brain, type CallMeta, type Exchange, type Ledger, type Move, SILENT_TURN, type Signals, type State, type TurnKind } from "./types.ts";
+import {
+  type Brain,
+  type CallMeta,
+  type Exchange,
+  type Training,
+  type Suggestion,
+  type Ledger,
+  type Move,
+  SILENT_TURN,
+  type Signals,
+  type State,
+  type TurnKind,
+} from "./types.ts";
 
 export type RepairKind = "none" | "deterministic" | "rewrite" | "fallback";
 
@@ -11,6 +23,8 @@ export type RepairKind = "none" | "deterministic" | "rewrite" | "fallback";
 export interface TurnLog {
   /** Learner turn this line answers. 0 is the opening line. */
   turn: number;
+  excluded?: boolean;
+  suggestion?: Suggestion;
   stateBefore: State;
   stateAfter: State;
   /** What the learner said. A turn with no words is written as SILENT_TURN. Null for the opening line. */
@@ -56,10 +70,11 @@ export class SparSession {
   transcript: Exchange[] = [];
   log: TurnLog[] = [];
 
-  constructor(brain: Brain, cfg: HarnessConfig, topic: string) {
+  constructor(brain: Brain, cfg: HarnessConfig, topic: string, training?: Training) {
     this.brain = brain;
     this.cfg = cfg;
     this.ledger = createLedger(topic);
+    if (training) this.ledger.training = training;
   }
 
   get done(): boolean {
@@ -69,7 +84,38 @@ export class SparSession {
   /** The examiner's first line. Fixed wording, no model call. */
   open(): TurnLog {
     const move: Move = { kind: "open" };
-    const line = openingLine(this.ledger.topic);
+    const plan = this.ledger.training;
+    const mode = plan?.mode;
+    const topic = this.ledger.topic;
+    const guided = plan?.difficulty === "Guided";
+    const challenge = plan?.difficulty === "Challenge";
+    const candidate =
+      mode === "Conversation" && guided
+        ? "When did this last happen to you?"
+        : mode === "Conversation" && challenge
+          ? "When did an experience change the way you see this issue?"
+          : mode === "Simulation" && guided
+            ? "I need help with this decision. What do you need to know?"
+            : mode === "Simulation" && challenge
+              ? "We need a decision today with limited resources. Which constraint would you check first?"
+              : mode === "Speech" && guided
+                ? "What do you want this audience to know and do?"
+                : mode === "Speech" && challenge
+                  ? "How would you persuade a sceptical audience to act on your recommendation?"
+                  : mode === "Debate" && guided
+                    ? "Do you support the motion shown here?"
+                    : mode === "Debate" && challenge
+                      ? "What precise, defensible position will you take on this motion?"
+                      : mode === "Conversation"
+                        ? "What personal experience comes to mind when you think about this topic?"
+                        : mode === "Simulation"
+                          ? "I need to make a decision. What would you like to ask me first?"
+                          : mode === "Speech"
+                            ? "How would you present your message to this audience, from opening to conclusion?"
+                            : mode === "Level Test"
+                              ? "Can you describe a time you had to change a plan at short notice?"
+                              : openingLine(topic);
+    const line = check(candidate, move, this.cfg.maxWords).ok ? candidate : "Where do you stand on the motion shown here?";
     this.ledger = commitUtterance(this.ledger, move, line);
     this.transcript.push({ speaker: "examiner", text: line });
     const entry: TurnLog = {
@@ -111,14 +157,20 @@ export class SparSession {
     const recent = this.transcript.slice(-4);
 
     let observation: Observation;
+    let suggestion: Suggestion | undefined;
     let observerFailed = false;
     const observeStarted = performance.now();
-    if (silent) {
+    const clarification = isClarification(said);
+
+    if (clarification) {
+      observation = neutralObservation("Requested clarification.");
+    } else if (silent) {
       observation = silentObservation();
     } else {
       try {
         const observed = await this.brain.observe({ ledger: this.ledger, userText: said, recent });
         observation = observed.observation;
+        suggestion = observed.suggestion;
         calls.push({ ...observed.meta, role: "observer" });
       } catch (error) {
         if (!(error instanceof LlmFailure) || !this.cfg.resilient) throw error;
@@ -128,7 +180,9 @@ export class SparSession {
     }
     const observeMs = performance.now() - observeStarted;
 
-    const { ledger, move } = step(this.ledger, observation, this.cfg);
+    // Uncertain speech can still be answered. Do not use it as a lasting detail about the speaker.
+    const evidence = silent || clarification || observerFailed || signals.transcriptUncertain ? undefined : said;
+    const { ledger, move } = step(this.ledger, observation, this.cfg, clarification, evidence);
     const spoken = await this.word(move, ledger, said, recent, calls);
 
     this.ledger = commitUtterance(ledger, move, spoken.final);
@@ -140,10 +194,11 @@ export class SparSession {
       stateAfter: this.ledger.state,
       userText: said,
       silent,
-      kind: turnKind(observation, stateBefore),
+      kind: clarification ? "clarifying" : turnKind(observation, stateBefore),
       signals,
       observation,
       observerFailed,
+      ...(suggestion ? { suggestion } : {}),
       move,
       draft: spoken.draft,
       final: spoken.final,
@@ -178,6 +233,11 @@ export class SparSession {
   }> {
     const { maxWords } = this.cfg;
     const fallback = () => fallbackLine(move, ledger.topic, maxWords);
+    if (ledger.training?.mode === "Level Test" || (ledger.training && move.kind === "close")) {
+      const line = fallback();
+      if (!check(line, move, maxWords).ok) throw new Error("Invalid fixed training line");
+      return { draft: line, final: line, draftViolations: [], repair: "none", writeMs: 0, rewriteMs: 0 };
+    }
     const writeStarted = performance.now();
 
     let draft: string;
@@ -223,4 +283,12 @@ export class SparSession {
       return { draft, final: fallback(), draftViolations, repair: "fallback", writeMs, rewriteMs };
     }
   }
+}
+
+export function isClarification(said: string) {
+  const text = said.trim().replace(/\s+/g, " ").replace(/[?.!]+$/, "").replace(/,? please$/i, "");
+  if (/^(?:(?:(?:can|could|would) you (?:please )?|please )(?:repeat|rephrase|clarify|explain)(?: that| it| the question| your question)?|what do you mean|pardon|say that again)$/i.test(text)) return true;
+  // A short term can be quoted. Never consume the rest of an answer after "by that?".
+  const term = /^what do you mean by ["'“‘]?([\w'-]+(?: [\w'-]+){0,3})["'”’]?$/i.exec(text)?.[1];
+  return !!term && term.length <= 50 && !/\b(?:I|we|but|because|however|so)\b/i.test(term);
 }

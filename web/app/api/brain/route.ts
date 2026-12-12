@@ -1,3 +1,4 @@
+import { limited } from "../../../lib/budget.ts";
 import { ModelBrain } from "../../../../src/harness/brain.ts";
 import { defaultConfig } from "../../../../src/harness/config.ts";
 import { answerCall, type BrainReply } from "../../../lib/brain-wire.ts";
@@ -26,5 +27,5 @@ export async function POST(request: Request) {
     const refused: BrainReply = { ok: false, error: { retryable: false, message: "This server was not started to call the model." } };
     return Response.json(refused, { status: 403 });
   }
-  return answerCall(request, () => (brain ??= new ModelBrain(defaultConfig())), console.log);
+  return limited(request, 196608, bounded => answerCall(bounded, () => (brain ??= new ModelBrain(defaultConfig())), console.log));
 }

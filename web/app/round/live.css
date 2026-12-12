@@ -1,0 +1,57 @@
+/* Keep the current answer and its controls together, including with a touch keyboard open. */
+.reply-heading,
+.reply-actions,
+.round-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: var(--space-3);
+}
+.reply-heading,
+.reply-actions {
+  justify-content: space-between;
+  row-gap: var(--space-2);
+}
+.reply-heading {
+  padding-bottom: var(--space-2);
+}
+.reply-heading .mic {
+  width: var(--button-height);
+  height: var(--button-height);
+}
+.reply-draft {
+  min-height: var(--space-16);
+  max-height: max(var(--space-16), 32dvh);
+  overflow-y: auto;
+}
+.reply-draft + .taken {
+  padding-top: var(--space-1);
+}
+.reply-actions {
+  padding-block: var(--space-3) var(--space-2);
+}
+.reply-actions .btn--primary {
+  min-width: calc(var(--space-16) * 2);
+}
+.round-tools .btn {
+  padding-inline: var(--space-1);
+  font-size: var(--text-sm);
+}
+.round-tools .end-round {
+  margin-inline-start: auto;
+}
+.active-round .question,
+.active-round .motion,
+.active-round .noted {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 599px) {
+  .reply-actions .btn {
+    flex-grow: 1;
+    padding-inline: var(--space-2);
+    min-width: 0;
+  }
+  .round-tools {
+    column-gap: var(--space-2);
+  }
+}

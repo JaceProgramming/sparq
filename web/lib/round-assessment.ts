@@ -1,3 +1,4 @@
+import { withheld } from "./coach.ts";
 import type { Observation } from "../../src/harness/observation.ts";
 import type { SessionRecord } from "../../src/harness/record.ts";
 import { INTERRUPTS, type Move } from "../../src/harness/types.ts";
@@ -78,7 +79,7 @@ function roundEvidence(record: SessionRecord): { turns: ObservedTurn[]; submitte
       examinerLine = null;
     }
     const { turn, userText: text, observation, move } = entry;
-    if (turn > 0 && entry.silent === false && present(text)) {
+    if (!withheld(entry) && entry.kind !== "stuck" && entry.kind !== "clarifying" && turn > 0 && entry.silent === false && present(text)) {
       submitted++;
       if (entry.observerFailed === false && observation && typeof observation === "object") {
         turns.push({ turn, text, observation, question, examinerLine });

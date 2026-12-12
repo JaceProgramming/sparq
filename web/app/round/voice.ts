@@ -3,7 +3,7 @@
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ExaminerVoice } from "../../../src/harness/config.ts";
 import type { VoiceFacts } from "../../components/live-view.tsx";
-import { DEV_TOOLS } from "../../lib/build.ts";
+
 import { MIC_OFF, NOTHING_HEARD, NOT_PLAYED } from "../../lib/copy.ts";
 import {
   END_OF_AUDIO,
@@ -213,7 +213,7 @@ function openLink(key: string, onMessage: (heard: HeardMessage, link: Link) => v
     }),
     sentSamples: 0,
     send(packet) {
-      if (link.over) return;
+      if (link.over || document.hidden) return;
       if (link.openedAt === null) waiting.push(packet);
       else if (socket.readyState === WebSocket.OPEN) {
         socket.send(packet.message);
@@ -285,7 +285,7 @@ async function fetchSpeech(text: string, voice: ExaminerVoice): Promise<SpokenLi
       } catch (error) {
         const again = error instanceof VoiceCallFailure && error.retryable && attempt < 2 && !controller.signal.aborted;
         if (!again) {
-          console.warn(`[voice] the line was not read aloud: ${error instanceof Error ? error.message : String(error)}`);
+          console.warn("[voice] the line was not read aloud");
           return null;
         }
       }
@@ -326,6 +326,7 @@ export function useVoice({
   dispatch,
   phaseNow,
   silenceMs,
+  auto=false,
   voice,
   driverRef,
   noteVoiceTiming,
@@ -337,6 +338,7 @@ export function useVoice({
   /** Where the round machine is now, ahead of the render. */
   phaseNow: () => Phase;
   silenceMs: number;
+  auto?:boolean;
   voice: ExaminerVoice;
   /** Where the round's driver finds this voice. */
   driverRef: RefObject<VoiceDriver | null>;
@@ -438,7 +440,7 @@ export function useVoice({
     (samples: Float32Array) => {
       level.current.learner = loudness(samples);
       const current = turn.current;
-      if (!current.forwarding || !now.current.micOn || current.down === null) return;
+      if (document.hidden || !current.forwarding || !now.current.micOn || current.down === null) return;
       const down = current.down.push(samples);
       const gathered = new Float32Array(current.gathered.length + down.length);
       gathered.set(current.gathered);
@@ -453,9 +455,6 @@ export function useVoice({
     const current = turn.current;
     if (link !== current.link) return;
     const at = performance.now() - current.startedAt;
-    // Development only: what the transcription sent and when, so the first live rounds show how it writes words down
-    // and whether it says when speech begins and ends (docs/DECISIONS.md D-029, unmeasured). Only in this tab's console.
-    if (DEV_TOOLS && Object.keys(heard).length > 0) console.debug(`[voice] heard at ${Math.round(at)} ms`, heard);
     const before = spoke(current.hearing);
     current.hearing = hear(current.hearing, heard, at);
     setTranscription(transcriptionStatus(current.live, link.openedAt !== null, current.hearing));
@@ -466,7 +465,7 @@ export function useVoice({
   }, []);
 
   const lose = useCallback((why: string) => {
-    console.warn(`[voice] the hearing connection was lost: ${why}`);
+    console.warn("[voice] the hearing connection was lost");
     setTranscription("idle");
     const { phase: at } = now.current.view;
     if (at === "listening" || at === "learner_speaking") now.current.dispatch({ type: "connection_lost" });
@@ -484,7 +483,7 @@ export function useVoice({
     try {
       return { link: openLink(await fetchKey(), onHeard, onLinkLost) };
     } catch (error) {
-      console.warn(`[voice] no key to hear with: ${error instanceof Error ? error.message : String(error)}`);
+      console.warn("[voice] no key to hear with");
       return { link: null, retryable: !(error instanceof VoiceCallFailure) || error.retryable };
     }
   }, [onHeard, onLinkLost]);
@@ -535,7 +534,7 @@ export function useVoice({
           // Made here, inside the learner's press of Start round or Try again, so the browser lets it play.
           const made = context.current ?? new AudioContext();
           context.current = made;
-          void made.resume();
+          void made.resume().catch(()=>undefined);
           if (typeof navigator.mediaDevices?.getUserMedia !== "function") return false;
           // A microphone from before, which ended or was refused, is let go first.
           if (mic.current) {
@@ -544,12 +543,13 @@ export function useVoice({
           }
           const opened = await openMic(made, onSamples, () => now.current.dispatch({ type: "mic_denied" }));
           // The round ended, or the screen went, while the browser was asking: the microphone is let go at once.
-          if (round !== generation.current) {
+          if (round !== generation.current || document.hidden) {
             closeMic(opened);
             return false;
           }
           // Only one microphone is ever held: one that another request opened meanwhile is let go.
           if (mic.current) closeMic(mic.current);
+          for(const track of opened.stream.getTracks())track.enabled=false;
           mic.current = opened;
           if (analyser.current === null) {
             const meter = made.createAnalyser();
@@ -559,7 +559,7 @@ export function useVoice({
           }
           return true;
         } catch (error) {
-          console.warn(`[voice] no microphone: ${error instanceof Error ? error.name : String(error)}`);
+          console.warn("[voice] no microphone");
           return false;
         }
       },
@@ -662,7 +662,7 @@ export function useVoice({
         let link = ahead ? await ahead : null;
         if (link === null || link.over) link = (await openFresh()).link;
         // The turn ended while the connection was on its way.
-        if (turn.current.id !== id) {
+        if (turn.current.id !== id || document.hidden) {
           link?.close();
           return;
         }
@@ -686,6 +686,7 @@ export function useVoice({
     stopped.current = null;
     if (carried !== null && carried.lineNo === lineNo) beginTurn(carried.hearing, { clockFrom: carried.clockFrom, sent: carried.sent, offered: carried.done });
     else beginTurn(startHearing());
+    let submitted = false;
     const tick = setInterval(() => {
       const current = turn.current;
       const at = performance.now() - current.startedAt;
@@ -704,7 +705,7 @@ export function useVoice({
         setClock(clockText(turnClock(current.hearing, at)));
         const missed = unplayed.current;
         const allowance = silenceAllowance(allowed, missed !== null && missed.lineNo === lineNo ? missed.text : null);
-        if (shown.phase === "listening" && listening && silent(current.hearing, at, openedAt, allowance, current.quietFrom)) {
+        if (allowed>0 && shown.phase === "listening" && listening && silent(current.hearing, at, openedAt, allowance, current.quietFrom)) {
           current.forwarding = false;
           now.current.dispatch({ type: "silence_timeout" });
         }
@@ -731,6 +732,7 @@ export function useVoice({
       noteVoiceTiming(lineNo + 1, elapsed);
       const signals = turnSignals(current.hearing, current.doneAt);
       current.doneAt = null;
+      submitted = true;
       now.current.dispatch({ type: "tap_done", text: words, signals });
     }, 100);
     return () => {
@@ -744,7 +746,10 @@ export function useVoice({
       }
       // A pause, a lost connection or the microphone stops the turn without ending it. No sound goes out meanwhile,
       // and what was heard is kept, so that the learner does not say it again and the turn is not sent without it.
-      if (after === "paused" || after === "reconnecting" || after === "mic_blocked") {
+      // The repeat button keeps a partial reply. A standalone spoken request for a repeat was
+      // already submitted, so it must not become the beginning of the learner's next answer.
+      const replay = after === "examiner_speaking" && !submitted;
+      if (replay || after === "paused" || after === "reconnecting" || after === "mic_blocked") {
         // Stopped after Done, the learner had stopped speaking when they pressed it.
         if (current.doneAt !== null) lastDone.current = null;
         const stoppedAt = current.doneAt ?? performance.now() - current.startedAt;
@@ -924,6 +929,38 @@ export function useVoice({
     if (phase !== "reconnecting") setGaveUp(false);
   }, [phase]);
   const retryLink = useCallback(() => setGaveUp(false), []);
+
+  // Stop immediately even if rendering is deferred while the tab is hidden.
+  useEffect(()=>{
+    if(!active)return;
+    const suspend=()=>{
+      if(!document.hidden)return;
+      turn.current.forwarding=false;
+      turn.current.outbox=[];
+      turn.current.gathered=new Float32Array(0);
+      turn.current.link?.close();
+      closeNext();
+      stopSound();
+      for(const track of mic.current?.stream.getTracks()??[])track.enabled=false;
+      now.current.dispatch({type:"background"});
+    };
+    document.addEventListener("visibilitychange",suspend);
+    suspend();
+    return ()=>document.removeEventListener("visibilitychange",suspend);
+  },[active,stopSound]);
+  useEffect(()=>{
+    for(const track of mic.current?.stream.getTracks()??[])track.enabled=learnersTurn && micOn && !document.hidden;
+  },[learnersTurn,micOn,phase,lineNo]);
+  useEffect(()=>{
+    if(!auto||view.manualOnly||!learnersTurn||!micOn||finishing)return;
+    const timer=setInterval(()=>{
+      const t=turn.current;
+      const h=t.hearing;
+      if(!document.hidden && t.live && h.lastAt!==null && h.endedAt!==null && h.endedAt>=h.lastAt &&
+        !h.interim && h.speakingSince===null && performance.now()-t.startedAt-h.endedAt>=3000)onDone();
+    },200);
+    return ()=>clearInterval(timer);
+  },[auto,view.manualOnly,learnersTurn,micOn,finishing,onDone]);
 
   // The round has closed or stopped: nothing more is heard, so the microphone is let go. The closing line still plays.
   useEffect(() => {

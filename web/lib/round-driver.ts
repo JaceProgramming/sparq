@@ -29,6 +29,7 @@ export interface LineVoice {
 /** Where the driver finds what it acts on. Each is asked when it is needed: a round can move on while a call is out. */
 export interface DriverRefs {
   session: SparSession;
+  cancelVoice?: AbortSignal;
   /** The voice the round has now: none in a text round, and none in the stand-in's voice rounds, whose speech is typed. */
   voiceNow(): LineVoice | null;
   phaseNow(): Phase;
@@ -76,8 +77,19 @@ export async function runEffect(effect: Effect, on: DriverRefs): Promise<void> {
       const voice = on.voiceNow();
       if (voice) {
         // Called inside the learner's press of Start round, so the browser can ask for the microphone and play sound.
-        const heard = await voice.connect();
+        const cancel = on.cancelVoice;
+        const heard = await Promise.race([
+          voice.connect(),
+          new Promise<false>((resolve) => {
+            if (cancel?.aborted) resolve(false);
+            else cancel?.addEventListener("abort", () => resolve(false), { once: true });
+          }),
+        ]);
         if (on.gone() || on.phaseNow() === "report") return;
+        if (cancel?.aborted) {
+          on.dispatch(lineFrom(session.open(), false));
+          return;
+        }
         on.spoken(heard);
         // A refused microphone holds the round; the opening line still comes, and is there when the learner switches to text.
         if (!heard) on.dispatch({ type: "mic_denied" });

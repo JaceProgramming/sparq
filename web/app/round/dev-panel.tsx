@@ -122,7 +122,9 @@ export function DevPanel({
       {timings.length > 0 ? <VoiceTimings timings={timings} /> : null}
       {view.input === "voice" && standIn ? (
         <>
-          <p className="label pt-4">{`Voice stand-in. What you type is taken as speech and Enter ends the turn. ${silenceMs / 1000} seconds with no key, with the microphone on, is taken as silence. A button that has focus still takes Space and Enter for itself.`}</p>
+          <p className="label pt-4">Voice stand-in. Type your answer to simulate speech. {silenceMs > 0
+            ? `${silenceMs / 1000} seconds without speech and with the microphone on counts as silence.`
+            : "There is no silence limit."}</p>
           <p className="label">Heard so far</p>
           <p className="record">{heard === "" ? "(nothing)" : heard}</p>
           <div className="flex flex-wrap gap-3 pt-2">

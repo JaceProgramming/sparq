@@ -81,9 +81,8 @@ const refuse = (message: string, status: number) => reply({ ok: false, error: { 
 
 /** What a failed call prints: the kind of error and its status, never what was being read. */
 function failedLine(what: string, error: unknown, retryable: boolean): string {
-  const name = error instanceof Error ? error.name : typeof error;
-  const message = (error instanceof Error ? error.message : String(error)).slice(0, 300);
-  return `[voice] ${what} failed: ${name} ${apiStatus(error) ?? "no status"}${retryable ? ", can be asked again" : ""}. ${message}`;
+  const name = error instanceof LlmFailure ? "LlmFailure" : "Error";
+  return `[voice] ${what} failed: ${name} ${apiStatus(error) ?? "no status"}${retryable ? ", can be asked again" : ""}.`;
 }
 
 /** What the speech route needs of a reading: Buffer, which the server's reading is, is a Uint8Array. */
@@ -136,7 +135,7 @@ export async function answerSpeak(request: Request, read: (text: string, voice: 
   } catch (error) {
     const retryable = speechRetryable(error);
     log(failedLine("speak", error, retryable));
-    return reply({ ok: false, error: { retryable, message: error instanceof Error ? error.message : String(error) } }, 502);
+    return reply({ ok: false, error: { retryable, message: "Voice service unavailable." } }, 502);
   }
 }
 
@@ -148,6 +147,10 @@ export async function answerSpeak(request: Request, read: (text: string, voice: 
 export async function answerKey(request: Request, make: () => Promise<{ name: string; expiresAt: string }>, log: (line: string) => void): Promise<Response> {
   const foreign = foreignRequest(request.headers);
   if (foreign !== null) return refuse(foreign, 403);
+  try {
+    const body: unknown = await request.json();
+    if (!isObject(body) || Object.keys(body).length) return refuse("Expected an empty object.",400);
+  } catch { return refuse("Expected JSON.",400); }
   const started = performance.now();
   try {
     const key = await make();
@@ -156,7 +159,7 @@ export async function answerKey(request: Request, make: () => Promise<{ name: st
   } catch (error) {
     const retryable = passingFault(error);
     log(failedLine("key", error, retryable));
-    return reply({ ok: false, error: { retryable, message: error instanceof Error ? error.message : String(error) } }, 502);
+    return reply({ ok: false, error: { retryable, message: "Voice service unavailable." } }, 502);
   }
 }
 

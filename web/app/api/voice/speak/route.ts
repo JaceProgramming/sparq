@@ -1,3 +1,4 @@
+import { limited } from "../../../../lib/budget.ts";
 import { readAloud } from "../../../../../src/voice/voice.ts";
 import { type SpeakReply, answerSpeak } from "../../../../lib/voice-wire.ts";
 
@@ -21,5 +22,5 @@ export async function POST(request: Request) {
     const refused: SpeakReply = { ok: false, error: { retryable: false, message: "This server was not started to call the model." } };
     return Response.json(refused, { status: 403 });
   }
-  return answerSpeak(request, readAloud, console.log);
+  return limited(request, 8192, bounded => answerSpeak(bounded, readAloud, console.log));
 }

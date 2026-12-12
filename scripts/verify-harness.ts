@@ -113,7 +113,7 @@ function assertAllIn(doc: string, words: string[], what: string): void {
 
 test("the harness spec names every state, move, turn kind, violation, repair kind and observation field", () => {
   const spec = "docs/HARNESS_SPEC.md";
-  assert.equal(moveKinds.length, 12, "the Move union was not parsed; update this check if its layout changed");
+  assert.equal(moveKinds.length, 13, "the Move union was not parsed; update this check if its layout changed");
   assertAllIn(spec, union("src/harness/types.ts", "State"), "states");
   assertAllIn(spec, moveKinds, "moves");
   assertAllIn(spec, union("src/harness/types.ts", "TurnKind"), "turn kinds");
@@ -143,6 +143,10 @@ test("the weak points the reducer records are the ones the spec and the copy gui
 test("the fixed lines in the spec are the ones the guards speak", () => {
   const spec = read("docs/HARNESS_SPEC.md");
   const fixed: Move[] = [
+    { kind: "follow_up", prompt: "What happened next?" },
+    { kind: "drill_assumption", attempt: 1, neutral: true },
+    { kind: "stress_counterexample", attempt: 1, neutral: true },
+    { kind: "stress_counterexample", attempt: 1, boundary: true },
     { kind: "lock_claim", attempt: 1 },
     { kind: "drill_assumption", attempt: 1 },
     { kind: "drill_assumption", attempt: 2 },

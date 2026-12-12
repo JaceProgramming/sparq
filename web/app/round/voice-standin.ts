@@ -64,7 +64,7 @@ export function useVoiceStandIn({
   // Silence: no speech for this long after the question. Quiet with the microphone off is not counted, and the
   // allowance starts again when it is switched back on, as in the real voice (`silent` in web/lib/hearing.ts).
   useEffect(() => {
-    if (!voice || phase !== "listening" || !micOn) return;
+    if (!voice || phase !== "listening" || !micOn || silenceMs<=0) return;
     const timer = setTimeout(() => now.current.dispatch({ type: "silence_timeout" }), silenceMs);
     return () => clearTimeout(timer);
   }, [voice, phase, lineNo, silenceMs, micOn]);
@@ -105,6 +105,7 @@ export function useVoiceStandIn({
   if (!voice) return undefined;
   const examinerLevel = () => (speakingSince.current === null ? 0 : standInLevel(now.current.view.line ?? "", performance.now() - speakingSince.current));
   return {
+    standIn: true,
     micOn,
     clock: clockText(elapsed),
     onMic: () => setMicOffAt((at) => (at === lineNo ? null : lineNo)),

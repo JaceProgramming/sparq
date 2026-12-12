@@ -9,12 +9,22 @@ export type State = "CLAIM_LOCK" | "DEFINITION_PROBE" | "ASSUMPTION_DRILL" | "ST
  * four are interrupts: they deal with a turn that did not answer, and leave
  * the cycle where it was.
  */
+export interface Training {
+  mode: "Conversation" | "Debate" | "Speech" | "Simulation" | "Level Test";
+  difficulty: "Guided" | "Standard" | "Challenge";
+  minutes: number;
+  source: "demo" | "live";
+  audience?: string;
+  focus?: string;
+}
+
 export type Move =
+  | { kind: "follow_up"; prompt: string }
   | { kind: "open" }
   | { kind: "lock_claim"; attempt: number }
   | { kind: "probe_definition"; term: string }
-  | { kind: "drill_assumption"; attempt: number }
-  | { kind: "stress_counterexample"; attempt: number }
+  | { kind: "drill_assumption"; attempt: number; neutral?: boolean }
+  | { kind: "stress_counterexample"; attempt: number; neutral?: boolean; boundary?: boolean }
   | { kind: "stress_contradiction"; earlier: string; now: string }
   | { kind: "request_synthesis"; final: boolean }
   | { kind: "redirect"; cause: "evasion" | "repetition"; pending: string }
@@ -30,7 +40,7 @@ export const INTERRUPTS: readonly MoveKind[] = ["redirect", "deflect", "simplify
 export type Support = "none" | "anecdote" | "concrete";
 
 /** What a learner turn did with the question it was asked. */
-export type TurnKind = "answered" | "evaded" | "asked_back" | "stuck" | "repeated";
+export type TurnKind = "clarifying" | "answered" | "evaded" | "asked_back" | "stuck" | "repeated";
 
 /**
  * What a learner turn with no words in it is written as, in the transcript and
@@ -67,6 +77,14 @@ export interface Claim {
   turn: number;
 }
 
+/** A short, verbatim part of an exchange in this round, never an observer's reconstruction. */
+export interface DialogueDetail {
+  speaker: Exchange["speaker"];
+  turn: number;
+  topic: "event" | "outcome" | "budget" | "deadline" | "constraint" | "agreement" | "message";
+  quote: string;
+}
+
 export interface Contradiction {
   claimId: string;
   earlier: string;
@@ -97,6 +115,9 @@ export interface Counters {
  * does to its own audio context (truncation, summarising, engine swaps).
  */
 export interface Ledger {
+  training?: Training;
+  /** Only open-ended speaking practice uses details and a history of authored follow-up intents. */
+  dialogue?: { details: DialogueDetail[]; prompts: string[] };
   topic: string;
   state: State;
   thesis: string | null;
@@ -136,6 +157,10 @@ export interface Ledger {
  * are logged with the turn for delivery metrics; they do not change the move.
  */
 export interface Signals {
+  input?: "text" | "voice";
+  assisted?: boolean;
+  /** The transport could not confirm that the transcript was complete. */
+  transcriptUncertain?: boolean;
   /** Silence before the learner started speaking, in ms. */
   silenceMs?: number;
   /** How long the learner spoke, in ms. With the word count this gives speaking rate. */
@@ -180,8 +205,14 @@ export interface WriteInput {
  * The two places the harness needs a language model. Everything else is code.
  * A voice transport calls the same Brain; so do the offline mocks in eval/.
  */
+export interface Suggestion {
+  original: string;
+  revision: string;
+  reason: string;
+}
+
 export interface Brain {
-  observe(input: ObserveInput): Promise<{ observation: Observation; meta: CallMeta }>;
+  observe(input: ObserveInput): Promise<{ observation: Observation; meta: CallMeta; suggestion?: Suggestion }>;
   write(input: WriteInput): Promise<{ text: string; meta: CallMeta }>;
 }
 

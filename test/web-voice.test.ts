@@ -671,7 +671,7 @@ test("the speech route refuses a reading the stream did not say was finished, si
     assert.equal(reply.ok ? null : reply.error.retryable, true, "it may come back whole the next time");
     assert.equal(logged.length, 1);
     assert.match(logged[0] ?? "", /speak failed: LlmFailure/, "the terminal says the reading was refused");
-    assert.match(logged[0] ?? "", ended === null ? /no completed event/ : new RegExp(`the status ${ended}`));
+    assert.doesNotMatch(logged[0] ?? "", /no completed event|the status/, "provider details stay private");
     assert.ok(!(logged[0] ?? "").includes("remote work"), "the line is not logged");
   }
   const whole = await answerSpeak(
@@ -696,7 +696,7 @@ test("the key route hands over a key and when it stops working, and refuses anot
     throw Object.assign(new Error("API key not valid"), { status: 400 });
   }, () => {});
   assert.equal(refused.status, 502);
-  assert.deepEqual(await refused.json(), { ok: false, error: { retryable: false, message: "API key not valid" } });
+  assert.deepEqual(await refused.json(), { ok: false, error: { retryable: false, message: "Voice service unavailable." } });
 });
 
 test("the browser asks for a reading and a key the way the routes take them, and knows which failures to ask again", async () => {

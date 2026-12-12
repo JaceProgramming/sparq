@@ -8,6 +8,17 @@
 에이전트가 이 저장소에서 일하는 방식을 잡아 주는 **개발 하니스**는
 [HARNESS_ENGINEERING.md](HARNESS_ENGINEERING.md)에 있다.
 
+## 훈련별 적용 범위 (D-034)
+
+아래 상태 순환은 토론 규칙이다. 웹의 선택 항목은 원장의 선택 필드 `training`에 둔다. 입력 방식과 도움 여부는 턴의 신호로 남긴다.
+`follow_up`은 코드가 정한 질문 의도를 전달하는 수다. 대화에서는 경험을 이어 묻고, 역할 연습에서는 제약을 확인하며, 발표에서는 발화 종료 뒤 두 번 묻는다. 수준 점검에서는 도입과 후속 다섯 질문을 고정해 작성기를 건너뛴다.
+재질문만 있는 발화는 `clarifying`으로 분류해 회피 이력을 늘리지 않는다. `isClarification`은 다시 들려 달라는 문장과 짧은 표현의 뜻을 묻는 문장을 인식한다. 질문 뒤에 실제 답이 이어지면 전체를 관측기로 보낸다. 일반 훈련은 한 턴을 사용하며 마지막 종합과 종료가 우선한다. 웹의 발표와 수준 점검은 단독 재질문을 제출 전에 인식해 같은 과제를 유지하며 도움으로 표시한다.
+발표에서 사용자가 명시적으로 건너뛰거나 제출한 발화가 막힘으로 관측되면 그 턴을 사용하고, 남은 청중 질문은 발표의 요점과 행동을 하나씩 쉽게 묻는다. 첫 발화와 청중 질문 두 번이라는 길이는 유지한다.
+대화는 원인·감정·결과에 맞춰 다음에 물을 내용을 고른다. 역할 연습은 방금 제시한 예산·기한·제약·합의에 관한 질문을 우선한다. 이미 고른 의도는 뒤로 미루고 마지막에는 대화를 마무리할 질문을 남긴다. 의도 선택은 코드가 담당한다. 고정 질문을 바탕으로 작성기가 문맥에 맞는 표현을 고른다.
+도입도 길이와 발화 규칙을 검사한다. 토론에서는 모션이 대신 들어간 주장을 학습자에게 귀속하지 않으며, 마지막 종합 직전의 중복 종합은 한계 질문으로 바꾼다. 실제로 얼마나 자연스러운지는 미측정이다.
+
+무료 자가 점검은 `node --import ./scripts/offline.mjs --test test/learning-core.test.ts`로 실행한다. `npm run check`에도 포함된다. 대화의 사건 정정, 역할 연습의 기한 변경과 예산, 발표 시간과 청중 질문, 토론의 회피와 반복, 수준 점검의 여섯 과제를 각각 별도 대본으로 끝까지 확인한다. 각 질문의 기대 동작은 대본에 직접 적어 두며 실제 모델의 평가와 구분한다.
+
 ## 1. 한 턴의 파이프라인
 
 ```
@@ -73,7 +84,7 @@ stateDiagram-v2
 | `summary` | 한 문장 | 원장 `notes`. 관측기가 학습자에 대해 쓴 문장이므로 thesis나 주장으로 쓰지 않는다 |
 | `addresses_question` | `yes` `partly` `no` | `no`이면 회피 |
 | `engagement` | `engaged` `stuck` | `stuck`이면 막힘 |
-| `asks_examiner_opinion` | boolean | 되묻기. 시험관의 의견이나 답을 달라고 한 턴 |
+| `asks_examiner_opinion` | boolean | 답변을 대신해 시험관의 의견이나 답을 요구했는지 |
 | `repeats_without_new_support` | boolean | 반복 |
 | `stance` | `none` `states` `holds` `revises` `concedes` | thesis 변경 허용, 스트레스 테스트 종료 |
 | `thesis` | 문장 또는 null | 원장 `thesis` |
@@ -88,10 +99,12 @@ stateDiagram-v2
 | 순서 | TurnKind | 조건 |
 |---|---|---|
 | 1 | `stuck` | `engagement`가 `stuck` |
-| 2 | `asked_back` | `asks_examiner_opinion`이 true |
+| 2 | `asked_back` | `asks_examiner_opinion`이 true이고 아래의 혼합 답변에 해당하지 않음 |
 | 3 | `evaded` | `addresses_question`이 `no` |
 | 4 | `repeated` | `repeats_without_new_support`가 true이고 상태가 `CLAIM_LOCK`이 아님 |
 | 5 | `answered` | 그 밖의 모든 턴. 약하거나 틀린 답도 답이다 |
+
+혼합 답변은 입장이나 사례를 말한 뒤 “Do you agree?”를 덧붙인 경우다. 질문에 답한 부분이 있고(`yes` 또는 `partly`), 입장 문장·근거·새 주장·정의가 하나라도 관측됐으면 의견 요청 표시가 함께 와도 `answered`로 읽고 근거를 보존한다. 시험관은 자기 의견을 말하지 않는다. 막힘이 관측되면 표의 1번이 우선이다.
 
 관측기 프롬프트는 애매할 때 학습자에게 덜 불리한 쪽을 고르게 한다(`no`보다 `yes`, `stuck`보다
 `engaged`, 모순보다 null). 답한 사람을 회피했다고 몰아세우는 비용이 회피 하나를 놓치는 비용보다
@@ -110,7 +123,14 @@ stateDiagram-v2
 바뀌어도 살아남는다.
 
 원장의 글은 학습자가 한 말 그대로가 아니다. thesis, 주장, 정의의 뜻, 턴 요약, 모순의 이유는
-관측기가 학습자의 어휘로 옮겨 적은 문장이다. 학습자가 한 말 그대로는 대화록(`transcript`)에만 있다.
+관측기가 학습자의 어휘로 옮겨 적은 문장이다. 발화의 원본은 대화록(`transcript`)과 턴 기록에 있다.
+
+대화·역할 연습·발표에서는 선택 필드 `dialogue`에 그 라운드에서만 참조할 인용과 질문 의도를 둔다. 토론 이외의 모드에서는 토론의 주장·모순·정의 목록을 쌓지 않는다.
+
+- `details`는 발화자, 턴 번호, 주제와 원문 인용을 묶는다. 학습자의 경우 관측에 성공한 직접 답변에서만 고른다. 침묵, 재질문, 불확실한 받아쓰기(`transcriptUncertain`), 관측 실패는 인용 후보에서 제외한다. 최근 대화 네 줄은 그대로 전달한다.
+- 발화 앞 여섯 문장에서 180자 이내의 짧은 진술을 찾는다. 대화의 사건과 결과, 발표 첫 턴의 요점, 역할 연습의 예산·기한·제약·합의를 구분한다. 같은 발화자의 같은 항목이 갱신되면 앞선 인용을 교체한다. 대화의 사건은 첫 진술을 유지하고 명시적 정정 표현이 있으면 바꾼다. 역할극 상대의 조건은 발화 검사를 마친 실제 문장에서 자신의 조건을 밝힌 부분만 별도로 기록한다. 질문과 상대 발화의 인용은 조건으로 채택하지 않는다. 짧은 구절과 영어 표지어에 기대므로 문맥에 따라 누락이나 오분류가 있을 수 있다.
+- `prompts`에 선택한 고정 질문을 남겨 같은 의도의 재선택을 줄인다. 정해진 여섯 과제의 수준 점검은 이 기록을 쓰지 않는다.
+- 웹 대역은 확인한 원문 중 정해진 낱말·짧은 구절·금액·요일만 고정 문구에 넣고 검사한다. 알 수 없는 예산과 일정을 지어내지 않는다. 대역의 반응은 실력 측정에 쓰지 않는다.
 
 턴을 받아들이는 규칙(`absorb`):
 
@@ -163,6 +183,7 @@ stateDiagram-v2
 | `open` | | 모션을 제시하고 입장을 묻는다. 고정 문장, 모델 호출 없음 |
 | `lock_claim` | `attempt` | 방어할 입장 하나를 한 문장으로 요구 |
 | `probe_definition` | `term` | 그 말을 어떤 뜻으로 썼는지 묻는다 |
+| `follow_up` | `prompt` | 대화·역할 연습·발표·수준 점검의 다음 질문 |
 | `drill_assumption` | `attempt` | 근거를 요구. 2회차는 이름이나 숫자가 있는 사례 하나 |
 | `stress_counterexample` | `attempt` | 반례를 들이댄다. 2회차 이후는 극단 사례 |
 | `stress_contradiction` | `earlier`, `now` | 양립할 수 없는 두 말을 나란히 놓고 어느 쪽을 지킬지 묻는다. `earlier`는 원장의 그 주장, `now`는 관측기가 적은 충돌의 이유다 |
@@ -286,9 +307,7 @@ stateDiagram-v2
   말("No rush, what is your evidence?")은 코드로 고치지 않고 모델에 다시 쓰게 한다.
 - `deflect`는 내놓지 않는 의견을 언급해야 하므로("My view is not the subject here.") 의견 검사를 하지
   않는다. 그래서 이 수에서는 실제 의견이 섞여도 코드가 잡지 못한다.
-- 여는 문장은 모션을 틀에 넣어 코드가 만들고 `check`를 거치지 않는다. 단어 한도도 다른 검사도
-  적용되지 않으므로, 모션에 물음표나 의견 표지나 기호가 있으면 그대로 말해진다. 모션을 평서문
-  하나로 받는 일은 지금 화면과 CLI의 몫이고, 그것을 검사하는 코드는 없다.
+- 여는 문장도 `check`를 거친다. 웹에서는 평서문 한 개, 최대 14단어와 160자, 모션을 넣은 전체 문장의 발화 규칙을 검사한다. 기본 틀이 검사에 걸리면 `Where do you stand on the motion shown here?`를 사용한다.
 
 칭찬 어휘 목록은 그물이지 증명이 아니다. 흔한 표현을 잡고 의심스러우면 거부한다.
 목록이 놓친 것은 평가의 판정 모델이 잰다([EVAL_GUIDE.md](EVAL_GUIDE.md)).
@@ -303,7 +322,7 @@ stateDiagram-v2
 | `fallback` | 그 수의 고정 문장으로 대체. 작성 호출 자체가 실패했을 때도 같고, 이때 초안은 비어 있으며 초안의 위반은 `empty`로 남는다 |
 
 고정 문장은 `fallbackLine`에 있다. 그래서 시험관은 침묵하지도, 거부된 문장을 말하지도 않는다.
-고정 문장은 말해지기 전에 다시 검사하지 않는다. 대신 기본 한도(25단어)에서 모든 고정 문장이
+토론의 대체 문장은 미리 검증한 문구를 사용한다. 수준 점검의 고정 문장은 실행 시에도 검사한다. 기본 한도(25단어)에서 모든 고정 문장이
 `check`를 통과한다는 것을 `test/guards.test.ts`가 확인한다. 가장 긴 고정 문장이 20단어이므로
 `maxWords`를 20 아래로 내리면 고정 문장이 한도를 넘은 채 말해진다.
 
@@ -312,8 +331,9 @@ stateDiagram-v2
 | `open` | `Here is the motion: <motion>. Where do you stand, in one sentence?` |
 | `lock_claim` | `What is the one claim you are prepared to defend here?` |
 | `probe_definition` | `What exactly do you mean by "<term>"?` |
-| `drill_assumption` | 1회차 `What evidence makes you confident in that claim?` / 2회차 `What is one specific case, with a name or a number, that shows it?` |
-| `stress_counterexample` | `What is the strongest case against your claim, and why does your claim survive it?` |
+| `follow_up` | 훈련 모드별 고정 질문. 예시는 `What happened next?`다. |
+| `drill_assumption` | 입장 미확정 `What evidence would help you decide whether the motion holds?` / 1회차 `What evidence makes you confident in that claim?` / 2회차 `What is one specific case, with a name or a number, that shows it?` |
+| `stress_counterexample` | 입장 미확정 `When might the motion fail?` / 마지막 종합 직전 `Where would you draw the limit of that argument?` / 기본 `What is the strongest case against your claim, and why does your claim survive it?` |
 | `stress_contradiction` | `Earlier you said "<earlier>". How does that fit with what you just said?` |
 | `request_synthesis` | `What is your position now, in two sentences, conclusion first?` |
 | `redirect` | `That did not answer the question. <pending>` / `You repeated your claim. <pending>` |
@@ -336,7 +356,7 @@ stateDiagram-v2
 - `open()`은 고정된 여는 문장을 돌려준다. 모델 호출이 없다.
 - `respond(userText, signals)`는 한 턴을 처리한다. `signals`(`silenceMs`, `speechMs`)는 전달
   지표용으로 기록만 하고 수를 바꾸지 않는다.
-- 모델에는 최근 두 번의 주고받음(4줄)만 준다. 나머지는 원장이 나른다.
+- 모델에 넘기는 최근 대화는 최대 네 줄이다. 이보다 앞선 주제와 제약은 원장이 나른다.
 - 세션 상태는 문장이 확정된 뒤에만 바뀐다. API 오류가 나면 예외를 던지고 세션은 그대로이므로
   같은 턴을 다시 보낼 수 있다.
 - `LlmFailure`는 호출이 돌아왔지만 쓸 수 없는 응답이라는 뜻이다(`src/harness/failure.ts`): 거절
@@ -387,6 +407,7 @@ stateBefore)`의 값이고 여는 문장에서는 null이다. 관측이 실패�
 - 작성기: `MOVE`와 그 수의 필드(`TERM`, `ATTEMPT`, `CAUSE`, `PENDING QUESTION`, `LEVEL`, 모순일 때의
   `EARLIER THEY SAID`와 `THE CONFLICT`, 마지막 종합임을 알리는 `NOTE`), 모션, thesis, 스트레스 수일
   때만 주장(최근 8개)과 정의, 최근 주고받음, 학습자가 방금 한 말. 재작성일 때는 거부된 초안과 사유.
+- 위의 주장과 정의는 토론용이다. 대화·역할 연습·발표에서는 두 역할 모두 발화자와 출처 턴이 있는 인용만 추가로 받는다. 작성기는 `FOLLOW-UP`으로 코드가 선택한 질문 의도도 받는다. 이 변경이 실제 모델의 기억과 대응에 주는 효과는 미측정이다.
 
 학습자의 말은 분석할 재료다. 그 안에 지시문이 있어도 관측기에게 하는 말이 아니다.
 
@@ -440,13 +461,9 @@ stateBefore)`의 값이고 여는 문장에서는 null이다. 관측이 실패�
 
 | # | 문제 | 드러나는 예 |
 |---|---|---|
-| 6 | 여는 문장이 검사를 거치지 않는다 | 모션 "Is remote work good? Discuss"의 여는 문장은 물음표가 둘이다. 단어가 많은 모션은 한도를 넘는다 |
 | 7 | 설정값을 검사하지 않는다 | `maxWords` 16이면 `stress_contradiction`의 고정 문장(20단어)이 그대로 말해진다. `maxTurns` 1이면 종합 없이 닫는다 |
-| 8 | 종합을 연달아 묻는다 | 기본 12턴에서 사이클이 다섯 턴씩 도는 경로(모호한 말 없이 근거 질문 둘, 반례 둘)에서는 10턴 뒤에 사이클의 종합을, 11턴 뒤에 마지막 종합을 묻는다 |
 | 10 | 늦게 꺼낸 모순의 고정 문장이 맞지 않는다 | 회피한 턴에서 잡힌 모순을 한 턴 뒤에 꺼내면서 "what you just said"라고 말한다 |
 | 11 | 실패한 호출의 토큰이 기록되지 않는다 | 작성 호출이 `LlmFailure`로 끝나면 `TurnLog`의 호출 목록에 그 호출이 없다. `resilient`에서 관측 호출이 `LlmFailure`로 끝난 턴(읽히지 않는 구조화 출력, 잘린 JSON 포함)도 같다. 비용 집계에서 빠진다 |
-| 13 | 모션이 thesis 자리에 섰을 때 고정 문장과 프롬프트 입력이 그것을 학습자의 주장으로 다룬다 | `from`이 `motion`인 것은 원장만 안다. 고정 문장은 "What evidence makes you confident in that claim?", "...why does your claim survive it?"라고 말하고, `writerBrief`와 `observerInput`은 모션을 표시 없이 `THESIS:`로 넘긴다. 모션에 반대하던 학습자도 "your claim"을 방어하라는 말을 듣는다 |
-| 12 | 뜻을 되묻는 턴이 회피로 읽힌다 | 관측기 프롬프트는 질문에 대해 질문하는 턴을 `no`로 본다. 질문의 뜻을 물은 학습자가 "That did not answer the question."을 듣는다 |
 
 확인이 필요한 것. 모두 실제 모델로 봐야 안다.
 
@@ -455,8 +472,8 @@ stateBefore)`의 값이고 여는 문장에서는 null이다. 관측이 실패�
 - 입장을 끝내 말하지 않은 학습자에게는 모션이 thesis 자리에 선다. 작성기가 그 모션을 학습자의 주장처럼
   말하는지("your claim that ..."), 그리고 안심시키는 말의 검사가 멀쩡한 질문을 얼마나 거부하는지는
   미측정이다.
-- 관측기 프롬프트는 thesis를 처음 말하거나 바꾼 턴에만 적으라고 한다. `THESIS:`에 모션이 이미 보이면
-  뒤늦게 입장을 말한 턴에 관측기가 thesis를 비워 둘 수 있고, 그러면 `no_claim`이 닫히지 않는다(13번).
+- 관측기 프롬프트는 thesis를 처음 말하거나 바꾼 턴에만 적으라고 한다. 모션이 주어져 있으면
+  뒤늦게 입장을 말한 턴에 관측기가 thesis를 비워 둘 수 있고, 그러면 `no_claim`이 닫히지 않는다.
 - 약점은 낱말의 표기가 같을 때만 닫힌다. 큐에는 "more efficient", 관측기의 `resolved_terms`에는
   "efficient"로 오면 뜻은 `definitions`에 들어가고 `undefined_term`은 열린 채 남는다.
 - 판정 호출은 구조화 출력의 베타 값을 요청에 직접 적는다. SDK의 `parse`가 붙이던 값과 같은 요청이

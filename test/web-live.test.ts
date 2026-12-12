@@ -122,7 +122,7 @@ test("only a call that could not get through, or that met a timeout, a rate limi
 test("the route sends back a call that came back empty as itself, and any other failure with whether to send again", () => {
   const empty = failureReply(new LlmFailure("truncated", "cut off", "m"));
   assert.equal(empty.status, 200);
-  assert.deepEqual(empty.body, { ok: false, llm: { failure_class: "truncated", message: "cut off", model: "m", usage: undefined } });
+  assert.deepEqual(empty.body, { ok: false, llm: { failure_class: "truncated", message: "No usable model output.", model: "m", usage: undefined } });
   const busy = failureReply(apiError(503));
   assert.equal(busy.status, 502);
   assert.equal("error" in busy.body && busy.body.error.retryable, true);
@@ -206,7 +206,7 @@ test("the live route answers each call with its result or its failure, and print
   const busy = await answer(write, () => brainThat((call) => (call === "write" ? apiError(429, "Resource exhausted") : undefined)));
   assert.equal(busy.status, 502);
   assert.equal(!busy.reply.ok && "error" in busy.reply && busy.reply.error.retryable, true);
-  assert.deepEqual(busy.lines, ["[brain] write failed: ApiError 429, can be sent again. Resource exhausted"]);
+  assert.deepEqual(busy.lines, ["[brain] write failed: ApiError 429, can be sent again."]);
 
   // A brain that cannot be made, as when the server finds no key, fails the call the same way each time.
   const unmade = await answer(observe, () => {
@@ -214,7 +214,7 @@ test("the live route answers each call with its result or its failure, and print
   });
   assert.equal(unmade.status, 502);
   assert.equal(!unmade.reply.ok && "error" in unmade.reply && unmade.reply.error.retryable, false);
-  assert.deepEqual(unmade.lines, ["[brain] observe failed: Error no status. API key must be set when using the Gemini API."]);
+  assert.deepEqual(unmade.lines, ["[brain] observe failed: Error no status."]);
 });
 
 test("the live route makes no call for a request it refuses", async () => {
@@ -298,4 +298,15 @@ test("the route calls nothing unless the server was started for it, and refuses 
     if (before === undefined) delete process.env.SPARQ_LIVE;
     else process.env.SPARQ_LIVE = before;
   }
+});
+
+test("a retried writing failure reuses the observation for the same unchanged turn",async()=>{
+ let fail=true;
+ const {send,calls}=fakeServer(call=>call==="write" && fail ?json({ok:false,error:{retryable:true,message:"Unavailable"}} satisfies BrainReply,502):undefined);
+ const session=new SparSession(new RemoteBrain(send),defaultConfig(),MOTION);
+ session.open();
+ await assert.rejects(session.respond("I agree."));
+ fail=false;
+ await session.respond("I agree.");
+ assert.deepEqual(calls,["observe","write","write"]);
 });

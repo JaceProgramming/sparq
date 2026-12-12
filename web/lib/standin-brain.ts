@@ -1,4 +1,4 @@
-import { fallbackLine } from "../../src/harness/guards.ts";
+import { check, fallbackLine } from "../../src/harness/guards.ts";
 import { type Observation, neutralObservation } from "../../src/harness/observation.ts";
 import { type Brain, type CallMeta, type ObserveInput, type WriteInput, ZERO_USAGE } from "../../src/harness/types.ts";
 
@@ -34,7 +34,21 @@ const CONCRETE = /\d|\bfor\s+(?:example|instance)\b|\b(?:study|survey|data|perce
 const ANECDOTE = /\b(?:my|our)\s+(?:team|company|manager|job|office|school|experience)\b|\bwhen\s+i\b|\bi\s+(?:saw|worked|once)\b/i;
 const REVISES = /\b(?:i\s+(?:take\s+that\s+back|change\s+my\s+(?:mind|claim|position))|let\s+me\s+(?:change|revise)|on\s+second\s+thought)\b/i;
 /** Words a claim often leans on without saying what they mean. The first one found is asked about. */
-const LOOSE = ["creative", "efficient", "productive", "effective", "fair", "successful", "better", "worse", "important", "quality", "healthy", "flexible", "innovative"];
+const LOOSE = [
+  "creative",
+  "efficient",
+  "productive",
+  "effective",
+  "fair",
+  "successful",
+  "better",
+  "worse",
+  "important",
+  "quality",
+  "healthy",
+  "flexible",
+  "innovative",
+];
 
 const words = (text: string) => text.trim().split(/\s+/).filter(Boolean);
 
@@ -128,6 +142,36 @@ export function standInPlan(): StandInPlan {
   return { reading: "auto", failOnce: false, unavailable: false, delayMs: DEFAULT_DELAY_MS };
 }
 
+/** Only words or short figures matched in this round may enter the authored question. */
+const EVENT = /\b(?:(?:missed|took|caught|changed|lost|cancelled|rescheduled) (?:a |the |my |our )?(?:bus|train|flight|meeting|interview)|bus route|train station|school trip|job interview)\b/i;
+const DETAIL = /\b(?:bus|train|flight|trip|commute|transport|deadline|cost|price|budget|schedule|journey|team|interview|class|school|meeting|customer|project|family|decision|problem|delay|contract|plan|change|proposal|presentation|route|pilot|supplier)\b/i;
+const LIMIT = /(?:[$£€]\d{1,6}(?:,\d{3}){0,2}(?:\.\d{1,2})?(?!\w|[.,]\d)|(?<![\d.,])\b\d{1,6}(?:,\d{3}){0,2}(?:\.\d{1,2})? (?:dollars|pounds|euros|minutes|hours|days|weeks)\b|\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|noon|tomorrow)\b)/i;
+
+function trainingLine({ move, ledger, userText }: WriteInput): string | null {
+  if (move.kind !== "follow_up" || !ledger.dialogue || !userText) return null;
+  const mode = ledger.training?.mode;
+  const turn = ledger.counters.turn;
+  if (mode === "Simulation" && turn === 1 && userText.includes("?")) {
+    if (/\b(?:budget|cost|price|spend|afford)\b/i.test(userText)) return "What costs would you check before suggesting a budget?";
+    if (/\b(?:deadline|when|time|schedule)\b/i.test(userText)) return "Which part of your recommendation depends on the deadline?";
+  }
+  // Refer back on the next exchange or after a change, without repeating the same lead-in every turn.
+  const details = ledger.dialogue.details.filter((d) => d.speaker === "learner");
+  const current = details.findLast((d) => d.turn === turn);
+  if (!current && turn > 2 && turn % 4 !== 0) return null;
+  const prior = mode === "Simulation"
+    ? details.findLast((d) => d.topic === "budget" || d.topic === "deadline")
+    : details.find((d) => d.topic === "event" || d.topic === "message");
+  const quote = current?.quote ?? prior?.quote;
+  if (!quote) return null;
+  const cue = (mode === "Simulation" ? LIMIT : EVENT).exec(quote)?.[0] ?? DETAIL.exec(quote)?.[0];
+  if (!cue || move.prompt.toLowerCase().includes(cue.toLowerCase())) return null;
+  const lead = turn === 1 ? "You mentioned" : turn === 2 ? "Thinking of" : "Returning to";
+  return turn === 1
+    ? lead + " “" + cue + "”. " + move.prompt
+    : lead + " “" + cue + "”, " + move.prompt[0]!.toLowerCase() + move.prompt.slice(1);
+}
+
 export class StandInBrain implements Brain {
   plan: StandInPlan;
   maxWords: number;
@@ -155,9 +199,12 @@ export class StandInBrain implements Brain {
     return { observation, meta: this.meta(delayMs) };
   }
 
-  async write({ move, ledger }: WriteInput) {
+  async write(input: WriteInput) {
     // A silent turn skips observe, so the turn's failure and its wait are here too.
     if (this.plan.unavailable) throw new StandInFailure(false);
+    const { move, ledger } = input;
+    const line = trainingLine(input);
+    if (line && check(line, move, this.maxWords).ok) return { text: line, meta: this.meta(0) };
     return { text: fallbackLine(move, ledger.topic, this.maxWords), meta: this.meta(0) };
   }
 }

@@ -1,6 +1,5 @@
 import { LlmFailure } from "../../src/harness/failure.ts";
 import type { Brain, CallMeta, ObserveInput, WriteInput } from "../../src/harness/types.ts";
-import type { Observation } from "../../src/harness/observation.ts";
 import { BRAIN_PATH, type BrainReply, type BrainRequest } from "./brain-wire.ts";
 
 /**
@@ -45,6 +44,8 @@ export function unwrap(reply: BrainReply, call: BrainRequest["call"]): unknown {
  */
 export class RemoteBrain implements Brain {
   private send: Fetch;
+  // A retry after a failed writer can reuse this round's last successful reading.
+  private lastReading?: { key: string; result: ReturnType<Brain["observe"]> };
 
   constructor(send: Fetch = (input, init) => fetch(input, init)) {
     this.send = send;
@@ -53,7 +54,12 @@ export class RemoteBrain implements Brain {
   private async call(request: BrainRequest): Promise<unknown> {
     let response: Response;
     try {
-      response = await this.send(BRAIN_PATH, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(request) });
+      response = await this.send(BRAIN_PATH, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(request),
+        signal: AbortSignal.timeout(45000),
+      });
     } catch (error) {
       // The request did not leave or did not come back: the connection, not the turn.
       throw new BrainCallFailure(error instanceof Error ? error.message : String(error), true);
@@ -69,11 +75,19 @@ export class RemoteBrain implements Brain {
   }
 
   async observe(input: ObserveInput) {
-    return (await this.call({ call: "observe", input })) as { observation: Observation; meta: CallMeta };
+    const key = JSON.stringify(input);
+    if (this.lastReading?.key === key) return this.lastReading.result;
+    const result = this.call({ call: "observe", input }) as ReturnType<Brain["observe"]>;
+    this.lastReading = { key, result };
+    try {
+      return await result;
+    } catch (error) {
+      if (this.lastReading?.result === result) this.lastReading = undefined;
+      throw error;
+    }
   }
 
   async write(input: WriteInput) {
     return (await this.call({ call: "write", input })) as { text: string; meta: CallMeta };
   }
 }
-

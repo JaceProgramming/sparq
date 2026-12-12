@@ -9,6 +9,8 @@ import type { Examiner } from "./examiner.ts";
 /** What the examiner did, as the report's record names it. Never shown during a live round. */
 export function moveLabel(move: Move): string {
   switch (move.kind) {
+    case "follow_up":
+      return "Asked a follow-up";
     case "open":
       return "Opened the round";
     case "lock_claim":
@@ -38,6 +40,7 @@ export function moveLabel(move: Move): string {
 
 /** How the harness took a learner turn. A reading, so it is worded as one. */
 export const TAKEN_AS: Record<TurnKind, string> = {
+  clarifying: "Asked for clarification",
   answered: "Taken as: an answer",
   evaded: "Taken as: not an answer to the question",
   asked_back: "Taken as: asking for the examiner's view",
@@ -115,7 +118,7 @@ export function turnNow(taken: number, of: number): number {
 }
 
 export function noRoundsYet(turns: number): string {
-  return `No rounds yet. In a round you defend your claim on one motion. The examiner asks one question at a time, about ${turns} in all.`;
+  return `No rounds yet. Choose a topic for conversation, debate or role-play (${turns} turns by default), give a speech or take a level test.`;
 }
 
 export function turnsCount(turns: number): string {
@@ -184,7 +187,7 @@ export const VOICE_SETTING = "The voice that reads the examiner's lines in a voi
 /** The examiner's line came with no sound: what happened, and that the words are there to read. */
 export const NOT_PLAYED = "The examiner's voice could not be played. The words are shown above.";
 /** Done with the microphone switched off and nothing heard. Nothing is sent and the turn goes on. */
-export const MIC_OFF = "The microphone is off, so no words were heard. Switch it on to answer, or press Stuck.";
+export const MIC_OFF = "The microphone is off, so no words were heard. Switch it on to answer, or press Skip turn.";
 /** The microphone cannot be used: refused, missing, taken by another app, or disconnected. The buttons are Try again and Switch to text. */
 export const MIC_UNAVAILABLE = "The microphone cannot be used. Your round is kept. Check that it is connected and allowed for this site, then try again, or switch to text.";
 /** In place of MIC_UNAVAILABLE once Try again was refused: the browser can refuse at once, and the screen would not change. */
@@ -194,7 +197,7 @@ export const LINK_LOST = "The connection was lost. Your round is kept. Reconnect
 /** The hearing connection could not be made again after the last try. The buttons are Try again and Switch to text. */
 export const LINK_NOT_BACK = "The connection could not be restored. Your round is kept. Try again, or switch to text.";
 /** Done, with no words heard: nothing was sent, and the turn goes on. */
-export const NOTHING_HEARD = "No words were heard. Say your answer, or press Stuck.";
+export const NOTHING_HEARD = "No words were heard. Say your answer, or press Skip turn.";
 
 export const STAND_IN_NOTE = "Stand-in examiner: it reads your turns with simple word rules and asks fixed questions. No model is called.";
 /**
