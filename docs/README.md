@@ -11,6 +11,7 @@ Sparq의 내부 가이드다. 여기 적힌 것이 기준이고, 코드와 다�
 | [GLOSSARY.md](GLOSSARY.md) | 이 말은 코드의 무엇인가 |
 | [HARNESS_SPEC.md](HARNESS_SPEC.md) | 시험관은 언제 무엇을 하고 무엇을 말할 수 있는가 |
 | [EVAL_GUIDE.md](EVAL_GUIDE.md) | 좋아졌는지를 어떻게 재는가 |
+| [HANDOFF.md](HANDOFF.md) | 라운드 후 피드백이 실제 발화에 근거하는지 어떻게 재현하고 검증하는가 |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 코드는 어떻게 나뉘고 어디에 무엇을 꽂는가 |
 | [ENGINEERING_PLAYBOOK.md](ENGINEERING_PLAYBOOK.md) | 코드를 어떻게 쓰고 바꾸는가 |
 | [QUALITY_GATES.md](QUALITY_GATES.md) | 끝났다고 말하려면 무엇을 통과해야 하는가 |

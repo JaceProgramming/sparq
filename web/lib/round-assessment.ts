@@ -225,12 +225,8 @@ function precision(turns: ObservedTurn[]): Finding {
 function support(turns: ObservedTurn[]): Finding {
   const responsive = turns.filter(({ observation }) => observation.addresses_question === "yes" || observation.addresses_question === "partly");
   const detailed = responsive.find(({ observation }) => observation.support === "concrete" && observation.addresses_question === "yes");
-  if (detailed) {
-    const claims = detailed.observation.new_claims;
-    const quotedClaim = Array.isArray(claims) ? claims.find((claim) => present(claim) && phraseIndex(detailed.text, claim) >= 0) : undefined;
-    const anchor = quotedClaim ?? detailed.text.match(/(?:^|[.!?]\s+)(for example|for instance)\b/i)?.[1];
-    return graded(3, "This responsive reply offered concrete support.", detailed, anchor);
-  }
+  // Support is observed for the whole reply. The claim and its evidence may be in different sentences.
+  if (detailed) return graded(3, "This responsive reply offered concrete support.", detailed);
   const some = responsive.find(({ observation }) => observation.support === "anecdote" || observation.support === "concrete");
   if (some) return graded(2, some.observation.support === "concrete" ? "This partial answer gave a specific detail." : "This reply gave general or anecdotal support.", some);
   const requested = responsive.find(({ question, observation }) => question?.kind === "drill_assumption" && observation.support === "none");
