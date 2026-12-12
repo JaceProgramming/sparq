@@ -1,3 +1,4 @@
+import { comparable, group, source } from "./coach.ts";
 import type { StoredRound } from "./rounds.ts";
 
 /**
@@ -41,11 +42,14 @@ export function progressPoints(rounds: readonly StoredRound[]): ProgressPoint[] 
 /** Compare the report only to rounds through this one, in the same input mode. */
 export function reportProgress(rounds: readonly StoredRound[], current: StoredRound): ProgressPoint[] {
   const currentIndex = rounds.findIndex(({ id }) => id === current.id);
+  if (currentIndex < 0 || (current.record.ledger.training && !comparable(current.record))) return [];
   const { input, startedAt } = current.record;
-  const comparable = rounds.filter(({ record }, index) =>
-    record.input === input && (record.startedAt < startedAt || (record.startedAt === startedAt && index <= currentIndex)),
+  const matching = rounds.filter(({ record }, index) =>
+    record.input === input && source(record) === source(current.record) && group(record) === group(current.record) &&
+    (!record.ledger.training || comparable(record)) &&
+    (record.startedAt < startedAt || (record.startedAt === startedAt && index <= currentIndex)),
   );
-  return progressPoints(comparable).slice(-8);
+  return progressPoints(matching).slice(-8);
 }
 
 /** A whole number at or above `value` that an axis can end on: 1, 2 or 5 times a power of ten. */

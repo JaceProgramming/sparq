@@ -1,3 +1,8 @@
+import library from "./library.ts";
+import { check, openingLine } from "../../src/harness/guards.ts";
+
+export const topics = library.flatMap(({area,role,items}) => items.map(item => ({area,role,motion:item+"."})));
+
 /** Motions a round can be about: one statement each, with two sides. Invented for this product. */
 export const MOTIONS: readonly string[] = [
   "Remote work makes teams less creative.",
@@ -14,16 +19,13 @@ export const MIN_TURNS = 2;
 /** Round lengths offered in setup and Settings, including the harness default. */
 export const TURN_CHOICES: readonly number[] = [MIN_TURNS, 3, 6, 8, 12, 16];
 
-/**
- * Whether a motion the learner wrote can open a round. The opening line reads
- * the motion out as it is and no guard checks it, so the screen takes only one
- * statement with no question mark (docs/UX_GUIDE.md, section 4).
- */
-export function motionProblem(text: string): "empty" | "question" | "many" | null {
-  const motion = text.trim();
-  if (motion === "") return "empty";
-  if (motion.includes("?")) return "question";
-  // A full stop or an exclamation mark with more text after it starts a second sentence.
-  if (/[.!]\s+\S/.test(motion)) return "many";
-  return null;
+/** Keep the entire opening within the same limits as follow-up questions. */
+export function motionProblem(text: string): "empty" | "question" | "many" | "length" | "wording" | null {
+  const motion = text.trim().normalize("NFKC");
+  if (!motion) return "empty";
+  if (motion.length > 160 || motion.split(/\s+/).length > 14) return "length";
+  if (/[?¿؟]/u.test(motion)) return "question";
+  const plain = motion.replace(/\b(?:[a-z]\.){2,}(?=\s|$)/gi, "abbr").replace(/\b(Mr|Ms|Mrs|Dr|Prof)\.(?=\s)/g,"$1").replace(/(\d)\.(?=\d)/g,"$1");
+  if (/[.!。]\s*\S|[\n\r]/u.test(plain)) return "many";
+  return check(openingLine(motion), {kind:"open"},25).ok ? null : "wording";
 }

@@ -1,5 +1,5 @@
 import type { SessionRecord } from "../../src/harness/record.ts";
-import { isSessionRecord } from "./record-check.ts";
+import { isSessionRecord, restorable } from "./record-check.ts";
 import { VOICE_TIMING_STATUSES, type VoiceTiming } from "./voice-diagnostics.ts";
 
 /**
@@ -13,6 +13,8 @@ import { VOICE_TIMING_STATUSES, type VoiceTiming } from "./voice-diagnostics.ts"
 
 /** The learner's second answer to the report's one question (docs/UX_GUIDE.md, section 8). */
 export interface Again {
+  /** Older answers did not record their source. Never guess it from the current recommendation. */
+  turn?: number;
   text: string;
   /** ISO 8601. */
   at: string;
@@ -44,6 +46,59 @@ export interface Shelf {
 export const ROUNDS_KEY = "sparq.rounds";
 export const LEFT_KEY = "sparq.left";
 const SHAPE = 1;
+export const RETENTION = "sparq.retention";
+export function hasDamagedRounds() {
+  try {
+    const raw = theShelf()?.getItem(ROUNDS_KEY);
+    if (!raw) return false;
+    const list = JSON.parse(raw)?.rounds;
+    return !Array.isArray(list) || !list.every(isStoredRound);
+  } catch {
+    return true;
+  }
+}
+let snapshot: readonly StoredRound[] = [];
+let privateRound: StoredRound | undefined;
+export function temporaryRound() {
+  return privateRound;
+}
+export function discardTemporary() {
+  privateRound = undefined;
+}
+
+export function storageReady() {
+  try {
+    const s = theShelf();
+    if (!s) return false;
+    s.setItem("sparq.test", "1");
+    s.removeItem("sparq.test");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function retention() {
+  try {
+    const value = theShelf()?.getItem(RETENTION);
+    return value === "7" || value === "30" || value === "private" ? value : "keep";
+  } catch {
+    return "private";
+  }
+}
+export function keepFor(value: string) {
+  try {
+    theShelf()?.setItem(RETENTION, value);
+  } catch {
+    return;
+  }
+  if (value === "7" || value === "30") write(unexpired(loaded()));
+  changed();
+}
+function unexpired(list: readonly StoredRound[]) {
+  const days = Number(retention());
+  return days ? list.filter((r) => Date.parse(r.record.endedAt) >= Date.now() - days * 86400000) : list;
+}
 
 /** Null until the first read. Oldest first. */
 let rounds: readonly StoredRound[] | null = null;
@@ -79,7 +134,7 @@ function theShelf(): Shelf | null {
   if (found && browser) {
     // Another tab of this browser changed the rounds. This tab shows what is stored, unless it holds rounds the browser refused.
     browser.addEventListener("storage", (change) => {
-      if (unsaved || (change.key !== ROUNDS_KEY && change.key !== LEFT_KEY && change.key !== null)) return;
+      if (unsaved || (change.key !== ROUNDS_KEY && change.key !== RETENTION && change.key !== LEFT_KEY && change.key !== null)) return;
       read();
       changed();
     });
@@ -90,6 +145,8 @@ function theShelf(): Shelf | null {
 /** Use this store in place of the browser's, and forget what was read. For tests. */
 export function setShelf(next: Shelf | null): void {
   shelf = next;
+  snapshot = [];
+  privateRound = undefined;
   rounds = null;
   left = null;
   unsaved = false;
@@ -102,10 +159,13 @@ function isStoredRound(value: unknown): value is StoredRound {
   const again = v.again as Record<string, unknown> | null | undefined;
   return (
     typeof v.id === "string" &&
+    /^[a-zA-Z0-9_-]+$/.test(v.id) &&
     isSessionRecord(v.record) &&
     (v.unsent === null || typeof v.unsent === "string") &&
     typeof v.unseen === "boolean" &&
-    (again === null || (typeof again === "object" && typeof again.text === "string" && typeof again.at === "string"))
+    (again === null || (typeof again === "object" && typeof again.text === "string" && typeof again.at === "string" &&
+      (again.turn === undefined || (typeof again.turn === "number" && Number.isSafeInteger(again.turn) &&
+        again.turn > 0 && again.turn < v.record.log.length))))
   );
 }
 
@@ -182,7 +242,9 @@ function read(): void {
   } catch {
     // Read as empty.
   }
-  rounds = parseRounds(text);
+  snapshot = parseRounds(text);
+  rounds = unexpired(snapshot);
+  if (rounds.length !== snapshot.length) write(rounds);
   lastId = Math.max(storedCount(text), ...rounds.map((round) => idNumber(round.id)));
   left = pointer !== null && rounds.some((round) => round.id === pointer) ? pointer : null;
 }
@@ -192,12 +254,31 @@ function loaded(): readonly StoredRound[] {
   return rounds ?? [];
 }
 
-function write(next: readonly StoredRound[]): void {
+function write(next: readonly StoredRound[], clear = false, restore = false): void {
   rounds = next;
   const to = theShelf();
   try {
     if (!to) throw new Error("no storage");
-    to.setItem(ROUNDS_KEY, JSON.stringify({ shape: SHAPE, last: lastId, rounds: next }));
+    const raw = to.getItem(ROUNDS_KEY);
+    const disk = parseRounds(raw);
+    // Keep an unreadable container intact until the user explicitly clears it.
+    if (raw && !clear && !Array.isArray(JSON.parse(raw)?.rounds)) throw new Error("Unreadable rounds");
+    // Merge only this tab's changes. Do not bring back a round another tab deleted.
+    const base = new Map(snapshot.map((r) => [r.id, r]));
+    const updates = new Map(next.map((r) => [r.id, r]));
+    const merged = clear
+      ? []
+      : disk.flatMap((r) => {
+          if (!base.has(r.id)) return [r];
+          const local = updates.get(r.id);
+          return local ? [local === base.get(r.id) ? r : local] : [];
+        });
+    for (const r of next) if (!base.has(r.id) && !merged.some((other) => other.id === r.id)) merged.push(r);
+    lastId = Math.max(lastId, storedCount(raw));
+    if (restore) merged.sort((a, b) => Date.parse(a.record.startedAt) - Date.parse(b.record.startedAt));
+    const saved = unexpired(merged);
+    to.setItem(ROUNDS_KEY, JSON.stringify({ shape: SHAPE, last: lastId, rounds: saved }));
+    rounds = snapshot = saved;
     unsaved = false;
   } catch {
     // Full, or switched off. The tab and the storage now differ, and the screen says so. With no storage at all
@@ -221,15 +302,44 @@ function point(id: string | null): void {
  * they went to another screen while it was going on. `replace` is the id of an earlier keeping of the same
  * round (the page was being closed, and then was not); the round takes its place.
  */
-export function addRound(record: SessionRecord, more: { unsent?: string | null; unseen?: boolean; voiceTimings?: readonly VoiceTiming[]; left?: boolean; replace?: string | null } = {}): string {
+export function addRound(
+  record: SessionRecord,
+  more: {
+    temporary?: boolean;
+    unsent?: string | null;
+    unseen?: boolean;
+    voiceTimings?: readonly VoiceTiming[];
+    left?: boolean;
+    replace?: string | null;
+  } = {},
+): string {
   const now = loaded();
   const old = more.replace ? now.find((round) => round.id === more.replace) : undefined;
-  // A new number every time, so the address of a deleted round's report never comes to mean another round.
-  const id = old?.id ?? `round-${++lastId}`;
-  const round: StoredRound = { id, record, unsent: more.unsent?.trim() ? more.unsent : null, unseen: more.unseen === true, again: null };
+  // A tab may have received a deletion already, or it may only discover it during the write below.
+  const removed = Boolean(more.replace && !old);
+  lastId++;
+  const id = old?.id ?? `round-${crypto.randomUUID()}`;
+  const previous = old?.record.log;
+  const keptRecord = previous?.some((t) => t.excluded)
+    ? { ...record, log: record.log.map((t) => previous[t.turn]?.excluded ? { ...t, excluded: true } : t) }
+    : record;
+  const round: StoredRound = {
+    id, record: keptRecord, unsent: more.unsent?.trim() ? more.unsent : null,
+    unseen: more.unseen === true, again: old?.again ?? null,
+  };
   const timings = readVoiceTimings(more.voiceTimings);
   if (timings) round.voiceTimings = timings;
+  if (more.temporary || removed) {
+    if (!more.left) privateRound = round;
+    return id;
+  }
   write(old ? now.map((each) => (each === old ? round : each)) : [...now, round]);
+  if (old && !loaded().some((r) => r.id === id)) {
+    if (!more.left) privateRound = round;
+    if (left === id) point(null);
+    changed();
+    return id;
+  }
   // A round that reached its closing line is finished, wherever the learner went next. Only a stopped round is pointed to.
   if (more.left && record.ended === "stopped") point(id);
   else if (left === id) point(null);
@@ -240,8 +350,18 @@ export function addRound(record: SessionRecord, more: { unsent?: string | null; 
 /** Keep the learner's second answer with its round. The first one kept stays: it is done once. */
 export function setAgain(id: string, again: Again): void {
   const now = loaded();
-  if (!now.some((round) => round.id === id && round.again === null)) return;
+  const item = now.find((round) => round.id === id);
+  if (!item || item.again !== null || !again.text.trim()) return;
+  if (again.turn !== undefined && (!Number.isSafeInteger(again.turn) || again.turn < 1 || !item.record.log[again.turn])) return;
   write(now.map((round) => (round.id === id ? { ...round, again } : round)));
+  changed();
+}
+
+export function setExcluded(id: string, turn: number, excluded: boolean) {
+  const update = (r: StoredRound) =>
+    r.id !== id ? r : { ...r, record: { ...r.record, log: r.record.log.map((t) => (t.turn === turn ? { ...t, excluded } : t)) } };
+  if (privateRound?.id === id) privateRound = update(privateRound);
+  else write(loaded().map(update));
   changed();
 }
 
@@ -255,7 +375,8 @@ export function removeRound(id: string): void {
 
 export function removeAllRounds(): void {
   loaded();
-  write([]);
+  discardTemporary();
+  write([], true);
   if (unsaved) {
     // The empty list did not go in. Taking the entry out needs no room, and leaves nothing of the learner's stored.
     try {
@@ -306,6 +427,45 @@ export function roundsUnsaved(): boolean {
 /** Every round as one text, for the learner to keep as a file. */
 export function exportRounds(list: readonly StoredRound[], exportedAt: string): string {
   return JSON.stringify({ shape: SHAPE, exportedAt, rounds: list }, null, 2);
+}
+
+export const IMPORT_MAX_BYTES = 5 * 1024 * 1024;
+
+/** Restore a local export as one write. An unknown format, invalid row or quota error changes no rounds. */
+export function importRounds(raw: string): number {
+  if (raw.length > IMPORT_MAX_BYTES || new TextEncoder().encode(raw).byteLength > IMPORT_MAX_BYTES)
+    throw new Error("Choose a Sparq export of 5 MB or less.");
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    throw new Error("Choose a Sparq JSON export.");
+  }
+  if (data?.shape !== SHAPE || !Array.isArray(data.rounds) || typeof data.exportedAt !== "string" ||
+    !Number.isFinite(Date.parse(data.exportedAt)) ||
+    !data.rounds.every((r: unknown) => isStoredRound(r) && restorable(r.record)))
+    throw new Error("This export contains an unreadable round or uses a different format.");
+  if (retention() === "private") throw new Error("Choose a storage period before importing rounds.");
+  if (hasDamagedRounds()) throw new Error("Some saved rounds are unreadable. Export them before importing more.");
+  const current = loaded();
+  if (unsaved || !theShelf()) throw new Error("This tab cannot save more rounds. Export your data first.");
+  const known = new Set(current.map((row) => row.id));
+  const additions = unexpired(parseRounds(raw)).filter((row) => {
+    if (known.has(row.id)) return false;
+    known.add(row.id);
+    return true;
+  });
+  if (!additions.length) return 0;
+  const before = lastId;
+  write([...current, ...additions], false, true);
+  if (unsaved) {
+    rounds = current;
+    lastId = before;
+    unsaved = false;
+    throw new Error("No rounds imported. Check the space available in this browser.");
+  }
+  changed();
+  return additions.length;
 }
 
 export function subscribeRounds(listener: () => void): () => void {

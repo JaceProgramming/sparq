@@ -11,7 +11,7 @@ export const ObservationSchema = z.object({
     .enum(["yes", "partly", "no"])
     .describe("Did the turn respond to the examiner's pending question? A weak answer is still yes."),
   engagement: z.enum(["engaged", "stuck"]).describe("stuck = cannot answer, gives up, or says nothing of substance."),
-  asks_examiner_opinion: z.boolean().describe("The learner asks what the examiner thinks, or asks to be told the answer."),
+  asks_examiner_opinion: z.boolean().describe("The learner asks for the examiner's view or answer instead of answering the question."),
   repeats_without_new_support: z
     .boolean()
     .describe("Asked for a definition, evidence or a reply to a challenge, the learner only restated an earlier claim."),

@@ -351,8 +351,7 @@ function reask(pending: string, leadWords: number, maxWords: number): string {
 
 /**
  * The opening line. Fixed wording, so every session and every eval dialog
- * starts the same way. It states the motion in full, so the word limit does
- * not apply to it.
+ * starts with the motion when it fits the session guards.
  */
 export function openingLine(topic: string): string {
   const motion = topic.trim().replace(/[.?!\s]+$/, "");
@@ -366,6 +365,8 @@ export function openingLine(topic: string): string {
  */
 export function fallbackLine(move: Move, topic: string, maxWords: number): string {
   switch (move.kind) {
+    case "follow_up":
+      return move.prompt;
     case "open":
       return openingLine(topic);
     case "lock_claim":
@@ -373,10 +374,13 @@ export function fallbackLine(move: Move, topic: string, maxWords: number): strin
     case "probe_definition":
       return `What exactly do you mean by "${quotable(move.term, 4)}"?`;
     case "drill_assumption":
+      if(move.neutral)return "What evidence would help you decide whether the motion holds?";
       return move.attempt <= 1
         ? "What evidence makes you confident in that claim?"
         : "What is one specific case, with a name or a number, that shows it?";
     case "stress_counterexample":
+      if(move.neutral)return "When might the motion fail?";
+      if(move.boundary)return "Where would you draw the limit of that argument?";
       return "What is the strongest case against your claim, and why does your claim survive it?";
     case "stress_contradiction":
       return `Earlier you said "${quotable(move.earlier, 8)}". How does that fit with what you just said?`;

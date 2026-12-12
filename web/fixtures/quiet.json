@@ -84,10 +84,10 @@
       }
     ],
     "pending": "Try a smaller version: what is one thing you are sure of here?",
-    "asked": "What evidence makes you confident in that claim?",
+    "asked": "What evidence would help you decide whether the motion holds?",
     "lastMove": {
       "kind": "simplify",
-      "pending": "What evidence makes you confident in that claim?"
+      "pending": "What evidence would help you decide whether the motion holds?"
     },
     "finalAsked": false,
     "counters": {
@@ -170,7 +170,7 @@
     },
     {
       "speaker": "examiner",
-      "text": "What evidence makes you confident in that claim?"
+      "text": "What evidence would help you decide whether the motion holds?"
     },
     {
       "speaker": "learner",
@@ -614,10 +614,11 @@
       "observerFailed": false,
       "move": {
         "kind": "drill_assumption",
-        "attempt": 1
+        "attempt": 1,
+        "neutral": true
       },
-      "draft": "What evidence makes you confident in that claim?",
-      "final": "What evidence makes you confident in that claim?",
+      "draft": "What evidence would help you decide whether the motion holds?",
+      "final": "What evidence would help you decide whether the motion holds?",
       "draftViolations": [],
       "repair": "none",
       "ms": {
@@ -676,7 +677,7 @@
       "observerFailed": false,
       "move": {
         "kind": "simplify",
-        "pending": "What evidence makes you confident in that claim?"
+        "pending": "What evidence would help you decide whether the motion holds?"
       },
       "draft": "Try a smaller version: what is one thing you are sure of here?",
       "final": "Try a smaller version: what is one thing you are sure of here?",

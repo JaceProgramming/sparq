@@ -1,5 +1,5 @@
 import { apiStatus, type FailureClass, LlmFailure, passingFault } from "../../src/harness/failure.ts";
-import type { Brain, CallMeta, ObserveInput, Usage, WriteInput } from "../../src/harness/types.ts";
+import type { Brain, CallMeta, ObserveInput, Suggestion, Usage, WriteInput } from "../../src/harness/types.ts";
 import type { Observation } from "../../src/harness/observation.ts";
 
 /**
@@ -19,7 +19,7 @@ export type BrainRequest = { call: "observe"; input: ObserveInput } | { call: "w
  * turn can be sent again.
  */
 export type BrainReply =
-  | { ok: true; call: "observe"; result: { observation: Observation; meta: CallMeta } }
+  | { ok: true; call: "observe"; result: { observation: Observation; suggestion?: Suggestion; meta: CallMeta } }
   | { ok: true; call: "write"; result: { text: string; meta: CallMeta } }
   | { ok: false; llm: { failure_class: FailureClass; message: string; model?: string; usage?: Usage } }
   | { ok: false; error: { retryable: boolean; message: string } };
@@ -53,7 +53,7 @@ export function foreignRequest(headers: Headers): string | null {
     }
     if (from !== host) return "the request comes from another site";
   }
-  if (!(headers.get("content-type") ?? "").toLowerCase().startsWith("application/json")) return "the body is not sent as JSON";
+  if (!(headers.get("content-type") ?? "").toLowerCase().match(/^application\/json(?:\s*;|$)/)) return "the body is not sent as JSON";
   return null;
 }
 
@@ -69,11 +69,59 @@ export function readRequest(body: unknown): BrainRequest | string {
   const { call, input } = body;
   if (call !== "observe" && call !== "write") return "call is neither observe nor write";
   if (!isObject(input) || !isObject(input.ledger) || !Array.isArray(input.recent)) return "input is not a brain call's input";
+  const ledger = input.ledger;
+  const bounded = (v: unknown, max: number) => typeof v === "string" && v.length <= max;
+  if (
+    !bounded(ledger.topic, 160) ||
+    !Array.isArray(ledger.claims) ||
+    !Array.isArray(ledger.definitions) ||
+    !Array.isArray(ledger.thesisHistory) ||
+    !isObject(ledger.counters) ||
+    !Number.isInteger(ledger.counters.turn) ||
+    Number(ledger.counters.turn) < 0 ||
+    Number(ledger.counters.turn) > 16 ||
+    input.recent.length > 4 ||
+    input.recent.some((row) => !isObject(row) || !bounded(row.text, 12000) || !["examiner", "learner"].includes(String(row.speaker))) ||
+    (input.userText !== null && !bounded(input.userText, 12000))
+  )
+    return "invalid call data";
+  if (ledger.training !== undefined) {
+    const plan = ledger.training;
+    if (
+      !isObject(plan) ||
+      !["Conversation", "Simulation", "Speech", "Level Test", "Debate"].includes(String(plan.mode)) ||
+      !["Guided", "Standard", "Challenge"].includes(String(plan.difficulty)) ||
+      plan.source !== "live" ||
+      ![0, 1, 1.5, 3, 5].includes(Number(plan.minutes)) ||
+      (plan.audience !== undefined && !bounded(plan.audience, 70)) ||
+      (plan.focus !== undefined && !bounded(plan.focus, 200))
+    )
+      return "invalid training";
+  }
   if (call === "observe") {
     if (typeof input.userText !== "string") return "an observe call needs the learner's text";
     return { call, input: input as unknown as ObserveInput };
   }
   if (!isObject(input.move) || typeof input.move.kind !== "string") return "a write call needs a move";
+  if (
+    ![
+      "lock_claim",
+      "probe_definition",
+      "drill_assumption",
+      "stress_counterexample",
+      "stress_contradiction",
+      "request_synthesis",
+      "redirect",
+      "deflect",
+      "simplify",
+      "scaffold",
+      "close",
+      "open",
+      "follow_up",
+    ].includes(input.move.kind)
+  )
+    return "invalid move";
+  if (input.move.kind === "follow_up" && !bounded(input.move.prompt, 240)) return "invalid follow-up";
   return { call, input: input as unknown as WriteInput };
 }
 
@@ -85,10 +133,11 @@ export function readRequest(body: unknown): BrainRequest | string {
  */
 export function failureReply(error: unknown): { status: number; body: Extract<BrainReply, { ok: false }> } {
   if (error instanceof LlmFailure) {
-    const { failure_class, message, model, usage } = error;
+    const { failure_class, model, usage } = error;
+    const message = "No usable model output.";
     return { status: 200, body: { ok: false, llm: { failure_class, message, model, usage } } };
   }
-  const message = error instanceof Error ? error.message : String(error);
+  const message = "The examiner could not complete this request.";
   return { status: 502, body: { ok: false, error: { retryable: passingFault(error), message } } };
 }
 
@@ -129,11 +178,10 @@ export async function answerCall(request: Request, brain: () => Brain, log: (lin
     if ("llm" in failed) {
       const { model, failure_class, usage } = failed.llm;
       log(`[brain] ${asked.call} ${model ?? "unknown model"} ${failure_class}${usage ? ` ${tokens(usage)}` : ""}`);
-    }
-    else {
-      const name = error instanceof Error ? error.name : typeof error;
+    } else {
+      const name = error instanceof Error && error.name === "ApiError" ? "ApiError" : "Error";
       const again = failed.error.retryable ? ", can be sent again" : "";
-      log(`[brain] ${asked.call} failed: ${name} ${apiStatus(error) ?? "no status"}${again}. ${failed.error.message.slice(0, 300)}`);
+      log(`[brain] ${asked.call} failed: ${name} ${apiStatus(error) ?? "no status"}${again}.`);
     }
     return reply(failed, status);
   }

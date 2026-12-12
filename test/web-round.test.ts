@@ -623,7 +623,7 @@ test("a motion is one statement with no question mark", () => {
   assert.equal(motionProblem("   "), "empty");
   assert.equal(motionProblem("Is remote work good?"), "question");
   assert.equal(motionProblem("Remote work is good. Discuss"), "many");
-  assert.equal(motionProblem("Schools should start at 10 a.m. for teenagers"), "many", "known limit: an abbreviation with full stops reads as two sentences");
+  assert.equal(motionProblem("Schools should start at 10 a.m. for teenagers"), null, "abbreviations stay in a single statement");
   assert.equal(motionProblem("Tax sugar"), null);
 });
 

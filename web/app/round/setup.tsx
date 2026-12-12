@@ -1,20 +1,24 @@
 "use client";
 
-import { type FormEvent, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import type { Training } from "../../../src/harness/types.ts";
 import { Row } from "../../components/parts.tsx";
-import { TEXT_INPUT, VOICE_INPUT, VOICE_SENT, examinerNote, silenceNotice } from "../../lib/copy.ts";
+import { useRounds } from "../../components/hooks.ts";
+import { RecordingPanel } from "../../components/practice-rehearsal.tsx";
+import { buildReport } from "../../lib/report-model.ts";
+import { carryGoal, modes, notes } from "../../lib/coach.ts";
+import { examinerNote, silenceNotice, VOICE_SENT, TEXT_INPUT, VOICE_INPUT } from "../../lib/copy.ts";
 import type { Examiner } from "../../lib/examiner.ts";
-import { MOTIONS, TURN_CHOICES, motionProblem } from "../../lib/motions.ts";
+import { nextPractice, repeatPlan, takeStart } from "../../lib/study.ts";
+import { topics, TURN_CHOICES, motionProblem } from "../../lib/motions.ts";
+import { getRounds, hasDamagedRounds, retention, storageReady } from "../../lib/rounds.ts";
 import type { InputMode } from "../../lib/round-machine.ts";
 
-const OWN = "own";
+const areas = [...new Set(topics.map((t) => t.area))];
+const plans = ["Guided", "Standard", "Challenge"] as const;
+const FAVOURITES = "sparq.favourites";
+export type Options = { training: Training; temporary: boolean; auto: boolean };
 
-/**
- * Before a round: the motion, the length and the input. Voice is offered only
- * where the server can hear the learner (the live server); in development the
- * voice stand-in is offered instead. Elsewhere a learner is told the round is
- * typed: there is nothing to choose, so no choice is drawn (docs/UX_GUIDE.md, section 4).
- */
 export function Setup({
   defaultTurns,
   voiceInput,
@@ -23,138 +27,441 @@ export function Setup({
   onStart,
 }: {
   defaultTurns: number;
-  /** What a voice round is on this server: the real voice, the development stand-in, or none. */
   voiceInput: "voice" | "stand-in" | null;
-  /** How long silence after a question is taken as stuck, said before a voice round (docs/UX_GUIDE.md, section 5.5). */
   silenceMs: number;
-  /** Which examiner the round will have, said under the button that starts it. */
   examiner: Examiner;
-  onStart: (motion: string, turns: number, input: InputMode) => void;
+  onStart: (motion: string, turns: number, input: InputMode, options: Options) => void;
 }) {
-  // Where the learner can be heard, a voice round is what the product is for, so it is the first choice.
-  const [input, setInput] = useState<InputMode>(voiceInput === "voice" ? "voice" : "text");
-  const [choice, setChoice] = useState<string>(MOTIONS[0] ?? OWN);
+  const [mode, setMode] = useState<Training["mode"]>("Conversation");
+  const [difficulty, setDifficulty] = useState<Training["difficulty"]>("Standard");
+  const [area, setArea] = useState("");
+  const [query, setQuery] = useState("");
+  const [fav, setFav] = useState<string[]>([]);
+  const [stars, setStars] = useState(false);
+  const [fresh, setFresh] = useState(false);
+  const [chosen, setChosen] = useState("");
+  const [custom, setCustom] = useState(false);
   const [own, setOwn] = useState("");
-  const [turns, setTurns] = useState<number | null>(null);
-  const [refused, setRefused] = useState(false);
-  const ownField = useRef<HTMLInputElement>(null);
-  const length = turns ?? defaultTurns;
-
+  const [audience, setAudience] = useState("");
+  const [turns, setTurns] = useState<number>();
+  const [minutes, setMinutes] = useState(1);
+  const [input, setInput] = useState<InputMode>(voiceInput === "voice" ? "voice" : "text");
+  const [temporary, setTemporary] = useState(false);
+  const [canStore, setCanStore] = useState(true);
+  const [auto, setAuto] = useState(false);
+  const [error, setError] = useState("");
+  const [offset, setOffset] = useState(0);
+  const [focus, setFocus] = useState("");
+  const rounds = useRounds();
+  const library = useRef<HTMLDetailsElement>(null);
+  const current = useRef<HTMLButtonElement>(null);
+  const [fixedTest, setFixedTest] = useState("");
+  const [ready, setReady] = useState(false);
+  const server = examiner === "live" ? "live" : "demo";
+  function selectTopic(topic: string) {
+    setCustom(false);
+    setChosen(topic);
+    setError("");
+    if (library.current) library.current.open = false;
+    current.current?.focus();
+  }
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const records = getRounds();
+    const available = storageReady() && !hasDamagedRounds();
+    const privateMode = !available || retention() === "private";
+    setCanStore(available);
+    setTemporary(privateMode);
+    setOffset(Math.floor(Date.now() / 86400000) % topics.length);
+    setMode(modes.find((m) => m === params.get("mode")) ?? "Conversation");
+    const item = topics.find((t) => t.motion === params.get("topic"));
+    if (item) setChosen(item.motion);
+    const previous = records.find((r) => r.id === params.get("from") && r.record.ledger.training?.source === server);
+    if (previous) {
+      const review = buildReport(previous.record).review;
+      if (review.evidence) setFocus(carryGoal(review));
+      if (previous.record.ledger.training?.mode !== "Speech") setTurns(previous.record.settings.maxTurns);
+      else setMinutes(previous.record.ledger.training.minutes);
+      if (previous.record.input === "text" || voiceInput === "voice") setInput(previous.record.input);
+      setFresh(true);
+      setDifficulty(previous.record.ledger.training?.difficulty ?? "Standard");
+    }
+    const repeat = records.find((r) => r.id === params.get("repeat"));
+    const plan = repeat
+      ? repeatPlan(repeat, server, voiceInput === "voice")
+      : params.has("today")
+        ? nextPractice(records, Date.now(), server).plan
+        : null;
+    if (plan) {
+      setMode(plan.training.mode);
+      setDifficulty(plan.training.difficulty);
+      setTurns(plan.turns);
+      setInput(plan.input);
+      setMinutes(plan.training.mode === "Speech" ? plan.training.minutes : 1);
+      setAudience(repeat ? (plan.training.audience ?? "") : "");
+      setFocus(plan.training.focus ?? "");
+      if (plan.training.mode === "Level Test") setFixedTest(plan.motion);
+      if (topics.some((t) => t.motion === plan.motion)) setChosen(plan.motion);
+      else {
+        setCustom(true);
+        setOwn(plan.motion);
+      }
+    } else if (params.has("repeat")) setError("This setup is unavailable here. Choose a new round.");
+    if (params.has("browse") && library.current) library.current.open = true;
+    try {
+      const items: unknown = JSON.parse(localStorage.getItem(FAVOURITES) ?? "[]");
+      if (Array.isArray(items)) setFav(items.filter((v) => typeof v === "string"));
+    } catch {
+      /* Preferences are optional. */
+    }
+    setReady(true);
+    // Wait for the active mount. A direct visit or reload only shows setup.
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      const quick = takeStart(params.get("go"), Date.now());
+      if (quick && quick.training.source === server && (quick.input === "text" || voiceInput === "voice"))
+        onStart(quick.motion, quick.turns, quick.input, { training: quick.training, temporary: privateMode, auto: false });
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+  const recent = rounds.slice(-10).map((r) => r.record.motion);
+  const speech = mode === "Speech";
+  const diagnostic = mode === "Level Test";
+  const matches = topics.filter(
+    (t) =>
+      (!area || t.area === area) &&
+      (!stars || fav.includes(t.motion)) &&
+      (!fresh || !recent.includes(t.motion)) &&
+      (t.area + " " + t.motion).toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  const recommended = Array.from(
+    { length: 3 },
+    (_, i) => matches[(offset + i * Math.max(1, Math.floor(matches.length / 3))) % matches.length],
+  ).filter((t, i, a) => t && a.indexOf(t) === i);
+  const selected = matches.find((t) => t.motion === chosen) ?? recommended[0];
+  const motion = diagnostic
+    ? fixedTest ||
+      topics.filter((t) => t.area === "Education" || t.area === "Leadership")[
+        rounds.filter((r) => r.record.ledger.training?.mode === "Level Test").length % 20
+      ]!.motion
+    : custom
+      ? own.trim().normalize("NFKC")
+      : (selected?.motion ?? "");
+  const role = audience.trim() || (!custom && selected?.role) || "a colleague";
+  const length = diagnostic ? 6 : speech ? 3 : (turns ?? defaultTurns);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (choice !== OWN) return onStart(choice, length, input);
-    if (motionProblem(own) !== null) {
-      setRefused(true);
-      ownField.current?.focus();
+    const issue = motionProblem(motion);
+    if (issue) {
+      setError(
+        issue === "length"
+          ? "Use at most 14 words and 160 characters."
+          : "Choose a topic or write one neutral statement without a question mark.",
+      );
+      if (library.current) library.current.open = true;
+      document.getElementById("own-motion")?.focus();
       return;
     }
-    onStart(own.trim(), length, input);
+    onStart(motion, length, input, {
+      temporary,
+      auto: input === "voice" && auto && !speech && !diagnostic,
+      training: {
+        mode,
+        difficulty: diagnostic ? "Standard" : difficulty,
+        minutes: diagnostic ? 1.5 : speech ? minutes : 0,
+        source: examiner === "live" ? "live" : "demo",
+        ...(speech || mode === "Simulation" ? { audience: role } : {}),
+        ...(focus && !diagnostic ? { focus } : {}),
+      },
+    });
   };
-
   return (
-    <form onSubmit={submit} noValidate>
+    <form
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault();
+      }}
+      onSubmit={submit}
+      className="training"
+    >
       <Row>
-        <h1 className="part">New round</h1>
-        <p className="lede">You defend one claim on the motion. The examiner asks one question at a time.</p>
-      </Row>
-
-      <Row ruled>
-        <fieldset>
-          <legend className="label">Motion</legend>
-          {MOTIONS.map((motion) => (
-            <label key={motion} className="choice">
-              <input type="radio" name="motion" value={motion} checked={choice === motion} onChange={() => setChoice(motion)} />
-              <span>{motion}</span>
-            </label>
-          ))}
-          <label className="choice">
-            <input type="radio" name="motion" value={OWN} checked={choice === OWN} onChange={() => setChoice(OWN)} />
-            <span>Write your own motion</span>
-          </label>
-        </fieldset>
-        {choice === OWN ? (
-          <div className="max-w-measure pt-2">
-            <label className="label block" htmlFor="own-motion">
-              Your motion
-            </label>
-            <input
-              className="field field--plain"
-              id="own-motion"
-              ref={ownField}
-              type="text"
-              value={own}
-              autoComplete="off"
-              aria-describedby="own-motion-rule"
-              aria-invalid={refused && motionProblem(own) !== null}
-              onChange={(event) => setOwn(event.target.value)}
-            />
-            <p className="taken" id="own-motion-rule" role={refused && motionProblem(own) !== null ? "alert" : undefined}>
-              {refused && motionProblem(own) !== null ? "Write the motion as one statement, without a question mark." : "One statement, without a question mark."}
-            </p>
-          </div>
-        ) : null}
-      </Row>
-
-      <Row ruled>
-        <fieldset>
-          <legend className="label">Turns</legend>
-          <div className="flex flex-wrap gap-x-6">
-            {TURN_CHOICES.map((count) => (
-              <label key={count} className="choice">
-                <input type="radio" name="turns" value={count} checked={length === count} onChange={() => setTurns(count)} />
-                <span>{count}</span>
-              </label>
+        <div className="study-split">
+          <h1 className="part">New round</h1>
+          <select
+            className="study-select"
+            aria-label="Training mode"
+            value={mode}
+            onChange={(e) => {
+              setMode(e.target.value as Training["mode"]);
+              setFocus("");
+              setError("");
+              setAudience("");
+            }}
+          >
+            {modes.map((m) => (
+              <option key={m}>{m}</option>
             ))}
-          </div>
-        </fieldset>
+          </select>
+        </div>
+        <p className="taken">{notes[mode]}</p>
+        {focus && !diagnostic ? <p className="noted">Carry forward · {focus}</p> : null}
       </Row>
-
-      {voiceInput === "voice" ? (
+      {diagnostic ? (
         <Row ruled>
-          <fieldset aria-describedby={input === "voice" ? "voice-input-notes" : undefined}>
-            <legend className="label">Input</legend>
-            <label className="choice">
-              <input type="radio" name="input" value="voice" checked={input === "voice"} onChange={() => setInput("voice")} />
-              <span>{VOICE_INPUT}</span>
-            </label>
-            <label className="choice">
-              <input type="radio" name="input" value="text" checked={input === "text"} onChange={() => setInput("text")} />
-              <span>{TEXT_INPUT}</span>
-            </label>
-          </fieldset>
-          {input === "voice" ? (
-            <div className="max-w-measure pt-2" id="voice-input-notes">
-              <p className="taken">{silenceNotice(silenceMs)}</p>
-              <p className="taken">{VOICE_SENT}</p>
-            </div>
-          ) : null}
-        </Row>
-      ) : voiceInput === "stand-in" ? (
-        <Row ruled>
-          <fieldset>
-            <legend className="label">Input. Development only.</legend>
-            <label className="choice">
-              <input type="radio" name="input" value="text" checked={input === "text"} onChange={() => setInput("text")} />
-              <span>Text</span>
-            </label>
-            <label className="choice">
-              <input type="radio" name="input" value="voice" checked={input === "voice"} onChange={() => setInput("voice")} />
-              <span>Voice stand-in: no microphone, what you type is taken as speech</span>
-            </label>
-          </fieldset>
+          <h2 className="label">Response structure · About 8 minutes</h2>
+          <p className="noted">Six replies including a 90-second talk. Aim for at least 80 words overall.</p>
+          <p className="taken">
+            {examiner === "live"
+              ? "Use one input method. Replay, help, skipping or thinking time makes this a self-review only."
+              : "This preview includes a self-review. Levels require six unaided live replies."}
+          </p>
         </Row>
       ) : (
         <Row ruled>
-          <p className="label">Input</p>
-          <p className="noted">{TEXT_INPUT}</p>
+          <div className="topic-spot">
+            <div className="study-split">
+              <span className="label">{custom ? "Your topic" : (selected?.area ?? "Topic")}</span>
+              {!custom && selected ? (
+                <button
+                  type="button"
+                  className="btn btn--quiet"
+                  aria-pressed={fav.includes(motion)}
+                  onClick={() => {
+                    const next = fav.includes(motion) ? fav.filter((m) => m !== motion) : [...fav, motion];
+                    setFav(next);
+                    try {
+                      localStorage.setItem(FAVOURITES, JSON.stringify(next));
+                    } catch {
+                      setCanStore(false);
+                      setTemporary(true);
+                    }
+                  }}
+                >
+                  {fav.includes(motion) ? "Unsave" : "Favourite"}
+                </button>
+              ) : null}
+            </div>
+            <p aria-live="polite" className="noted font-medium">
+              {motion || (custom ? "Write a statement below." : "No topics match. Clear a filter or enter a topic.")}
+            </p>
+          </div>
+          <details ref={library} className="picker">
+            <summary>Change topic · {topics.length} topics</summary>
+            <label className="choice">
+              <input
+                type="checkbox"
+                checked={custom}
+                onChange={(e) => {
+                  setCustom(e.target.checked);
+                  setError("");
+                }}
+              />
+              Write your own topic
+            </label>
+            {custom ? (
+              <>
+                <input
+                  id="own-motion"
+                  className="field field--plain"
+                  aria-label="Your motion"
+                  maxLength={160}
+                  value={own}
+                  onChange={(e) => {
+                    setOwn(e.target.value);
+                    setError("");
+                  }}
+                />
+                <p className="taken">One statement, up to 14 words. Avoid personal details.</p>
+              </>
+            ) : null}
+
+            <div className="pair pt-2">
+              <input
+                className="field field--plain"
+                type="search"
+                aria-label="Search topics"
+                placeholder="Search topics"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setCustom(false);
+                }}
+              />
+              <select
+                className="field field--plain"
+                aria-label="Topic area"
+                value={area}
+                onChange={(e) => {
+                  setArea(e.target.value);
+                  setCustom(false);
+                }}
+              >
+                <option value="">All areas</option>
+                {areas.map((a) => (
+                  <option key={a}>{a}</option>
+                ))}
+              </select>
+            </div>
+            <div className="options">
+              <label className="choice">
+                <input
+                  type="checkbox"
+                  checked={stars}
+                  onChange={(e) => {
+                    setStars(e.target.checked);
+                    setCustom(false);
+                  }}
+                />
+                Favourites
+              </label>
+              <label className="choice">
+                <input
+                  type="checkbox"
+                  checked={fresh}
+                  onChange={(e) => {
+                    setFresh(e.target.checked);
+                    setCustom(false);
+                  }}
+                />
+                Hide recent
+              </label>
+              <button
+                className="btn btn--quiet"
+                type="button"
+                disabled={matches.length < 2}
+                onClick={() => {
+                  const next = Math.floor(Math.random() * (matches.length - 1)) + 1;
+                  setChosen(matches[(matches.indexOf(selected!) + next) % matches.length]!.motion);
+                  setCustom(false);
+                }}
+              >
+                Shuffle
+              </button>
+            </div>
+
+            {!custom && matches.length > 0 ? (
+              <div className="topic-list">
+                {matches.map((t) => (
+                  <button key={t.motion} type="button" className="rowlink" onClick={() => selectTopic(t.motion)}>
+                    {t.motion}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                if (library.current) library.current.open = false;
+                current.current?.focus();
+              }}
+            >
+              Use current topic
+            </button>
+          </details>
+          {mode === "Simulation" || speech ? (
+            <label className="label block pt-3">
+              {speech ? "Audience" : "Your counterpart"}
+              <input
+                className="field field--plain"
+                placeholder={role}
+                value={audience}
+                maxLength={70}
+                onChange={(e) => setAudience(e.target.value)}
+              />
+            </label>
+          ) : null}
         </Row>
       )}
-
       <Row ruled>
-        <button className="btn btn--primary" type="submit">
-          Start round
-        </button>
-        <p className="lede">{examinerNote(examiner)}</p>
+        {!diagnostic ? (
+          <div className="study-pair">
+            <label className="label">
+              Difficulty
+              <select
+                className="field field--plain"
+                value={difficulty}
+                onChange={(e) => setDifficulty(e.target.value as Training["difficulty"])}
+              >
+                {plans.map((d) => (
+                  <option key={d}>{d}</option>
+                ))}
+              </select>
+            </label>
+            <label className="label">
+              {speech ? "Talk length" : "Turns"}
+              <select
+                className="field field--plain"
+                value={speech ? minutes : length}
+                onChange={(e) => (speech ? setMinutes(Number(e.target.value)) : setTurns(Number(e.target.value)))}
+              >
+                {(speech ? [1, 3, 5] : TURN_CHOICES).map((n) => (
+                  <option key={n} value={n}>
+                    {speech ? n + " min + Q&A" : n}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        ) : null}
+        {voiceInput ? (
+          <div className="options">
+            <label className="choice">
+              <input type="radio" name="input" value="text" aria-description={TEXT_INPUT} checked={input === "text"} onChange={() => setInput("text")} />
+              Text
+            </label>
+            <label className="choice">
+              <input
+                type="radio"
+                name="input"
+                value="voice"
+                aria-description={voiceInput === "voice" ? VOICE_INPUT : "Type to simulate speech. No microphone is used."}
+                checked={input === "voice"}
+                onChange={() => setInput("voice")}
+              />
+              {voiceInput === "voice" ? "Voice" : "Voice stand-in"}
+            </label>
+          </div>
+        ) : null}
+        {input === "voice" ? (
+          <>
+            <p className="taken">
+              {voiceInput === "voice" ? VOICE_SENT : "Type to simulate speech. No microphone is used."}{" "}
+              {speech || diagnostic ? "Press Done when ready." : silenceNotice(silenceMs)}
+            </p>
+            {!speech && !diagnostic && voiceInput === "voice" ? (
+              <label className="choice">
+                <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
+                Auto-send after a finished transcript and 3 quiet seconds
+              </label>
+            ) : null}
+          </>
+        ) : null}
+
+        <label className="choice">
+          <input type="checkbox" disabled={!canStore} checked={temporary} onChange={(e) => setTemporary(e.target.checked)} />
+          Report only · skip history
+        </label>
+        {!canStore ? <p role="alert">Storage is unavailable. Keep this tab open.</p> : null}
+        <p className="taken">{examiner === "live" ? examinerNote(examiner) : "Demo · Word rules and local practice. No model is called."}</p>
+        {error ? (
+          <p className="noted" role="alert">
+            {error}
+          </p>
+        ) : null}
+        <div className="pt-4">
+          <button className="btn btn--primary study-go" ref={current} type="submit" disabled={!ready || !motion}>
+            Start round
+          </button>
+        </div>
+      </Row>
+      <Row ruled>
+        <RecordingPanel
+          title="Check microphone and playback"
+          note="Optional local recording. Play it back to check the sound. Closing this panel or starting the round discards audio."
+        />
       </Row>
     </form>
   );

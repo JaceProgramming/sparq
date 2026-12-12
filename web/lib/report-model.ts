@@ -1,9 +1,10 @@
+import { assignment, withheld } from "./coach.ts";
 import type { TurnLog } from "../../src/harness/engine.ts";
 import { fallbackLine } from "../../src/harness/guards.ts";
 import type { SessionRecord } from "../../src/harness/record.ts";
 import { type MarkKind, speechMarks, speechStats } from "../../src/harness/stats.ts";
 import type { Move, TurnKind, WeakPoint } from "../../src/harness/types.ts";
-import { NO_REPLY, NO_WORDS, NOT_READ, NOT_SHOWN, SENT_NOT_READ, TAKEN_AS, closedLabel, moveLabel, turnNow, weakLabel } from "./copy.ts";
+import { NO_REPLY, NO_WORDS, NOT_READ, NOT_SHOWN, SENT_NOT_READ, TAKEN_AS, closedLabel, moveLabel, tooManySentences, turnNow, weakLabel } from "./copy.ts";
 import { type PracticeReview, buildPracticeReview } from "./practice-review.ts";
 import { type AssessmentCriterion, buildRoundAssessment } from "./round-assessment.ts";
 import type { VoiceTiming } from "./voice-diagnostics.ts";
@@ -91,6 +92,9 @@ export interface ReportModel {
   record: RecordTurn[];
   assessment: AssessmentCriterion[];
   review: PracticeReview;
+  /** Full, immutable source turn for the one second answer. */
+  comparison: Comparison | null;
+  omitted: number;
   voiceTiming: VoiceTimingRow[];
   /** True when any learner line carries a flagged phrase, so the legend has something to explain. */
   hasMarks: boolean;
@@ -155,6 +159,14 @@ export function sentenceCount(text: string): number {
   return ends + 1;
 }
 
+/** A single draft is used for both rehearsal and the optional saved second answer. */
+export function comparisonIssue(text: string): string | null {
+  if (!text.trim()) return "Write your answer to compare it.";
+  if (/\[[^\]]*\]/.test(text)) return "Replace the brackets with your own detail.";
+  const count = sentenceCount(text);
+  return count > AGAIN_SENTENCES ? tooManySentences(AGAIN_SENTENCES, count) : null;
+}
+
 /** Cut a learner turn into flagged and plain stretches. */
 export function segments(text: string): Segment[] {
   const out: Segment[] = [];
@@ -195,11 +207,30 @@ function firstAnswer(log: TurnLog[], turn: number): Counted | null {
 }
 
 function claimNote(record: SessionRecord): ClaimNote {
-  const history = record.ledger.thesisHistory;
+  const history = record.ledger.thesisHistory.filter((h) => included(record, h.turn));
   const stated = history.filter((h) => h.from === "learner").map(({ turn, text }) => ({ turn, text }));
   if (stated.length > 0) return { kind: "stated", history: stated };
   if (history.some((h) => h.from === "motion")) return { kind: "motion", motion: record.motion };
   return { kind: "none" };
+}
+
+export interface Comparison {
+  turn: number;
+  question: string;
+  first: Counted | null;
+}
+
+/** Look up the original question and complete answer. A preview or newly selected exercise cannot replace them. */
+export function comparisonFor(record: SessionRecord, turn: number): Comparison | null {
+  if (!Number.isSafeInteger(turn) || turn < 1) return null;
+  const line = record.log[turn - 1];
+  if (!line || line.turn !== turn - 1 || line.move.kind === "close" || record.log[turn]?.turn !== turn) return null;
+  return { turn, question: line.final, first: firstAnswer(record.log, turn) };
+}
+
+function included(record: SessionRecord, turn: number): boolean {
+  const row = record.log[turn];
+  return !row || !withheld(row);
 }
 
 /** The fixed question for the move that asks for what was left open. The screen writes no question of its own. */
@@ -261,7 +292,7 @@ function voiceLineLabel(lineNo: number, log: readonly TurnLog[]): string {
 }
 
 export function buildReport(record: SessionRecord, end: RoundEnd = {}): ReportModel {
-  const { log, ledger, stats, settings } = record;
+  const { log, ledger, settings } = record;
   const words = end.unsent?.trim() ? end.unsent : null;
 
   const rows: RecordTurn[] = log.map((asked, index) => {
@@ -286,11 +317,13 @@ export function buildReport(record: SessionRecord, end: RoundEnd = {}): ReportMo
     question: point.kind === "unanswered" ? point.question : null,
     closed: closedLabel(point),
   });
-  const left = stillOpen(ledger.weakPoints);
+  const left = stillOpen(ledger.weakPoints).filter((point) => included(record, point.turn));
   const open = left.map(item);
-  const closedLater = ledger.weakPoints.filter((p) => p.resolvedTurn !== null).map(item);
+  const closedLater = ledger.weakPoints.filter((p) => p.resolvedTurn !== null && included(record, p.turn) && included(record, p.resolvedTurn)).map(item);
 
-  const learnerTurns = log.filter((e) => e.turn > 0);
+  const learnerTurns = log.filter((e) => e.turn > 0 && !withheld(e));
+  const omitted = log.filter((e) => e.turn > 0 && withheld(e)).length;
+  const stats = omitted ? speechStats(learnerTurns.map((e) => e.silent ? "" : e.userText ?? "")) : record.stats;
   const read = learnerTurns.filter((e) => !e.observerFailed);
   const distribution = DISTRIBUTION.map((kind) => ({ label: TAKEN_AS[kind], count: read.filter((e) => e.kind === kind).length }));
   distribution.push({ label: NOT_READ, count: learnerTurns.length - read.length });
@@ -303,6 +336,8 @@ export function buildReport(record: SessionRecord, end: RoundEnd = {}): ReportMo
 
   // The rule for now: the open item recorded last. docs/UX_GUIDE.md, section 15.
   const last = left.at(-1);
+  const review = assignment(record, buildPracticeReview(record, last));
+  const turn = review.evidence?.turn ?? last?.turn;
 
   return {
     motion: record.motion,
@@ -313,7 +348,9 @@ export function buildReport(record: SessionRecord, end: RoundEnd = {}): ReportMo
     stoppedAtTurn: record.ended === "stopped" ? turnNow(ledger.counters.turn, settings.maxTurns) : null,
     record: rows,
     assessment: buildRoundAssessment(record),
-    review: buildPracticeReview(record, last),
+    review,
+    comparison: turn === undefined ? null : comparisonFor(record, turn),
+    omitted,
     voiceTiming: (end.voiceTimings ?? []).map((timing) => ({
       ...timing,
       line: voiceLineLabel(timing.lineNo, log),
@@ -321,11 +358,11 @@ export function buildReport(record: SessionRecord, end: RoundEnd = {}): ReportMo
     })),
     hasMarks: rows.some((row) => row.learner?.segments.some((s) => s.mark !== null)),
     claim: claimNote(record),
-    definitions: ledger.definitions.map(({ term, meaning, turn }) => ({ term, meaning, turn })),
+    definitions: ledger.definitions.filter((d) => included(record, d.turn)).map(({ term, meaning, turn }) => ({ term, meaning, turn })),
     open,
     closedLater,
     sideBySide: ledger.contradictions
-      .filter((c) => c.raised)
+      .filter((c) => c.raised && included(record, c.turn))
       .map((c) => ({ turn: c.turn, earlier: c.earlier, why: c.why, later: saidOn(log, c.turn) })),
     counts: {
       words: stats.words,
@@ -352,6 +389,6 @@ export function summarize(record: SessionRecord): RoundSummary {
     motion: record.motion,
     startedAt: record.startedAt,
     turns: record.ledger.counters.turn,
-    open: stillOpen(record.ledger.weakPoints).length,
+    open: stillOpen(record.ledger.weakPoints).filter((p) => included(record, p.turn)).length,
   };
 }

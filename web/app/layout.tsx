@@ -14,7 +14,7 @@ import { THEME_SCRIPT } from "../lib/settings.ts";
 
 export const metadata: Metadata = {
   title: "Sparq",
-  description: "Defend one claim in English. The examiner asks one question at a time.",
+  description: "Practise English conversation, debate, role-play and public speaking.",
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };

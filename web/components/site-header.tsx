@@ -35,7 +35,7 @@ export function SiteHeader() {
         <Link href="/" className="brand">
           Sparq
         </Link>
-        <nav aria-label="Main" className="order-3 flex w-full flex-wrap gap-1 wide:order-none wide:w-auto">
+        <nav aria-label="Main" className="order-3 w-full flex-wrap gap-1 wide:order-none wide:w-auto">
           {NAV.map((item) => (
             <Link key={item.href} href={item.href} className="navlink" aria-current={current(item) ? "page" : undefined}>
               {item.label}

@@ -1,3 +1,4 @@
+import { withheld } from "./coach.ts";
 import type { SessionRecord } from "../../src/harness/record.ts";
 import { speechMarks } from "../../src/harness/stats.ts";
 import type { WeakPoint } from "../../src/harness/types.ts";
@@ -182,22 +183,24 @@ function excerpt(text: string, around: number): string {
 
 /** A practice plan from submitted words and recorded prompts, with authored example sentences. */
 export function buildPracticeReview(record: SessionRecord, point: WeakPoint | undefined): PracticeReview {
-  const spoken = record.log.filter((turn) => turn.turn > 0).map((turn) => {
+  const spoken = record.log.filter((turn) => turn.turn > 0 && !withheld(turn)).map((turn) => {
     const text = turn.silent ? "" : turn.userText?.trim() ?? "";
     const flags = speechMarks(text);
     return { turn: turn.turn, text, words: text ? text.split(/\s+/).length : 0, flags, entry: turn };
   });
-  const answers = spoken.filter((turn) => turn.words > 0);
+  const answers = spoken.filter(({ words, entry }) => words > 0 && entry.kind !== "clarifying" && entry.kind !== "stuck");
   const redirect = answers.findLast(({ entry }) => !entry.observerFailed && (entry.kind === "evaded" || entry.kind === "asked_back"));
   const marked = answers.find(({ flags }) => flags.length >= 2);
-  const contradiction = record.ledger.contradictions.findLast((entry) => entry.raised);
+  const contradiction = record.ledger.contradictions.findLast((entry) => entry.raised && record.log[entry.turn] && !withheld(record.log[entry.turn]!));
 
   let focus: Focus = "qualify";
   let diagnosis = "";
   let example = answers.at(-1);
   if (answers.length === 0) {
     focus = "position";
-    diagnosis = "There are no submitted words in this round.";
+    diagnosis = record.log.some((t) => t.turn > 0 && !t.silent && t.userText?.trim())
+      ? "No included answers to review. Practise the prompt below."
+      : "There are no submitted words in this round.";
   } else if (point) {
     focus = OPEN_FOCUS[point.kind];
     diagnosis = point.kind === "undefined_term" && point.term

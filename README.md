@@ -1,16 +1,24 @@
 # Sparq
 
-A Socratic sparring partner for spoken-English argument practice. You defend a
-motion; the examiner asks one short question per turn, never praises, never
-gives the answer, and sends you back to the question when you dodge it.
+Practise English through conversation, Socratic debate, a timed speech with audience questions,
+role-play or a six-task level check. Choose from 120 topics or enter a statement.
+Run `npm run web:dev` for the free stand-in. Its replies follow word rules.
+You can record and replay locally, type an answer, review wording and practise a second answer.
+Report-only mode skips browser history. Saved transcripts are readable in the browser profile.
+
+Home offers a short round with one click or the answer left to review. A finished
+text round opens its report directly. Save a revision next to the original turn
+and use the same goal on a different topic. History searches topics and replies.
+Progress shows seven days of practice, wording to revisit and eligible live
+comparisons. The level check describes response structure
+using uncalibrated practice bands. Pronunciation and CEFR levels are not graded.
 
 This repo holds the text harness (step 1), its eval (step 2), the internal
 guides and development harness that keep both honest, and the screens (step 3)
 in `web/`. The screens run the same session class in the browser, on a
 stand-in examiner by default, so they call no model. On the owner's live
 server the model is the examiner and a round can be spoken: what you say goes
-to live transcription and the examiner's lines are read aloud (step 5, not yet
-run against the real models). `docs/ROADMAP.md` has the order.
+to live transcription and the examiner's lines are read aloud (step 5). `docs/ROADMAP.md` has the order.
 
 ## How a turn works
 
@@ -63,6 +71,19 @@ is kept in this browser only. The development build adds a turn log, three
 invented sample rounds under History, every state of the live screen on one
 page at `/dev/states`, and on `web:dev` a voice stand-in that takes typed keys
 as speech.
+
+## Public practice build
+
+`npm run build:cloudflare` exports six browser-only pages. The public build
+uses the stand-in and omits model routes, voice credentials, development
+screens and example sessions. Run `npm run deploy:cloudflare` with the intended
+Cloudflare account selected to build and deploy those assets to Workers.
+
+History belongs to this origin and browser profile. Use Settings to export
+and import a local Sparq file when moving between devices or origins. Report-only
+rounds and local recordings are temporary. On supported devices with English
+recognition already installed, optional on-device dictation fills an editable
+draft. It never sends the answer on its own.
 
 ## Eval
 

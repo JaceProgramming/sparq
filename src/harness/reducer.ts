@@ -1,6 +1,6 @@
 import type { HarnessConfig } from "./config.ts";
 import type { Observation } from "./observation.ts";
-import type { Ledger, Move, MoveKind, State, Support, TurnKind, WeakKind } from "./types.ts";
+import type { DialogueDetail, Ledger, Move, MoveKind, State, Support, TurnKind, WeakKind } from "./types.ts";
 
 /**
  * The Socratic state machine. Pure: (ledger, observation) -> (ledger, move),
@@ -57,19 +57,174 @@ export function createLedger(topic: string): Ledger {
  */
 export function turnKind(obs: Observation, state: State): TurnKind {
   if (obs.engagement === "stuck") return "stuck";
-  if (obs.asks_examiner_opinion) return "asked_back";
+  // An appended "Do you agree?" does not erase the answer. A bare request for the answer still gets deflected.
+  if (obs.asks_examiner_opinion) {
+    const supplied = obs.thesis?.trim() || obs.support !== "none" || obs.new_claims.some((c) => c.trim()) ||
+      obs.resolved_terms.some((r) => r.term.trim() && r.meaning.trim());
+    return supplied && obs.addresses_question !== "no" ? "answered" : "asked_back";
+  }
   if (obs.addresses_question === "no") return "evaded";
   // While the claim is still being locked, restating it is what was asked for.
   if (obs.repeats_without_new_support && state !== "CLAIM_LOCK") return "repeated";
   return "answered";
 }
 
+/** Keep a bounded set of exact statements. A later statement by the same speaker replaces their previous one. */
+function remember(L: Ledger, speaker: DialogueDetail["speaker"], text: string): void {
+  const dialogue = L.dialogue;
+  if (!dialogue) return;
+  const mode = L.training?.mode;
+  const turn = L.counters.turn;
+  for (const sentence of text.split(/(?<=[.!?])\s+/).slice(0, 6)) {
+    const quote = sentence.trim();
+    if (!quote || quote.length > 180 || quote.includes("?") || /^(?:what|when|how|who|why|where|can you|could you|would you|do you|if)\b/i.test(quote))
+      continue;
+    // Returning the learner's words to them does not turn them into the other party's requirement.
+    if (speaker === "examiner" && (!/^(?:I|we|my|our)\b/i.test(quote) || /["“”]/.test(quote))) continue;
+    let topic: DialogueDetail["topic"] | undefined;
+    if (mode === "Simulation") {
+      if (/\b(?:budget|costs?|price|spend|afford|dollars?|pounds?|euros?)\b|[$£€]\d/i.test(quote)) topic = "budget";
+      else if (/\b(?:deadline|by (?:\d+|next|tomorrow|noon|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|schedule|due|time limit)\b/i.test(quote)) topic = "deadline";
+      else if (/\b(?:cannot|can't|must|limited|only have|need to)\b/i.test(quote)) topic = "constraint";
+      else if (/\b(?:agree|agreed|settled|confirmed|let's|we will|we'll)\b/i.test(quote)) topic = "agreement";
+    } else if (mode === "Conversation") {
+      if (/\b(?:eventually|finally|as a result|in the end|ended up|since then)\b/i.test(quote)) topic = "outcome";
+      else if (!dialogue.details.some((d) => d.topic === "event") || /^(actually|correction|I meant|I mean)\b/i.test(quote)) topic = "event";
+    } else if (mode === "Speech" && turn === 1 && !dialogue.details.length) topic = "message";
+    if (!topic || dialogue.details.some((d) => d.speaker === speaker && d.quote === quote)) continue;
+    dialogue.details = dialogue.details.filter((d) => d.speaker !== speaker || d.topic !== topic);
+    dialogue.details.push({ speaker, turn, topic, quote });
+  }
+}
+
+/** Prefer a useful unanswered angle, then return to the remaining prompts in order. */
+function followUp(L: Ledger, questions: string[], last: boolean, evidence?: string): Move {
+  const dialogue = L.dialogue!;
+  let preferred: string | undefined;
+  if (L.training?.mode === "Simulation") {
+    const latest = dialogue.details.findLast((d) => d.speaker === "learner" && d.turn === L.counters.turn);
+    switch (latest?.topic) {
+      case "budget": preferred = "Which option would stay within that budget?"; break;
+      case "deadline": preferred = "What could we deliver before that deadline?"; break;
+      case "constraint": preferred = "Which part of the plan could change to meet that constraint?"; break;
+      case "agreement": preferred = "Who would take the first step?"; break;
+    }
+  } else if (L.training?.mode === "Conversation" && evidence) {
+    if (dialogue.details.some((d) => d.topic === "outcome" && d.turn === L.counters.turn))
+      preferred = "How has your view changed since then?";
+    else if (/\b(?:because|due to|led to)\b/i.test(evidence)) preferred = "How did that affect you?";
+    else if (/\b(?:felt|worried|surprised|disappointed|excited)\b/i.test(evidence)) preferred = "How did you react then?";
+  }
+  const final = questions.at(-1)!;
+  const prompt = last ? final : [preferred, ...questions.slice(0, -1)].find((q) => q && !dialogue.prompts.includes(q)) ?? final;
+  dialogue.prompts.push(prompt);
+  return { kind: "follow_up", prompt };
+}
+
 /** Advance one learner turn. Returns a new ledger; the input is not modified. */
-export function step(prev: Ledger, obs: Observation, cfg: HarnessConfig): { ledger: Ledger; move: Move } {
+export function step(prev: Ledger, obs: Observation, cfg: HarnessConfig, clarification = false, evidence?: string): { ledger: Ledger; move: Move } {
   const L = structuredClone(prev);
   L.counters.turn += 1;
-  absorb(L, obs);
-  const move = decide(L, obs, cfg);
+  const training = L.training;
+  if (training && training.mode !== "Debate" && training.mode !== "Level Test") {
+    L.dialogue ??= { details: [], prompts: [] };
+    if (clarification || turnKind(obs, L.state) !== "answered" || obs.addresses_question !== "yes") evidence = undefined;
+    if (evidence) remember(L, "learner", evidence);
+  }
+  if (clarification) {
+    // Clarification spends one exchange, but is never evidence of evasion.
+    L.notes.push({ turn: L.counters.turn, summary: "Requested clarification." });
+    Object.assign(L.counters, { stuckStreak: 0, deflectStreak: 0, evasionStreak: 0, repeatStreak: 0 });
+  } else absorb(L, obs);
+  let move: Move;
+  const turn = L.counters.turn;
+  if (turn >= cfg.maxTurns || L.state === "DONE") {
+    L.state = "DONE";
+    move = { kind: "close" };
+  } else if (training && training.mode !== "Debate") {
+    const mode = training.mode;
+    const last = turn === cfg.maxTurns - 1;
+    if (mode === "Level Test") {
+      const questions = [
+        "What happened next, and how did you respond?",
+        "What is your position on the statement shown above?",
+        "What example might challenge your position?",
+        "In a ninety-second talk, how would you persuade a new audience to act on this issue?",
+        "What would you say to someone who cannot afford that change?",
+      ];
+      move = { kind: "follow_up", prompt: questions[turn - 1] ?? "How would you sum up your recommendation?" };
+    } else if (mode !== "Speech" && (clarification || obs.engagement === "stuck")) {
+      move = { kind: "simplify", pending: L.pending ?? L.topic };
+    } else {
+      const guided = training.difficulty === "Guided";
+      const challenge = training.difficulty === "Challenge";
+      const questions =
+        mode === "Speech"
+          ? [
+              obs.engagement === "stuck" || clarification
+                ? "What one message should the audience remember?"
+                : guided
+                  ? "Can you give one example?"
+                  : challenge
+                    ? "Which assumption could undermine your recommendation?"
+                    : "Which detail best supports your main message?",
+              obs.engagement === "stuck" || clarification
+                ? "What one action would you ask the audience to take?"
+                : "What should the audience do next?",
+            ]
+          : mode === "Simulation"
+            ? [
+                guided
+                  ? "What can we do first?"
+                  : challenge
+                    ? "Which trade-off would you ask me to consider?"
+                    : "What would you need to know before recommending an option?",
+                "What would that involve for me?",
+                "What alternative can you offer?",
+                "How would we handle a delay?",
+                "Which part could we try first?",
+                "Who would be responsible for that?",
+                "How would we know it was working?",
+                "What if I need to change the plan?",
+                "Which part takes the most time?",
+                "What would you need from me?",
+                "Who else needs to be involved?",
+                "How soon could you update me?",
+                "What might we have overlooked?",
+                "How would you explain our options to someone else?",
+                "What should we agree on today?",
+              ]
+            : [
+                guided ? "What happened first?" : challenge ? "What did you expect to happen instead?" : "What led you to that?",
+                "How did that affect you?",
+                "What happened next?",
+                "What surprised you about that?",
+                "Who saw it differently?",
+                "What did they say?",
+                "How did you react then?",
+                "Which part was hardest to explain?",
+                "What would a friend have noticed?",
+                "How has your view changed since then?",
+                "When have you felt something similar?",
+                "What made that time different?",
+                "Which detail do you still remember?",
+                "What would you ask someone in the same situation?",
+                "How would you handle it now?",
+              ];
+      move = followUp(L, questions, last, evidence);
+    }
+  } else if (clarification && turn !== cfg.maxTurns - 1) {
+    move = { kind: "simplify", pending: L.pending ?? L.topic };
+  } else {
+    move = decide(L, obs, cfg);
+    if (move.kind === "request_synthesis" && !move.final && turn === cfg.maxTurns - 2) {
+      L.state = "STRESS_TEST";
+      move = { kind: "stress_counterexample", attempt: ++L.counters.stress, boundary: true };
+    }
+    if (L.thesisHistory.at(-1)?.from === "motion" && (move.kind === "drill_assumption" || move.kind === "stress_counterexample")) {
+      move = { ...move, neutral: true };
+    }
+  }
   L.lastMove = move;
   return { ledger: L, move };
 }
@@ -77,6 +232,7 @@ export function step(prev: Ledger, obs: Observation, cfg: HarnessConfig): { ledg
 /** Record which question is on the table once the examiner's line is final. */
 export function commitUtterance(prev: Ledger, move: Move, text: string): Ledger {
   const L = structuredClone(prev);
+  if (L.training?.mode === "Simulation" && move.kind === "follow_up") remember(L, "examiner", text);
   if (move.kind === "close") {
     L.pending = null;
     L.asked = null;
@@ -128,6 +284,8 @@ function absorb(L: Ledger, obs: Observation): void {
   c.deflectStreak = kind === "asked_back" ? c.deflectStreak + 1 : 0;
   c.evasionStreak = kind === "evaded" ? c.evasionStreak + 1 : 0;
   c.repeatStreak = kind === "repeated" ? c.repeatStreak + 1 : 0;
+  // A story, a role-play question or a speech opening is not a debate position.
+  if (L.training && L.training.mode !== "Debate") return;
 
   // A contradiction is worth keeping even from a turn that dodged the question.
   if (obs.contradiction) {

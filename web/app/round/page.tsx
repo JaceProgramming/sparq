@@ -7,10 +7,14 @@ import { LiveView } from "../../components/live-view.tsx";
 import { Row } from "../../components/parts.tsx";
 import { DEV_TOOLS } from "../../lib/build.ts";
 import { thisServersExaminer } from "../../lib/examiner.ts";
-import type { InputMode, RoundEvent } from "../../lib/round-machine.ts";
+import { opensReview, type InputMode, type RoundEvent } from "../../lib/round-machine.ts";
 import { addRound, clearLeft } from "../../lib/rounds.ts";
 import { DevPanel } from "./dev-panel.tsx";
-import { Setup } from "./setup.tsx";
+import { isClarification } from "../../../src/harness/engine.ts";
+import { RecordingPanel } from "../../components/practice-rehearsal.tsx";
+import { clockText } from "../../lib/voice-standin.ts";
+import { Setup, type Options } from "./setup.tsx";
+import { useDictation } from "./use-dictation.ts";
 import { useRound } from "./use-round.ts";
 import { type VoiceDriver, useVoice } from "./voice.ts";
 import { useVoiceStandIn } from "./voice-standin.ts";
@@ -22,9 +26,29 @@ const HEARS = EXAMINER === "live";
 
 export default function RoundPage() {
   const router = useRouter();
+  const [options, setOptions] = useState<Options>();
+  const [seconds, setSeconds] = useState(0);
+  const temporary = useRef(false);
   const settings = useSettings();
   const driver = useRef<VoiceDriver | null>(null);
-  const { view, facts, dispatch, start, record, phase, unsent, unseen, processing, timings, voiceTimings, noteVoiceTiming, plan, log, silenceMs } = useRound(driver);
+  const {
+    view,
+    facts,
+    dispatch,
+    start,
+    record,
+    phase,
+    unsent,
+    unseen,
+    processing,
+    timings,
+    voiceTimings,
+    noteVoiceTiming,
+    plan,
+    log,
+    switchedInput,
+    silenceMs,
+  } = useRound(driver);
   const [answer, setAnswer] = useState("");
   const saved = useRef(false);
   // The id the round was kept under when the page was being closed. If the page comes back, the round goes on
@@ -38,20 +62,27 @@ export default function RoundPage() {
   /** Words the learner sent, or pressed Done on, that the examiner did not take. They are kept beside the record, as not read. */
   const notTaken = useCallback((): string | null => unsent() ?? voiceWords.current.pending(), [unsent]);
 
+  const direct = opensReview(view);
+  useEffect(() => {
+    if (direct) dispatch({ type: "tap_open_report" });
+  }, [direct, dispatch]);
+
   // The round is over: keep its record in this browser and show the report.
   useEffect(() => {
     if (view.phase !== "report" || saved.current) return;
     const finished = record();
     if (!finished) return;
     saved.current = true;
-    router.replace(`/report?id=${addRound(finished, { unsent: unsent() ?? endedWith.current, unseen: unseen(), voiceTimings: voiceTimings(), replace: keptAs.current })}`);
+    router.replace(
+      `/report?id=${addRound(finished, { temporary: temporary.current, unsent: unsent() ?? endedWith.current, unseen: unseen(), voiceTimings: voiceTimings(), replace: keptAs.current })}`,
+    );
   }, [view.phase, record, unsent, unseen, voiceTimings, router]);
 
   // The learner went to another screen while the round was going on. A round cannot be picked up again
   // (docs/UX_GUIDE.md, section 7.3), so it stops here and its record is kept, as it is when they end it themselves.
   useEffect(
     () => () => {
-      if (saved.current || phase() === "idle") return;
+      if (temporary.current || saved.current || phase() === "idle") return;
       const stopped = record();
       if (!stopped) return;
       saved.current = true;
@@ -64,14 +95,23 @@ export default function RoundPage() {
   // here. The browser may bring the page back as it was; the round then goes on.
   useEffect(() => {
     const keep = () => {
-      if (saved.current || phase() === "idle") return;
+      if (temporary.current || saved.current || phase() === "idle") return;
       const stopped = record();
-      if (stopped) keptAs.current = addRound(stopped, { unsent: notTaken(), unseen: unseen(), voiceTimings: voiceTimings(), left: true, replace: keptAs.current });
+      if (stopped)
+        keptAs.current = addRound(stopped, {
+          unsent: notTaken(),
+          unseen: unseen(),
+          voiceTimings: voiceTimings(),
+          left: true,
+          replace: keptAs.current,
+        });
     };
     // A phone drops a tab in the background without a word, so the record is also kept when the tab is hidden.
     const hidden = () => {
-      if (document.visibilityState === "hidden") keep();
-      else back();
+      if (document.visibilityState === "hidden") {
+        dispatch({ type: "background" });
+        keep();
+      } else back();
     };
     // The page is in front again with its round still going on: it was not left, and nothing says it was.
     const back = () => {
@@ -87,14 +127,29 @@ export default function RoundPage() {
     };
   }, [phase, record, notTaken, unseen, voiceTimings]);
 
-  const begin = (motion: string, turns: number, input: InputMode) => {
+  const begin = (motion: string, turns: number, input: InputMode, setup: Options) => {
+    temporary.current = setup.temporary;
+    setOptions(setup);
     // A new round is under way: the one that was walked away from is in History and is no longer pointed to.
     clearLeft();
-    start(motion, turns, input, EXAMINER === "live", settings.silenceMs);
+    start(motion, turns, input, EXAMINER === "live", settings.silenceMs, setup.training);
   };
 
   const send = (event: RoundEvent) => {
     const before = view.phase;
+    const words = answer.trim() || voiceWords.current.draft().trim();
+    if (event.type === "tap_end" && words && !voiceWords.current.pending() && !window.confirm("End round and discard the unsent draft?")) return;
+    if (
+      event.type === "tap_stuck" &&
+      (words || before === "learner_speaking") &&
+      !window.confirm("Skip this turn and discard your unfinished answer?")
+    )
+      return;
+    if (event.type === "tap_done" && view.manualOnly && isClarification(event.text.trim())) {
+      setAnswer("");
+      dispatch({ type: "repeat_task" });
+      return;
+    }
     // Done was pressed and the last words were still being written down: they go with the record, as not read.
     if (event.type === "tap_end") endedWith.current = voiceWords.current.pending();
     // What was heard of the turn goes into the field, to be sent as it is or changed (docs/UX_GUIDE.md, section 5.5).
@@ -103,14 +158,69 @@ export default function RoundPage() {
       if (words !== "") setAnswer(words);
     }
     dispatch(event);
-    // The words went out with the turn, so the field starts the next one empty. Stuck sends an empty turn:
-    // what was typed has gone nowhere, so it stays in the field (docs/UX_GUIDE.md, section 15).
-    const sent = event.type === "tap_done" && event.text.trim() !== "" && (before === "listening" || before === "learner_speaking");
-    if (sent) setAnswer("");
+    // An accepted skip discards only this draft. Repeating or pausing never empties the field.
+    if (
+      (before === "listening" || before === "learner_speaking") &&
+      (event.type === "tap_stuck" || (event.type === "tap_done" && event.text.trim() !== ""))
+    )
+      setAnswer("");
   };
 
+  const mode = options?.training.mode;
+  const timed = (mode === "Speech" && facts?.turn === 1) || (mode === "Level Test" && facts?.turn === 5);
+  const listening = view.phase === "listening" || view.phase === "learner_speaking";
+  const [rehearsing, setRehearsing] = useState(false);
+  const rehearsal = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const panel = rehearsal.current?.querySelector("details");
+    const sync = () => setRehearsing(panel?.open ?? false);
+    sync();
+    panel?.addEventListener("toggle", sync);
+    return () => panel?.removeEventListener("toggle", sync);
+  }, [listening, view.input, view.lineNo]);
+  const dictation = useDictation(EXAMINER === "stand-in" && listening && view.input === "text" && !rehearsing, answer, setAnswer);
+  useEffect(() => setSeconds(0), [view.lineNo]);
+  useEffect(() => {
+    if (!listening || (!timed && mode !== "Level Test")) return;
+    const timer = setInterval(() => setSeconds((n) => n + 1), 1000);
+    return () => clearInterval(timer);
+  }, [listening, timed, mode]);
+  useEffect(() => {
+    if (!facts || view.phase === "closing" || view.phase === "report" || view.phase === "error") return;
+    const leave = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    const click = (event: MouseEvent) => {
+      if (
+        event.target instanceof Element &&
+        event.target.closest("a[href]") &&
+        !window.confirm("Leave this round? Unsent words will be discarded.")
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    window.addEventListener("beforeunload", leave);
+    document.addEventListener("click", click, true);
+    return () => {
+      window.removeEventListener("beforeunload", leave);
+      document.removeEventListener("click", click, true);
+    };
+  }, [!!facts, view.phase]);
+
   // The live server: the microphone, the live transcription and the examiner's voice.
-  const heard = useVoice({ on: HEARS, view, dispatch: send, phaseNow: phase, silenceMs, voice: settings.voice, driverRef: driver, noteVoiceTiming });
+  const heard = useVoice({
+    on: HEARS,
+    view,
+    dispatch: send,
+    phaseNow: phase,
+    silenceMs,
+    auto: options?.auto,
+    voice: settings.voice,
+    driverRef: driver,
+    noteVoiceTiming,
+  });
   const { pending, draft } = heard;
   useEffect(() => {
     voiceWords.current = { pending, draft };
@@ -130,23 +240,114 @@ export default function RoundPage() {
       />
     );
   }
-  if (view.phase === "report") return <Row>{null}</Row>;
+  if (direct || view.phase === "report") return <Row>{null}</Row>;
+
+  // Tell the learner when a diagnostic has become practice, while the triggering action is still in view.
+  const diagnostic = mode === "Level Test";
+  const practiceReason =
+    diagnostic && EXAMINER === "live"
+      ? switchedInput
+        ? "Input changed."
+        : view.held === "" || log.some((row) => row.silent)
+          ? "A task was skipped."
+          : view.heldSignals.transcriptUncertain || log.some((row) => row.signals.transcriptUncertain)
+            ? "A transcript was incomplete."
+            : view.assisted || log.some((row) => row.signals.assisted)
+              ? "Help was used."
+              : log.some((row) => row.turn > 0 && row.observerFailed)
+                ? "A reply could not be assessed."
+                : ""
+      : "";
 
   return (
     <>
-      <LiveView view={view} facts={facts} answer={answer} onAnswer={setAnswer} dispatch={send} voice={voice} examiner={EXAMINER} processing={processing} />
+      <div className="active-round">
+        <Row>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="label">
+              {mode} · {options?.training.difficulty}
+              {EXAMINER === "stand-in" ? " · Demo" : ""}
+            </p>
+            {timed || mode === "Level Test" ? (
+              <p className="clock">
+                {clockText(seconds * 1000)} /{" "}
+                {clockText((timed ? options!.training.minutes * 60 : facts.turn < 3 ? 60 : facts.turn < 5 ? 90 : 60) * 1000)}
+              </p>
+            ) : null}
+          </div>
+          {mode === "Level Test" && view.phase !== "closing" ? (
+            <p className="taken">
+              Task {facts.turn} ·{" "}
+              {
+                ["Describe a change", "Tell the outcome", "State a position", "Test your reasoning", "Give a short talk", "Answer the audience"][
+                  facts.turn - 1
+                ]
+              }
+            </p>
+          ) : null}
+          {options?.training.audience ? (
+            <p className="taken">
+              {mode === "Speech" ? "Audience" : "Counterpart"} · {options.training.audience}
+            </p>
+          ) : null}
+          {options?.training.focus ? <p className="taken">{options.training.focus}</p> : null}
+          {timed ? <p className="taken">Speak until you finish. The timer is a guide.</p> : null}
+          {diagnostic && EXAMINER === "live" ? (
+            <p className="taken" role="status">
+              {practiceReason
+                ? `Practice only · ${practiceReason} You can finish and review your answers.`
+                : "Repeating, taking thinking time or skipping a task makes this practice only."}
+            </p>
+          ) : null}
+        </Row>
+        <LiveView
+          view={view}
+          facts={facts}
+          answer={answer}
+          onAnswer={setAnswer}
+          dispatch={send}
+          voice={voice}
+          dictation={dictation}
+          examiner={EXAMINER}
+          processing={processing}
+        />
+        {view.phase !== "closing" && view.phase !== "error" ? (
+          <Row>
+            {log.length > 1 ? (
+              <details className="picker">
+                <summary>Previous exchange</summary>
+                <p className="taken">{log.at(-2)?.final}</p>
+                <p className="record">{log.at(-1)?.userText}</p>
+              </details>
+            ) : null}
+            {view.input === "text" && listening && (mode !== "Level Test" || EXAMINER === "stand-in") ? (
+              <div inert={dictation?.busy} ref={rehearsal}>
+                <RecordingPanel
+                  key={view.lineNo}
+                  title="Practise aloud locally"
+                  note="Play back your recording here. Type your answer or use offline keyboard dictation if available. Closing this panel or submitting discards audio."
+                  limitMs={timed ? options!.training.minutes * 60000 : 60000}
+                />
+              </div>
+            ) : null}
+          </Row>
+        ) : null}
+      </div>
       {DEV_TOOLS ? (
         <Row ruled>
-          <DevPanel
-            plan={EXAMINER === "stand-in" ? plan : null}
-            log={log}
-            view={view}
-            dispatch={send}
-            heard={answer}
-            silenceMs={silenceMs}
-            standIn={!HEARS}
-            timings={timings}
-          />
+          <details className="picker">
+            <summary>Development tools</summary>
+            <DevPanel
+              plan={EXAMINER === "stand-in" ? plan : null}
+              log={log}
+              view={view}
+              dispatch={send}
+              heard={answer}
+              silenceMs={silenceMs}
+              standIn={!HEARS}
+              timings={timings}
+            />
+          </details>
         </Row>
       ) : null}
     </>

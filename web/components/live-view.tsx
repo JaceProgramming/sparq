@@ -4,11 +4,13 @@ import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState 
 import { SLOW_AFTER_MS } from "../lib/build.ts";
 import { LINK_LOST, LINK_NOT_BACK, MIC_STILL_UNAVAILABLE, MIC_UNAVAILABLE, examinerNote, turnOf } from "../lib/copy.ts";
 import type { Examiner } from "../lib/examiner.ts";
+import { MAX_DRAFT } from "../lib/local-dictation.ts";
 import { easeLevel } from "../lib/orb.ts";
 import { type RoundEvent, type RoundView, SILENT_TURNS_BEFORE_PAUSE, transition } from "../lib/round-machine.ts";
 import type { TranscriptionStatus, VoiceProcessingStage } from "../lib/voice-diagnostics.ts";
 import { Orb } from "./orb.tsx";
 import { Mark, Notice, Row } from "./parts.tsx";
+import "../app/round/live.css";
 
 /**
  * The live round, drawn from the round machine's view and a few facts from the
@@ -30,6 +32,8 @@ export interface LiveFacts {
 
 /** What a voice transport reports. Absent in a text round. */
 export interface VoiceFacts {
+  /** An explicit field lets a touch keyboard supply the demo's simulated speech. */
+  standIn?: boolean;
   micOn: boolean;
   /** The count beside the status line, as text: time since the question, then time spoken. */
   clock: string;
@@ -119,6 +123,7 @@ export function LiveView({
   onAnswer,
   dispatch,
   voice,
+  dictation,
   processing,
   examiner,
   played = true,
@@ -129,6 +134,7 @@ export function LiveView({
   onAnswer: (text: string) => void;
   dispatch: (event: RoundEvent) => void;
   voice?: VoiceFacts;
+  dictation?: { busy: boolean; label: string; status: string; toggle: () => void } | null;
   processing?: VoiceProcessingStage | null;
   /** Which examiner the round has, said under the controls. Null where a state is drawn to be looked at. */
   examiner: Examiner | null;
@@ -138,7 +144,7 @@ export function LiveView({
   const { phase } = view;
   const field = useRef<HTMLTextAreaElement>(null);
   const fieldId = useId();
-  const stuckHelpId = useId();
+  const hintId = useId();
   // The one control that answers the state the round has just come to.
   const next = useRef<HTMLButtonElement>(null);
   const doneControl = useRef<HTMLButtonElement>(null);
@@ -166,6 +172,7 @@ export function LiveView({
   const [announced, setAnnounced] = useState("");
 
   const text = view.input === "text";
+  const typed = text || voice?.standIn === true;
   // From Done until the turn is sent, the screen waits as it does for the examiner: the turn is over for the learner.
   const finishing = !text && voice?.finishing === true;
   const learnersTurn = (phase === "listening" || phase === "learner_speaking") && !finishing;
@@ -190,7 +197,7 @@ export function LiveView({
   const micOn = voice?.micOn === true && learnersTurn;
   const voiceInput = voice?.transcription !== undefined;
   // The machine is asked, so a button is never drawn that it would not act on.
-  const canPause = !paused && transition(view, { type: "tap_pause" }).view.phase === "paused";
+  const canPause = !paused && !finishing && transition(view, { type: "tap_pause" }).view.phase === "paused";
   const { line, lineNo } = view;
   // The lost connection could not be made again, and the transport has stopped trying until the learner asks.
   const notBack = phase === "reconnecting" && voice?.gaveUp === true;
@@ -206,8 +213,8 @@ export function LiveView({
 
   // A new question, and the learner's turn: the answer field is where typing should land.
   useEffect(() => {
-    if (played && text && phase === "listening") field.current?.focus();
-  }, [played, text, phase, lineNo]);
+    if (played && typed && learnersTurn && (text || micOn)) field.current?.focus();
+  }, [played, typed, text, learnersTurn, micOn, lineNo, view.repeats]);
 
   // The answer field has gone or cannot be used, so focus moves to what there is to do next and is not left on nothing.
   useEffect(() => {
@@ -222,7 +229,7 @@ export function LiveView({
     setAnnounced("");
     const timer = setTimeout(() => setAnnounced(line ?? ""), 50);
     return () => clearTimeout(timer);
-  }, [played, lineNo, line]);
+  }, [played, lineNo, line, view.repeats]);
 
   // Browsers without field-sizing grow the field here instead.
   useEffect(() => {
@@ -233,12 +240,18 @@ export function LiveView({
   }, [shown]);
 
   // In a voice round with a transport, Done goes through it: it waits for the last words before the turn is sent.
-  const done = !text && voice?.onDone ? voice.onDone : () => dispatch({ type: "tap_done", text: answer });
+  const dictating = dictation?.busy === true;
+  const canSubmit = learnersTurn && !dictating && (!typed || answer.trim().length > 0);
+  const done = () => {
+    if (!canSubmit) return;
+    if (!text && voice?.onDone) voice.onDone();
+    else dispatch({ type: "tap_done", text: answer });
+  };
   const onKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     // Enter ends the turn and Shift+Enter breaks the line. Enter that only confirms an input method's word is left alone.
-    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
     event.preventDefault();
-    done();
+    if (!event.repeat) done();
   };
 
   const toText = (quiet: boolean) => (
@@ -356,28 +369,29 @@ export function LiveView({
   // In a voice round a control that cannot be used now (from Done until the turn is sent, while the examiner speaks)
   // is marked unavailable and keeps focus, so a learner on the keyboard keeps their place and finds Done again on the
   // next turn. Disabling it would drop focus to the top of the page. In text the answer field takes focus instead.
-  const unavailable = (off: boolean) => (text ? { disabled: off } : { "aria-disabled": off });
-  const stuck = (
-    <button
-      className="btn"
-      type="button"
-      aria-describedby={stuckHelpId}
-      {...unavailable(!learnersTurn)}
-      onClick={() => learnersTurn && dispatch({ type: "tap_stuck" })}
-    >
-      Stuck
-    </button>
-  );
-  const doneButton = (
-    <button ref={doneControl} className="btn btn--primary" type="button" {...unavailable(!learnersTurn)} onClick={() => learnersTurn && done()}>
-      Done
-    </button>
+  const unavailable = (off: boolean) => (typed ? { disabled: off } : { "aria-disabled": off });
+  const replyActions = (
+    <div className="reply-actions">
+      {!text && phase === "examiner_speaking" ? (
+        <button className="btn" type="button" onClick={() => dispatch({ type: "barge_in" })}>
+          Take the floor
+        </button>
+      ) : (
+        <button className="btn" type="button" {...unavailable(!learnersTurn || dictating)} onClick={() => learnersTurn && dispatch({ type: "replay" })}>
+          Ask again
+        </button>
+      )}
+      <button ref={doneControl} className="btn btn--primary" type="button" {...unavailable(!canSubmit)} onClick={done}>
+        Done
+      </button>
+    </div>
   );
   const micButton = (
     <button
       className={micOn ? "mic" : "mic mic--off"}
       type="button"
-      aria-label={micOn ? "Microphone, on" : "Microphone, off"}
+      aria-label="Microphone"
+      aria-pressed={micOn}
       {...unavailable(!learnersTurn)}
       onClick={() => learnersTurn && voice?.onMic()}
     >
@@ -389,7 +403,7 @@ export function LiveView({
     <>
       <Row>
         <h1 className="sr-only">Round</h1>
-        <p className="motion">{facts.motion}</p>
+        {line?.includes(facts.motion) ? null : <p className="motion">{facts.motion}</p>}
         <p className="turn">{turnOf(facts.turn, facts.maxTurns)}</p>
         <div className="ticks" aria-hidden="true">
           {Array.from({ length: facts.maxTurns }, (_, index) => (
@@ -430,6 +444,11 @@ export function LiveView({
       ) : line !== null && (!waiting || !text) ? (
         <Row turn={phase === "closing" ? null : facts.turn} mark={<Mark speaker="examiner" />}>
           <p className="question">{line}</p>
+          {learnersTurn && view.repeats > 0 ? (
+            <p className="taken" role="status">
+              {typed && answer.trim() ? "Same question. Your draft is kept." : "Same question. No turn used."}
+            </p>
+          ) : null}
           {text && phase === "closing" ? <p className="status pt-4">Round over</p> : null}
         </Row>
       ) : null}
@@ -460,27 +479,49 @@ export function LiveView({
       ) : null}
 
       {learnerRow ? (
-        <Row live={!text && !voiceInput} mark={theirs ? <Mark speaker="learner" live={!voiceInput && micOn} /> : undefined}>
-          {text && learnersTurn ? <p className="status">Your turn</p> : null}
+        <Row id={voiceInput ? "voice-controls" : undefined} live={!text && !voiceInput} mark={theirs ? <Mark speaker="learner" live={!voiceInput && micOn} /> : undefined}>
           {text && paused ? <p className="status">Paused</p> : null}
 
-          {text ? (
-            <div className={learnersTurn || paused ? "pt-4" : undefined}>
-              <label className="label block" htmlFor={fieldId}>
-                Your answer
-              </label>
-              <textarea className="field" id={fieldId} ref={field} rows={3} value={shown} readOnly={!learnersTurn} onChange={(event) => onAnswer(event.target.value)} onKeyDown={onKey} />
-              <div className="flex flex-wrap justify-between gap-3 pt-4">
-                {paused ? (
-                  resume
-                ) : (
-                  <>
-                    {stuck}
-                    {doneButton}
-                  </>
-                )}
+          {typed ? (
+            <>
+              <div className="reply-heading">
+                <label className="label" htmlFor={fieldId}>{text ? "Your answer" : "Type to simulate speech"}</label>
+                {dictation ? (
+                  <button className="btn btn--quiet" type="button" onClick={dictation.toggle}>
+                    {dictation.label}
+                  </button>
+                ) : null}
+                {!text && voice ? (
+                  <div className="flex items-center gap-2">
+                    {learnersTurn ? <span className="clock" aria-hidden="true">{voice.clock}</span> : null}
+                    {micButton}
+                  </div>
+                ) : null}
               </div>
-            </div>
+              <textarea
+                className="field reply-draft"
+                id={fieldId}
+                aria-describedby={learnersTurn ? hintId : undefined}
+                enterKeyHint="send"
+                maxLength={MAX_DRAFT}
+                ref={field}
+                rows={text ? 3 : 2}
+                value={shown}
+                readOnly={!learnersTurn || dictating || (!text && !micOn)}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  onAnswer(value);
+                  if (!text && phase === "listening" && value.trim()) dispatch({ type: "speech_start" });
+                }}
+                onKeyDown={onKey}
+              />
+              {learnersTurn ? (
+                <p className="taken" id={hintId} role={dictation ? "status" : undefined}>
+                  {dictation?.status || (text || micOn ? "Enter to send · Shift + Enter for a new line" : "Switch the microphone on to type.")}
+                </p>
+              ) : null}
+              {pausedBySilence ? null : paused ? resume : replyActions}
+            </>
           ) : (
             <>
               {phase === "turn_failed" && heldWords !== null ? (
@@ -508,25 +549,16 @@ export function LiveView({
                       </p>
                     </div>
                   </div>
-                  <div className="flex flex-wrap justify-between gap-3 pt-4">
-                    {stuck}
-                    {doneButton}
-                  </div>
+                  {replyActions}
                 </>
               ) : (
                 <div className="flex flex-wrap items-center gap-4 pt-4">
-                  {stuck}
                   {micButton}
-                  {doneButton}
                   {learnersTurn && voice ? <span className="clock" aria-hidden="true">{voice.clock}</span> : null}
+                  {replyActions}
                 </div>
               )}
             </>
-          )}
-          {paused ? null : (
-            <p className="taken pt-2" id={stuckHelpId}>
-              Use Stuck if you need help answering. It ends your turn without sending an answer.
-            </p>
           )}
         </Row>
       ) : null}
@@ -540,19 +572,23 @@ export function LiveView({
 
       {ended ? null : (
         <Row ruled>
-          <div className="flex flex-wrap justify-between gap-3">
+          <div className="round-tools">
             {canPause ? (
               <button className="btn btn--quiet" type="button" onClick={() => dispatch({ type: "tap_pause" })}>
-                Pause
+                {learnersTurn ? "Thinking time" : "Pause"}
               </button>
-            ) : (
-              <span />
-            )}
-            <button className="btn btn--quiet" type="button" onClick={() => dispatch({ type: "tap_end" })}>
+            ) : null}
+            {learnersTurn && !dictating ? (
+              <button className="btn btn--quiet" type="button" onClick={() => dispatch({ type: "tap_stuck" })}>
+                Skip turn
+              </button>
+            ) : null}
+            {!text && (learnersTurn || phase === "connecting" || (paused && !pausedBySilence)) ? toText(true) : null}
+            <button className="btn btn--quiet end-round" type="button" onClick={() => dispatch({ type: "tap_end" })}>
               End round
             </button>
           </div>
-          {examiner ? <p className="lede">{examinerNote(examiner)}</p> : null}
+          {examiner ? <p className="taken">{examinerNote(examiner)}</p> : null}
         </Row>
       )}
     </>

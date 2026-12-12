@@ -121,7 +121,7 @@ export interface Hearing {
    * word, how long it had been spoken, and how far its clock had gone. Null in
    * a turn heard from its start.
    */
-  earlier: { silenceMs: number; speechMs: number; clockMs: number } | null;
+  earlier: { silenceMs: number; speechMs: number; clockMs: number; uncertain: boolean } | null;
 }
 
 export function startHearing(): Hearing {
@@ -140,6 +140,15 @@ export function pressedDone(hearing: Hearing, at: number): Hearing {
  */
 function lastSpokeAt(hearing: Hearing, stoppedAt: number): number {
   return Math.min(stoppedAt, Math.max(hearing.spokeAt ?? 0, hearing.lastAt ?? 0));
+}
+
+/** A new connection cannot confirm a guess carried from the old connection. */
+function unfinished(hearing: Hearing): boolean {
+  return (
+    hearing.earlier?.uncertain === true ||
+    hearing.interim !== "" ||
+    (hearing.speakingSince !== null && (hearing.endedAt === null || hearing.endedAt < hearing.speakingSince))
+  );
 }
 
 /**
@@ -169,6 +178,7 @@ export function heardAgain(hearing: Hearing, stoppedAt: number): Hearing {
       silenceMs: hearing.earlier?.silenceMs ?? Math.min(hearing.spokeAt, hearing.answeredAt ?? Infinity),
       speechMs: (hearing.earlier?.speechMs ?? 0) + Math.max(0, lastSpokeAt(hearing, stoppedAt) - hearing.spokeAt),
       clockMs: turnClock(hearing, stoppedAt),
+      uncertain: unfinished(hearing) && words !== "",
     },
   };
 }
@@ -339,7 +349,9 @@ export function turnSignals(hearing: Hearing, doneAt: number): Signals {
   if (hearing.spokeAt === null) return {};
   const silenceMs = Math.round(hearing.earlier?.silenceMs ?? Math.min(hearing.spokeAt, hearing.answeredAt ?? Infinity));
   const speechMs = Math.round((hearing.earlier?.speechMs ?? 0) + Math.max(0, lastSpokeAt(hearing, doneAt) - hearing.spokeAt));
-  return speechMs > 0 ? { silenceMs, speechMs } : { silenceMs };
+  const signals: Signals = speechMs > 0 ? { silenceMs, speechMs } : { silenceMs };
+  if (unfinished(hearing) && heardWords(hearing) !== "") signals.transcriptUncertain = true;
+  return signals;
 }
 
 /**
