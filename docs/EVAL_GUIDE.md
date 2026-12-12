@@ -230,3 +230,17 @@ node eval/summarize.ts .claude/hillclimb/socratic v1
   세므로, 긴 연속을 대본에 넣게 되면 목표의 계산(`eval/summarize.ts`)도 함께 고쳐야 한다.
 - **실제 사람.** 가상 학습자는 대본을 연기하는 모델이다. 사람이 실제로 어떻게 피하고 막히는지는
   실제 세션 기록으로만 알 수 있다(`.claude/skills/review-session/SKILL.md`).
+
+## 11. 라운드 종료 후 피드백 근거 검사 (무료)
+
+`node --import ./scripts/offline.mjs --test test/feedback-grounding.test.ts`로 실행한다.
+`npm test`와 `npm run check`에도 포함된다. 케이스별 기대 동작과 금지 출력은 [HANDOFF.md](HANDOFF.md)에 있다.
+
+`test/feedback-fixtures.ts`에 합성한 영어 발화와 관측 응답을 두고, 기대 단계와 인용은
+`test/feedback-grounding.test.ts`에 따로 쓴다. 고정 응답으로 `SparSession`을 실행하고 메모리에 저장한
+기록을 다시 열어 `buildReport`와 `coach`를 호출한다. 항목별 근거와 연습 원문, 교정의 원문은 해당 턴의
+학습자 전사에서 찾는다. 수정문은 별도 제안으로 남아야 한다. 토론의 항목별 단계와 수준 점검의 답변 구성
+단계는 각각 [UX 가이드](UX_GUIDE.md)의 7.2절과 16절에 따라 검증한다.
+
+이 검사는 고정 관측이 주어졌을 때의 처리만 확인한다. 모델이 근거를 알아보는지, 전사에서 부정어가 빠졌는지,
+교정이 의미를 보존하는지는 미측정이다. 기존 시험관 평가의 대본과 채점, 호출 수는 바뀌지 않는다.
