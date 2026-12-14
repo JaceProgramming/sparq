@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "license": "MIT",
   "description": "Sparq screens. The harness in ../src/harness runs in the browser; no model is called.",
   "scripts": {
     "dev": "NEXT_TELEMETRY_DISABLED=1 next dev",

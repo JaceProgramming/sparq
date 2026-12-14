@@ -100,6 +100,7 @@ Bash로는 파일을 쓸 수 있으므로, 고치지 않는다는 것은 에이�
 | [HARNESS_SPEC.md](HARNESS_SPEC.md) | 코드의 상태, 수, 턴 종류, 위반 코드, 수리 종류, 관측 필드가 모두 적혀 있다. 고정 문장이 `fallbackLine`의 것과 같다. 기본값 표가 `defaultConfig()`와 같다 |
 | [COPY_GUIDE.md](COPY_GUIDE.md) | 모든 수와 턴 종류에 라벨이 있다. reducer가 남기는 약점 문구가 적혀 있다 |
 | [EVAL_GUIDE.md](EVAL_GUIDE.md) | 행동, 페르소나, 모션, 지표가 모두 적혀 있다. 페르소나 표의 대본이 코드의 대본과 같다 |
+| `README.md`의 번역본(`docs/readme/`) | 문서와 같은 검사를 받는다. `sh` 블록의 명령과 싣는 그림이 `README.md`와 같다. `README.md`가 번역본마다 링크를 건다. 주석과 본문의 뜻이 같은지는 보지 못한다 |
 | `AGENTS.md`, `CLAUDE.md` | `CLAUDE.md`가 `AGENTS.md`를 불러온다. 둘 다 200줄 이하 |
 | 규칙 | frontmatter에 `paths`만 있고, 각 경로에 맞는 파일이 있다 |
 | 스킬 | `name`이 디렉터리 이름과 같다. 설명이 있고 1,536자 이하다. `disable-model-invocation`은 `paid-run`에만 있다 |
@@ -340,6 +341,7 @@ code.claude.com/docs의 hooks, permissions, permission-modes, settings, skills, 
 | 새 무료 명령 | `package.json`(node로 도는 검사면 오프라인 가드와 함께), `.claude/settings.json`의 `allow`, `AGENTS.md`의 명령 |
 | 저장소 맨 위의 새 디렉터리나 파일 | `.claude/hooks/stop-check.mjs`의 `WATCHED`, 또는 `scripts/verify-harness.ts`의 `NOT_WATCHED` |
 | 새 문서 | `docs/README.md`의 지도에 한 줄. 필요하면 `AGENTS.md`의 작업별 참조 |
+| `README.md`의 명령, 그림, 내용 | 같은 변경에서 `docs/readme/`의 번역본 셋. 그림은 `npm run web:dev`의 화면을 `scripts/shoot.mjs`로 찍어 `docs/readme/img/`에 둔다 |
 | 훅의 판단 | `.claude/hooks/decide.mjs`, `scripts/verify-hooks.ts`의 표, 이 문서 4절과 6절 |
 
 지키는 것:

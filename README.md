@@ -1,28 +1,125 @@
 # Sparq
 
-Practise English through conversation, Socratic debate, a timed speech with audience questions,
-role-play or a six-task level check. Choose from 120 topics or enter a statement.
-Run `npm run web:dev` for the free stand-in. Its replies follow word rules.
-You can record and replay locally, type an answer, review wording and practise a second answer.
-Report-only mode skips browser history. Saved transcripts are readable in the browser profile.
+**English** · [한국어](docs/readme/README.ko.md) · [日本語](docs/readme/README.ja.md) · [简体中文](docs/readme/README.zh.md)
 
-Home offers a short round with one click or the answer left to review. A finished
-text round opens its report directly. Save a revision next to the original turn
-and use the same goal on a different topic. History searches topics and replies.
-Progress shows seven days of practice, wording to revisit and eligible live
-comparisons. The level check describes response structure
-using uncalibrated practice bands. Pronunciation and CEFR levels are not graded.
+A Socratic sparring partner for spoken-English argument. You take a position on a
+topic and defend it in English. An examiner asks one question at a time and holds
+you to it: it does not praise, it does not answer for you, and a question you
+dodge comes back. Those rules are enforced by code and measured by an eval. They
+are not requests in a prompt.
 
-This repo holds the text harness (step 1), its eval (step 2), the internal
-guides and development harness that keep both honest, and the screens (step 3)
-in `web/`. The screens run the same session class in the browser, on a
-stand-in examiner by default, so they call no model. On the owner's live
-server the model is the examiner and a round can be spoken: what you say goes
-to live transcription and the examiner's lines are read aloud (step 5). `docs/ROADMAP.md` has the order.
+![A debate round: one question from the examiner, the learner's answer being typed, and the claim as noted](docs/readme/img/round.png)
+
+You can try it without an API key. The default examiner is a stand-in that runs
+in the browser and calls no model. To have a real model as the examiner, you
+bring your own Gemini API key and run it on your own computer.
+
+## Screens
+
+| Home | Round setup |
+|---|---|
+| ![Home: today's topic and the five training modes](docs/readme/img/home.png) | ![Round setup: mode, topic, difficulty, number of turns, text or voice](docs/readme/img/setup.png) |
+
+| Report | Dark theme |
+|---|---|
+| ![Report: one point to practise, the turn it came from, and a draft for a second answer](docs/readme/img/report.png) | ![The round screen in the dark theme](docs/readme/img/round-dark.png) |
+
+<p align="center"><img src="docs/readme/img/round-mobile.png" width="300" alt="The round screen on a phone"></p>
+
+Every picture is the stand-in examiner on `npm run web:dev`, and every line in
+them was written for the picture.
+
+- **Five modes.** Conversation, Debate, Speech with audience questions,
+  Simulation (role-play) and a six-task Level Test.
+- **120 topics** in twelve areas, or a statement of your own.
+- **A report after each round.** It picks one point to practise, shows the turn
+  it came from, and lets you write or record a second answer and compare the two.
+- **History and Progress** stay in your browser. Nothing is uploaded. Settings
+  can export a file and import it on another device.
+- **Voice rounds** with a real model: your speech goes to live transcription and
+  the examiner's lines are read aloud.
+
+The Level Test describes how an answer is built, in practice bands that are not
+calibrated. Pronunciation and CEFR levels are not graded.
+
+## Quick start: free, no key
+
+Requires Node 24 or later. TypeScript runs directly; there is no build step. The
+npm scripts use POSIX shell syntax, so on Windows use WSL.
+
+```sh
+git clone https://github.com/JaceProgramming/sparq.git
+cd sparq
+npm install
+npm run web:dev          # then open http://localhost:3000
+```
+
+This is the stand-in examiner. It reads your turn with simple word rules and
+asks the harness's fixed questions, and the screen says so. It costs nothing and
+sends nothing anywhere. The state machine and the line rules are the real ones.
+
+## With a real model: your own key
+
+The real examiner runs on the Gemini API with your key, on your computer.
+
+1. Create a key at <https://aistudio.google.com/apikey>. Use a project with
+   billing on (see [Your key, your cost, your words](#your-key-your-cost-your-words)).
+2. Put the key in your shell's environment and check it:
+
+```sh
+export GEMINI_API_KEY="your-key"
+npm run doctor           # free: checks the key and that the models are reachable
+```
+
+3. Start a round. Both of these call the API and cost money:
+
+```sh
+npm run web:live         # the screens with the model as examiner, at http://127.0.0.1:3100
+npm run spar -- "Remote work makes teams less creative." --turns 10 --debug
+```
+
+The code never reads the key. The Google SDK finds it in the environment. If
+`GOOGLE_API_KEY` is also set, the SDK uses that one instead of `GEMINI_API_KEY`.
+
+`web:live` adds voice rounds: choose Voice in the round setup, allow the
+microphone, and speak. `spar` is the same examiner in the terminal. In a
+terminal session `/debug` toggles the per-turn trace and `/quit` ends early, and
+each session is saved to `sessions/`, which git ignores.
+
+## Your key, your cost, your words
+
+Read this before you run anything with a key.
+
+- **The key stays on your computer.** It lives in the environment of the server
+  process and is never sent to the browser. For voice, the server makes a
+  short-lived key for each connection: one use, opened within a minute, locked
+  to the transcription model.
+- **Never commit a key.** Do not write it into any file in this repository.
+  `.gitignore` covers the usual secret file names, but the environment variable
+  is the supported way.
+- **`web:live` has no login.** It is safe because it listens on 127.0.0.1 only
+  and refuses requests that come from pages of other sites. Do not start it
+  with another hostname, put it behind a tunnel or a reverse proxy, or deploy
+  it. Anyone who can reach it spends your key.
+- **The request limit is not a spending cap.** The live routes allow 60 calls a
+  minute and 360 an hour. Set a budget and alerts on your Google Cloud project.
+- **Use a billing-enabled project.** On the Gemini API's free tier Google may
+  use what you send to improve its products. On the paid tier it does not. In a
+  live round your turns, and in a voice round your audio, go to Google.
+- **Your rounds are plain text in your browser.** Finished rounds are kept in
+  that browser profile's local storage. Anyone who uses the same profile can
+  read them. Delete a round from its report, or all of them in Settings.
+- **These commands are paid:** `npm run web:live`, `npm run spar`,
+  `npm run voice:sample`, `npm run eval:judge-check`, `npm run eval:pilot` and
+  `npm run eval`. Everything else in `package.json` is free and offline.
+
+The full account is in `docs/SECURITY_PRIVACY.md` (Korean). To report a security
+problem, use the repository's Security tab ("Report a vulnerability") and not a
+public issue.
 
 ## How a turn works
 
-```
+```text
 your turn ──> observer (model)    reports facts: answered? stuck? vague terms? contradiction?
           ──> reducer  (code)     picks the next move from those facts and the claim ledger
           ──> writer   (model)    words that one move as a single question
@@ -36,54 +133,22 @@ probe → assumption drill → stress test → synthesis, with interrupts for do
 asking back, repeating and being stuck). `src/harness/guards.ts` is the output
 check. Both are plain code with unit tests.
 
-## Run it
+## Where it stands
 
-Requires Node 24 or later (TypeScript runs directly; there is no build step).
+- The text harness, the eval and the screens pass their offline checks
+  (`npm run check`).
+- No baseline has been measured with a real model. The eval's numbers, the cost
+  of a round and the latency of a voice round are all unmeasured.
+- The live examiner and the voice layer are built and tested against stand-ins.
+  They have not been through a measured run on the real API.
+
+`docs/ROADMAP.md` has the order of work, in Korean.
+
+## Checks
 
 ```sh
-npm install
 npm run check            # types, tests, guide and hook checks, eval self-test; no network
-npm run doctor           # checks credentials and model access, free
-npm run spar -- "Remote work makes teams less creative." --turns 10 --debug
 ```
-
-`spar` needs a Gemini API key from a project with billing on; `doctor` says
-how to set it. In a
-session, `/debug` toggles the per-turn trace and `/quit` ends early. Each
-session is saved to `sessions/` with the ledger, the transcript and counts of
-your crutch words, hedges and vague words.
-
-## Screens
-
-```sh
-npm run web:dev          # a text round in the browser, from setup to report; no model is called
-npm run web:live         # the model as the examiner, and voice rounds, on 127.0.0.1:3100 only (paid)
-npm run web:build        # the production build; nothing is deployed
-```
-
-On `web:dev` the examiner is a stand-in: it reads your turn with simple word
-rules and asks the harness's fixed questions, and the screen says so. On
-`web:live` each turn goes to Gemini through a local route, and in a voice round
-your audio goes from the browser to Gemini's live transcription with a
-short-lived key, while each examiner line is read aloud by a speech model
-through another local route. The API key stays on the server. A finished round
-is kept in this browser only. The development build adds a turn log, three
-invented sample rounds under History, every state of the live screen on one
-page at `/dev/states`, and on `web:dev` a voice stand-in that takes typed keys
-as speech.
-
-## Public practice build
-
-`npm run build:cloudflare` exports six browser-only pages. The public build
-uses the stand-in and omits model routes, voice credentials, development
-screens and example sessions. Run `npm run deploy:cloudflare` with the intended
-Cloudflare account selected to build and deploy those assets to Workers.
-
-History belongs to this origin and browser profile. Use Settings to export
-and import a local Sparq file when moving between devices or origins. Report-only
-rounds and local recordings are temporary. On supported devices with English
-recognition already installed, optional on-device dictation fills an editable
-draft. It never sends the answer on its own.
 
 ## Eval
 
@@ -126,6 +191,17 @@ minimal thinking; the judge on `gemini-4-hydrogen` with medium thinking. Change 
 model with `--model`, and the rest in `src/harness/config.ts`, `eval/judge.ts`
 and `eval/sim-user.ts`.
 
+## A static build of the free version
+
+```sh
+npm run build:cloudflare   # exports six browser-only pages
+npm run deploy:cloudflare  # builds, then deploys them with wrangler to the Cloudflare account you are logged in to
+```
+
+The static build has the stand-in only. It leaves out the model routes, the
+voice credentials, the development screens and the sample rounds, and the build
+fails if any of them is in the output. It holds no key and needs none.
+
 ## Working on this repo
 
 `AGENTS.md` is the map for anyone, person or coding agent, who changes this
@@ -135,23 +211,34 @@ lists them. `npm run check` is the gate, and it fails when a guide and the code
 disagree.
 
 With Claude Code, `.claude/` adds path-scoped rules, task skills, two read-only
-review agents, and hooks that put paid runs and eval approvals in front of the
-owner. `docs/HARNESS_ENGINEERING.md` says what those hooks do and do not catch.
+review agents, and hooks. The hooks run on your machine when you open this
+repository in Claude Code: they ask you before a paid command runs, and they run
+`npm run check` at the end of a turn. `docs/HARNESS_ENGINEERING.md` says what
+those hooks do and do not catch.
+
+Issues and pull requests are welcome. A change to behavior comes with its test
+and its guide in the same pull request.
 
 ## Layout
 
-```
+```text
 src/harness/     reducer.ts  guards.ts  prompts.ts  engine.ts  observation.ts  llm.ts  brain.ts  stats.ts  config.ts
-src/cli/         spar.ts  doctor.ts
+src/voice/       voice.ts
+src/cli/         spar.ts  doctor.ts  voice-sample.ts
 eval/            cases.ts  sim-user.ts  grade.ts  judge.ts  adapter.ts  mock-brain.ts
                  run-eval.mjs  summarize.ts  selftest.ts  judge-check.ts  build-report-lite.mjs
-test/            reducer, guards, engine and eval tests; structure rules; design-token checks
-scripts/         checks on the guides and the hooks
+web/             the screens: a Next.js app that runs the same session class in the browser
+test/            reducer, guards, engine, eval and screen-logic tests; structure rules; design-token checks
+scripts/         checks on the guides and the hooks; the static build; the screenshot driver
 design-system/   tokens.css and a preview page
-docs/            internal guides
+docs/            internal guides (Korean); docs/readme/ has this page in other languages
 .claude/         rules, skills, review agents, hooks, settings, eval results
 ```
 
-`eval/run-eval.mjs` and `eval/build-report-lite.mjs` are copies of the runner
-scaffold and report builder from Anthropic's `claude-api` skill; only the four
-hooks at the top of the runner are ours.
+## License
+
+MIT. See [LICENSE](LICENSE).
+
+`eval/run-eval.mjs` and `eval/build-report-lite.mjs` come from the runner
+scaffold and report builder in Anthropic's `claude-api` skill and stay under the
+Apache License 2.0. [NOTICE](NOTICE) has the details.

@@ -1,0 +1,26 @@
+Sparq
+Copyright (c) 2026 JaceProgramming
+
+Sparq is licensed under the MIT License (see LICENSE), except for the two
+files below, which come from another project and keep its license.
+
+--------------------------------------------------------------------------
+
+eval/run-eval.mjs
+eval/build-report-lite.mjs
+
+  Source:   https://github.com/anthropics/skills
+            skills/claude-api/shared/evals/report/runner-scaffold.mjs
+            skills/claude-api/shared/evals/report/build-report-lite.mjs
+  License:  Apache License, Version 2.0 (eval/LICENSE-APACHE-2.0.txt)
+  Notice:   Copyright 2026 Anthropic, PBC.
+
+  eval/build-report-lite.mjs is an unmodified copy.
+  eval/run-eval.mjs is modified for this project. The file says so itself,
+  at the section marked "filled in for Sparq".
+
+--------------------------------------------------------------------------
+
+Packages installed by npm keep their own licenses. The two typefaces the
+screens ship, Atkinson Hyperlegible Next and Atkinson Hyperlegible Mono, are
+installed from @fontsource under the SIL Open Font License 1.1.
