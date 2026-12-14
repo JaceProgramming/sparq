@@ -4,6 +4,10 @@ sessions/
 # local secrets and per-machine Claude Code state
 .env
 .env.*
+.dev.vars
+.dev.vars.*
+*.pem
+*.key
 .claude/settings.local.json
 .claude/.cache/
 

@@ -4,6 +4,11 @@
   "version": "0.1.0",
   "type": "module",
   "description": "Socratic sparring partner: a deterministic harness around an LLM for spoken-English argument drills",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JaceProgramming/sparq.git"
+  },
   "engines": {
     "node": ">=24"
   },

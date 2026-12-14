@@ -23,10 +23,16 @@ const read = (file: string) => readFileSync(join(root, file), "utf8");
 const exists = (file: string) => existsSync(join(root, file));
 const list = (dir: string) => (exists(dir) ? readdirSync(join(root, dir)).sort() : []);
 
+/** README.md in other languages. They are read as guides, so their links, paths and commands are checked too. */
+const TRANSLATIONS = list("docs/readme")
+  .filter((f) => f.endsWith(".md"))
+  .map((f) => `docs/readme/${f}`);
+
 const GUIDES = [
   "AGENTS.md",
   "CLAUDE.md",
   "README.md",
+  ...TRANSLATIONS,
   ...list("docs")
     .filter((f) => f.endsWith(".md"))
     .map((f) => `docs/${f}`),
@@ -92,6 +98,38 @@ test("every decision the guides cite is in docs/DECISIONS.md, and its summary ma
       assert.ok(sections.includes(m[0]), `${guide} cites ${m[0]}, which docs/DECISIONS.md does not have`);
     }
   }
+});
+
+// ── The README in other languages ────────────────────────────────────────────
+
+/** What a README tells a reader to run and what it shows: the lines of its `sh` blocks without their comments, and its pictures by file name. */
+function readmeFacts(text: string): { commands: string[]; pictures: string[] } {
+  const commands = [...text.matchAll(/^```sh\n([\s\S]*?)^```/gm)]
+    .flatMap((m) => (m[1] ?? "").split("\n"))
+    .map((line) => line.replace(/(?:^|\s+)#.*$/, "").trim())
+    .filter(Boolean);
+  const pictures = [...text.matchAll(/(?:\]\(|src=")([^)"\s]+\.png)/g)].map((m) => basename(m[1] ?? ""));
+  return { commands, pictures };
+}
+
+test("each translated README has the commands and the pictures of README.md", () => {
+  // The reading, checked first: a comment may be translated, a command may not, and a picture counts in either syntax.
+  const one = readmeFacts('```sh\nnpm install\nnpm run check   # types and tests\n```\n![a](docs/readme/img/a.png)\n<img src="docs/readme/img/b.png">');
+  const other = readmeFacts('```sh\n# 설치\nnpm install\nnpm run check   # 타입과 테스트\n```\n![가](img/a.png)\n<img src="img/b.png">\n```text\nnpm run eval\n```');
+  assert.deepEqual(one, { commands: ["npm install", "npm run check"], pictures: ["a.png", "b.png"] });
+  assert.deepEqual(other, one, "a translated comment or a path from another folder was read as a difference");
+  assert.notDeepEqual(readmeFacts("```sh\nnpm run test\n```").commands, one.commands, "a different command was not read as a difference");
+
+  const source = readmeFacts(read("README.md"));
+  assert.ok(source.commands.length > 5 && source.pictures.length > 3, "the commands and pictures of README.md were not parsed");
+  assert.ok(TRANSLATIONS.length > 0, "docs/readme/ has no translated README");
+  for (const file of TRANSLATIONS) {
+    const facts = readmeFacts(read(file));
+    assert.deepEqual(facts.commands, source.commands, `${file}: the sh blocks differ from README.md's; change both in the same commit`);
+    assert.deepEqual(facts.pictures, source.pictures, `${file}: the pictures differ from README.md's`);
+    assert.ok(read("README.md").includes(`](${file})`), `README.md does not link to ${file}`);
+  }
+  for (const picture of source.pictures) assert.ok(exists(`docs/readme/img/${picture}`), `docs/readme/img/${picture} is missing`);
 });
 
 // ── The spec's vocabulary and defaults against the code ──────────────────────
@@ -453,9 +491,10 @@ test("only the owner can start the paid-run skill, and the review agents have no
 
 /**
  * Top-level entries the gate does not read, so a change to one cannot turn it red: installed packages, session
- * records, and dot-files other than the watched ones (version control, the editor's and the machine's own files).
+ * records, the license texts, and dot-files other than the watched ones (version control, the editor's and the
+ * machine's own files).
  */
-const NOT_WATCHED = [/^node_modules$/, /^sessions$/, /^\./];
+const NOT_WATCHED = [/^node_modules$/, /^sessions$/, /^LICENSE$/, /^NOTICE$/, /^\./];
 
 test("the stop check watches every top-level entry the gate reads", () => {
   const source = /const WATCHED = \[([\s\S]*?)\];/.exec(read(".claude/hooks/stop-check.mjs"));
