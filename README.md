@@ -5,7 +5,7 @@
 [![check](https://github.com/JaceProgramming/sparq/actions/workflows/check.yml/badge.svg)](https://github.com/JaceProgramming/sparq/actions/workflows/check.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node 24+](https://img.shields.io/badge/node-24%2B-339933?logo=nodedotjs&logoColor=white)](package.json)
-[![No API key needed to try it](https://img.shields.io/badge/try%20it-no%20API%20key-0b7285.svg)](#quick-start-free-no-key)
+[![Live demo](https://img.shields.io/badge/live%20demo-trysparq.pages.dev-0b7285.svg)](https://trysparq.pages.dev)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-8250df.svg)](.github/CONTRIBUTING.md)
 
 A Socratic sparring partner for spoken-English argument. You take a position on a
@@ -14,10 +14,12 @@ you to it: it does not praise, it does not answer for you, and a question you
 dodge comes back. Those rules are enforced by code and measured by an eval. They
 are not requests in a prompt.
 
-![A debate round: one question from the examiner, the learner's answer being typed, and the claim as noted](docs/readme/img/round.png)
+**[Try the live demo](https://trysparq.pages.dev)**: it runs in your browser with nothing to install and no key.
 
-You can try it without an API key. The default examiner is a stand-in that runs
-in the browser and calls no model. To have a real model as the examiner, you
+![A six-turn debate round on the live demo: the examiner asks what "better" means, asks for evidence and one specific case, narrows the question when the learner is stuck, and the round ends in a report](docs/readme/img/demo.gif)
+
+You can try it without an API key. The default examiner, and the only one on
+the live demo, is a stand-in that runs in the browser and calls no model. To have a real model as the examiner, you
 bring your own Gemini API key and run it on your own computer.
 
 ## What is different
@@ -45,8 +47,9 @@ answer. Sparq is built so that it cannot.
 
 <p align="center"><img src="docs/readme/img/round-mobile.png" width="300" alt="The round screen on a phone"></p>
 
-Every picture is the stand-in examiner on `npm run web:dev`, and every line in
-them was written for the picture.
+Every picture is the stand-in examiner on `npm run web:dev`, and the recording
+at the top is the same stand-in on the live demo. Every line in them was
+written for the picture.
 
 - **Five modes.** Conversation, Debate, Speech with audience questions,
   Simulation (role-play) and a six-task Level Test.

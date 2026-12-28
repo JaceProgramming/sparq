@@ -485,7 +485,7 @@ test("the preview draws every control state in the guide's table", () => {
     ...[":focus-visible", ".btn:hover", ".btn:active", ".btn:disabled"],
     ...[".btn--primary:hover", ".btn--primary:disabled", ".btn--quiet:hover", ".btn--quiet:disabled", ".mic:active", ".mic:disabled"],
   ];
-  const escaped = (selector: string) => selector.replace(/[.:-]/g, "\\$&");
+  const escaped = (selector: string) => selector.replace(/[\\.:-]/g, "\\$&");
   const unruled = rules.filter((selector) => !new RegExp(`(?:^|[\\s,}])${escaped(selector)}\\s*[,{]`).test(style));
   assert.deepEqual(unruled, [], "the guide's table lists these states and the preview has no rule for them");
 

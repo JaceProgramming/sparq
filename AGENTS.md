@@ -23,8 +23,9 @@
   시험관의 줄이 읽기 모델의 목소리로 나온다. 실제 API로 돌려 본 적은 없고 지연과 비용은 미측정이다. 무료
   서버에서는 음성 대역이 같은 상태를 걷는다.
 - 저장소는 MIT로 공개한다(D-037). 커밋한 것은 누구나 읽고, 지워도 이력에 남는다.
-- 리포트의 생성 구간과 배포는 시작하지 않았다. 그 단계의 결정이 "제안"이나 "미정"이면 만들기 전에 소유자에게
-  확인한다.
+- 공개 데모가 `https://trysparq.pages.dev`에 있다(D-036, D-039). 대역 시험관의 정적 화면만 있고 모델을 부르지 않는다.
+- 리포트의 생성 구간과 실제 모델의 원격 제공은 시작하지 않았다. 그 단계의 결정이 "제안"이나 "미정"이면 만들기
+  전에 소유자에게 확인한다.
 
 ## 먼저 읽기
 
@@ -122,6 +123,7 @@ npm run web:live          # 화면을 실제 모델의 시험관으로 연다 (1
 | 프롬프트 수정 | `docs/ENGINEERING_PLAYBOOK.md` 7절 | `tune-prompts` |
 | 페르소나, 행동, 지표, 채점 변경 | `docs/EVAL_GUIDE.md` | `extend-eval` |
 | 실제 API를 부르는 실행 | `docs/QUALITY_GATES.md` 2절 | `paid-run` (소유자가 `/paid-run`으로 시작) |
+| 저장소를 알리는 일, 공개 데모를 다시 올리는 일 | `docs/LAUNCH.md` | |
 | 화면, 디자인 토큰, 화면 문구 | `docs/UX_GUIDE.md`, `docs/DESIGN_GUIDE.md`, `docs/COPY_GUIDE.md` | `build-screen` |
 | 구조와 의존 방향, 새 어댑터 | `docs/ARCHITECTURE.md` | |
 | 무언가를 정하거나 제안할 때 | `docs/DECISIONS.md` | `decide` |

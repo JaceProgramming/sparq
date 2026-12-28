@@ -5,7 +5,7 @@
 [![check](https://github.com/JaceProgramming/sparq/actions/workflows/check.yml/badge.svg)](https://github.com/JaceProgramming/sparq/actions/workflows/check.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
 [![Node 24+](https://img.shields.io/badge/node-24%2B-339933?logo=nodedotjs&logoColor=white)](../../package.json)
-[![No API key needed to try it](https://img.shields.io/badge/try%20it-no%20API%20key-0b7285.svg)](#빠른-시작-무료-키-없음)
+[![Live demo](https://img.shields.io/badge/live%20demo-trysparq.pages.dev-0b7285.svg)](https://trysparq.pages.dev)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-8250df.svg)](../../.github/CONTRIBUTING.md)
 
 영어로 논증하는 연습을 위한 소크라테스식 스파링 상대입니다. 주제 하나를 놓고 자기 입장을 영어로
@@ -13,9 +13,12 @@
 대신 말하지 않고, 질문을 피하면 같은 질문으로 돌아옵니다. 이 규칙은 프롬프트에 적은 부탁이 아니라
 코드가 강제하고 평가가 측정합니다.
 
-![토론 라운드: 시험관의 질문 하나, 입력 중인 학습자의 답, 기록된 주장](img/round.png)
+**[라이브 데모 열기](https://trysparq.pages.dev)**: 설치도 키도 없이 브라우저에서 바로 돕니다.
+
+![라이브 데모의 여섯 턴짜리 토론 라운드: 시험관이 "better"의 뜻을 묻고, 근거와 구체적인 사례를 요구하고, 학습자가 막히면 질문을 좁히고, 라운드가 리포트로 끝난다](img/demo.gif)
 
 API 키 없이도 써 볼 수 있습니다. 기본 시험관은 브라우저 안에서 도는 대역이고 모델을 부르지 않습니다.
+라이브 데모에는 이 대역만 있습니다.
 실제 모델을 시험관으로 쓰려면 각자의 Gemini API 키를 넣어 자기 컴퓨터에서 실행합니다.
 
 ## 무엇이 다른가
@@ -43,7 +46,8 @@ API 키 없이도 써 볼 수 있습니다. 기본 시험관은 브라우저 안
 
 <p align="center"><img src="img/round-mobile.png" width="300" alt="휴대폰에서 본 라운드 화면"></p>
 
-모든 그림은 `npm run web:dev`의 대역 시험관 화면이고, 그 안의 문장은 전부 그림을 위해 지어낸 것입니다.
+모든 그림은 `npm run web:dev`의 대역 시험관 화면이고, 맨 위의 움직이는 그림은 라이브 데모의 같은
+대역입니다. 그 안의 문장은 전부 그림을 위해 지어낸 것입니다.
 
 - **다섯 가지 모드.** Conversation, Debate, 청중 질문이 붙는 Speech, Simulation(역할극), 여섯 과제로
   이루어진 Level Test.
