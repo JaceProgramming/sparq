@@ -13,7 +13,9 @@ Sparq를 더 많은 사람이 찾고 써 보게 하려고 해 둔 것, 소유자
 | `README.md`와 한국어, 일본어, 중국어판: 배지, 데모 링크, 움직이는 그림, 차이를 적은 표 | 적용 |
 | 공개 데모 `https://trysparq.pages.dev` | 열려 있다. 저장소의 홈페이지 칸에도 걸었다 |
 | 검사 워크플로, 기여와 보안 안내, 행동 강령, 이슈와 풀 리퀘스트 양식 | 적용 |
-| 릴리스 `v0.1.0`, Discussions | 적용 |
+| 릴리스 `v0.1.0`, Discussions와 안내 글 | 적용 |
+| 소유자의 GitHub 프로필에 `sparq` 고정 | 적용 |
+| 처음 온 기여자를 위한 이슈 둘(번역, Windows에서 실행) | 열려 있다 |
 | 비밀 스캔과 푸시 보호, 비공개 취약점 제보, 코드 스캔, 의존성 보안 갱신, `main` 보호 | 켜져 있다 |
 
 ## 2. 공개 데모를 다시 올리기
@@ -59,7 +61,6 @@ node scripts/shoot.mjs docs/readme/img/demo.steps.json --out /tmp/sparq-demo --b
 
 소유자가 할 일:
 
-- [ ] GitHub 프로필의 "Customize your pins"에서 `sparq`를 고정한다.
 - [ ] X에 글을 올린다. 5절의 초안에 `docs/readme/img/demo.gif`를 붙인다. 링크는 데모와 저장소 둘 다 넣는다.
 - [ ] Hacker News의 Show HN에 올린다. 제목은 5절. 올린 뒤 몇 시간은 댓글에 직접 답한다.
 - [ ] 언어별로 한 곳씩 올린다. 한국어는 GeekNews의 Show GN, 일본어는 Zenn이나 Qiita의 글, 중국어는 V2EX의
