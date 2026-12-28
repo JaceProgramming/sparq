@@ -1,0 +1,12 @@
+# Version updates for the workflow actions only. npm packages get security
+# updates through the repository setting, not scheduled version bumps: a change
+# to package-lock.json makes the eval runner ask its owner for approval again.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

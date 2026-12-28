@@ -2,6 +2,12 @@
 
 [English](../../README.md) · **한국어** · [日本語](README.ja.md) · [简体中文](README.zh.md)
 
+[![check](https://github.com/JaceProgramming/sparq/actions/workflows/check.yml/badge.svg)](https://github.com/JaceProgramming/sparq/actions/workflows/check.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
+[![Node 24+](https://img.shields.io/badge/node-24%2B-339933?logo=nodedotjs&logoColor=white)](../../package.json)
+[![No API key needed to try it](https://img.shields.io/badge/try%20it-no%20API%20key-0b7285.svg)](#빠른-시작-무료-키-없음)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-8250df.svg)](../../.github/CONTRIBUTING.md)
+
 영어로 논증하는 연습을 위한 소크라테스식 스파링 상대입니다. 주제 하나를 놓고 자기 입장을 영어로
 방어하면, 시험관이 한 번에 질문 하나씩 던지며 그 입장을 파고듭니다. 시험관은 칭찬하지 않고, 답을
 대신 말하지 않고, 질문을 피하면 같은 질문으로 돌아옵니다. 이 규칙은 프롬프트에 적은 부탁이 아니라
@@ -11,6 +17,19 @@
 
 API 키 없이도 써 볼 수 있습니다. 기본 시험관은 브라우저 안에서 도는 대역이고 모델을 부르지 않습니다.
 실제 모델을 시험관으로 쓰려면 각자의 Gemini API 키를 넣어 자기 컴퓨터에서 실행합니다.
+
+## 무엇이 다른가
+
+채팅 모델에게 튜터 역할을 맡기면 격려하고, 맞장구치고, 답을 대신 채워 주기 쉽습니다. Sparq는 그렇게
+할 수 없도록 만들었습니다.
+
+| 튜터 역할을 맡은 채팅 모델 | Sparq |
+|---|---|
+| 답할 때마다 "Great point!"라고 말한다 | 칭찬하지 않습니다. 인정하거나 동의하거나 고마워하는 문장은 코드의 검사가 걸러 냅니다. |
+| 머뭇거리면 답을 대신 완성해 준다 | 답을 대신 말하지 않습니다. 막히면 질문을 좁힙니다. 둘 중 하나 고르기, 그다음에는 문장의 첫머리입니다. |
+| 질문을 피하면 다음으로 넘어간다 | 피한 질문이 다시 돌아옵니다. |
+| 다음에 무엇을 물을지 모델이 정한다 | 코드의 상태 기계가 다음 수를 고릅니다. 모델은 그 수를 문장으로 옮기기만 합니다. |
+| 규칙은 프롬프트라서 모델이 따를 수도, 안 따를 수도 있다 | 규칙은 단위 테스트가 붙은 코드이고, 대본이 있는 평가가 지켜졌는지 잽니다. |
 
 ## 화면
 
@@ -107,7 +126,8 @@ SDK는 `GEMINI_API_KEY` 대신 그것을 씁니다.
   네트워크를 쓰지 않습니다.
 
 자세한 내용은 `docs/SECURITY_PRIVACY.md`에 있습니다. 보안 문제는 공개 이슈가 아니라 저장소의
-Security 탭("Report a vulnerability")으로 알려 주세요.
+Security 탭("Report a vulnerability")으로 알려 주세요. 무엇이 해당하는지는
+[SECURITY.md](../../.github/SECURITY.md)(영어)에 있습니다.
 
 ## 한 턴이 도는 방식
 
@@ -199,7 +219,10 @@ Claude Code에서는 `.claude/`가 경로별 규칙, 작업 스킬, 읽기만 �
 `docs/HARNESS_ENGINEERING.md`에 있습니다.
 
 이슈와 풀 리퀘스트를 환영합니다. 동작을 바꾸는 변경은 같은 풀 리퀘스트 안에 테스트와 가이드를
-함께 담습니다.
+함께 담습니다. 준비 방법과 규칙은 [CONTRIBUTING.md](../../.github/CONTRIBUTING.md)(영어)에 있고,
+질문과 아이디어는 [Discussions](https://github.com/JaceProgramming/sparq/discussions)에 남겨 주세요.
+
+Sparq가 쓸모 있었다면 별(star)을 눌러 주세요. 다른 학습자가 찾는 데 도움이 됩니다.
 
 ## 구성
 
@@ -215,6 +238,7 @@ scripts/         가이드와 훅 검사. 정적 빌드. 화면 캡처 도구
 design-system/   tokens.css와 미리보기 페이지
 docs/            내부 가이드(한국어). docs/readme/에 이 문서의 다른 언어판
 .claude/         규칙, 스킬, 검토 에이전트, 훅, 설정, 평가 결과
+.github/         검사 워크플로, 이슈와 풀 리퀘스트 양식, 기여와 보안 안내
 ```
 
 ## 라이선스

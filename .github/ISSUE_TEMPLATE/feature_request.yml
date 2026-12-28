@@ -1,0 +1,26 @@
+name: Feature request
+description: A change to what Sparq does.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you were trying to do
+      description: The situation, not the solution. What got in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you propose
+    validations:
+      required: true
+  - type: textarea
+    id: rules
+    attributes:
+      label: Does it touch the examiner's rules?
+      description: >-
+        The examiner asks one question at a time, does not praise, does not answer for the learner, and the next move is
+        decided by code. If the proposal changes any of that, say how.
+    validations:
+      required: false

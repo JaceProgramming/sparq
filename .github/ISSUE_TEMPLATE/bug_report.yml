@@ -1,0 +1,54 @@
+name: Bug report
+description: Something does not work the way the README or a guide says it does.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste an API key or a real practice session. If a turn is needed to show the bug, write a short made-up one.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - Screens with the stand-in examiner (npm run web:dev)
+        - Screens with a real model (npm run web:live)
+        - Voice round
+        - Terminal session (npm run spar)
+        - Eval
+        - Checks (npm run check)
+        - Static build
+        - Docs or README
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: What you ran or clicked, in order.
+      placeholder: |
+        1. npm run web:dev
+        2. Start a Debate round on ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Node version (node --version), and browser if a screen is involved.
+      placeholder: macOS 26, Node 24.3, Chrome 143
+    validations:
+      required: true

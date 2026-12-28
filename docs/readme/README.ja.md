@@ -2,6 +2,12 @@
 
 [English](../../README.md) · [한국어](README.ko.md) · **日本語** · [简体中文](README.zh.md)
 
+[![check](https://github.com/JaceProgramming/sparq/actions/workflows/check.yml/badge.svg)](https://github.com/JaceProgramming/sparq/actions/workflows/check.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
+[![Node 24+](https://img.shields.io/badge/node-24%2B-339933?logo=nodedotjs&logoColor=white)](../../package.json)
+[![No API key needed to try it](https://img.shields.io/badge/try%20it-no%20API%20key-0b7285.svg)](#クイックスタート無料キーなし)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-8250df.svg)](../../.github/CONTRIBUTING.md)
+
 英語で議論する練習のための、ソクラテス式のスパーリング相手です。ある論題について自分の立場を
 英語で守ると、試験官が一度に一つずつ質問して、その立場を掘り下げます。試験官はほめません。
 答えを代わりに言いません。質問をかわすと、同じ質問が戻ってきます。これらの規則はプロンプトでの
@@ -11,6 +17,19 @@
 
 API キーがなくても試せます。既定の試験官はブラウザーの中で動く代役で、モデルを呼びません。
 本物のモデルを試験官にするには、各自の Gemini API キーを使って、自分のコンピューターで実行します。
+
+## 何が違うのか
+
+チャットモデルにチューター役を任せると、励まし、相づちを打ち、答えを代わりに埋めてしまいがちです。
+Sparq は、それができないように作ってあります。
+
+| チューター役のチャットモデル | Sparq |
+|---|---|
+| 答えるたびに "Great point!" と言う | ほめません。認める、同意する、感謝する文は、コードの検査がはじきます。 |
+| 言いよどむと、答えを代わりに仕上げる | 答えを代わりに言いません。行き詰まると質問を狭めます。まず二択、次に文の書き出しです。 |
+| 質問をかわすと、次へ進む | かわした質問が戻ってきます。 |
+| 次に何を聞くかをモデルが決める | コードの状態機械が次の一手を選びます。モデルはそれを文にするだけです。 |
+| 規則はプロンプトで、モデルが従うとは限らない | 規則は単体テストのあるコードで、台本のある評価が守られたかを測ります。 |
 
 ## 画面
 
@@ -108,7 +127,8 @@ npm run spar -- "Remote work makes teams less creative." --turns 10 --debug
   無料で、ネットワークを使いません。
 
 詳しくは `docs/SECURITY_PRIVACY.md`（韓国語）にあります。セキュリティの問題は、公開の issue では
-なく、リポジトリの Security タブ（"Report a vulnerability"）から報告してください。
+なく、リポジトリの Security タブ（"Report a vulnerability"）から報告してください。何が対象になるかは
+[SECURITY.md](../../.github/SECURITY.md)（英語）にあります。
 
 ## 一つのターンの流れ
 
@@ -202,7 +222,10 @@ Claude Code では、`.claude/` がパス別の規則、作業のスキル、読
 捕まえ、何を捕まえないかは `docs/HARNESS_ENGINEERING.md` にあります。
 
 issue とプルリクエストを歓迎します。動作を変える変更には、同じプルリクエストにテストとガイドを
-含めてください。
+含めてください。準備の手順と規則は [CONTRIBUTING.md](../../.github/CONTRIBUTING.md)（英語）にあり、
+質問やアイデアは [Discussions](https://github.com/JaceProgramming/sparq/discussions) へどうぞ。
+
+Sparq が役に立ったら、スターを付けてください。ほかの学習者が見つけやすくなります。
 
 ## 構成
 
@@ -218,6 +241,7 @@ scripts/         ガイドとフックの検査。静的ビルド。画面キャ
 design-system/   tokens.css とプレビューページ
 docs/            内部ガイド（韓国語）。docs/readme/ にこのページの他の言語版
 .claude/         規則、スキル、レビューエージェント、フック、設定、評価の結果
+.github/         検査のワークフロー、issue と pull request のフォーム、コントリビューションとセキュリティの案内
 ```
 
 ## ライセンス

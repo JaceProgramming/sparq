@@ -2,6 +2,12 @@
 
 **English** · [한국어](docs/readme/README.ko.md) · [日本語](docs/readme/README.ja.md) · [简体中文](docs/readme/README.zh.md)
 
+[![check](https://github.com/JaceProgramming/sparq/actions/workflows/check.yml/badge.svg)](https://github.com/JaceProgramming/sparq/actions/workflows/check.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Node 24+](https://img.shields.io/badge/node-24%2B-339933?logo=nodedotjs&logoColor=white)](package.json)
+[![No API key needed to try it](https://img.shields.io/badge/try%20it-no%20API%20key-0b7285.svg)](#quick-start-free-no-key)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-8250df.svg)](.github/CONTRIBUTING.md)
+
 A Socratic sparring partner for spoken-English argument. You take a position on a
 topic and defend it in English. An examiner asks one question at a time and holds
 you to it: it does not praise, it does not answer for you, and a question you
@@ -13,6 +19,19 @@ are not requests in a prompt.
 You can try it without an API key. The default examiner is a stand-in that runs
 in the browser and calls no model. To have a real model as the examiner, you
 bring your own Gemini API key and run it on your own computer.
+
+## What is different
+
+A chat model asked to be a tutor tends to encourage, agree and fill in the
+answer. Sparq is built so that it cannot.
+
+| A chat model as a tutor | Sparq |
+|---|---|
+| Says "Great point!" after an answer | Does not praise. A check in code rejects a line that approves, agrees or thanks. |
+| Finishes your answer when you hesitate | Does not answer for you. When you are stuck it narrows the question: a choice between two, then the opening of a sentence. |
+| Moves on when you dodge | The question you dodged comes back. |
+| The model decides what to ask next | A state machine in code picks the next move. The model only words it. |
+| The rules are a prompt that the model may or may not follow | The rules are unit-tested code, and a scripted eval measures whether they held. |
 
 ## Screens
 
@@ -115,7 +134,7 @@ Read this before you run anything with a key.
 
 The full account is in `docs/SECURITY_PRIVACY.md` (Korean). To report a security
 problem, use the repository's Security tab ("Report a vulnerability") and not a
-public issue.
+public issue. [SECURITY.md](.github/SECURITY.md) says what counts.
 
 ## How a turn works
 
@@ -218,6 +237,11 @@ those hooks do and do not catch.
 
 Issues and pull requests are welcome. A change to behavior comes with its test
 and its guide in the same pull request.
+[CONTRIBUTING.md](.github/CONTRIBUTING.md) has the setup and the rules, and
+questions and ideas go in
+[Discussions](https://github.com/JaceProgramming/sparq/discussions).
+
+If Sparq is useful to you, a star helps other learners find it.
 
 ## Layout
 
@@ -233,6 +257,7 @@ scripts/         checks on the guides and the hooks; the static build; the scree
 design-system/   tokens.css and a preview page
 docs/            internal guides (Korean); docs/readme/ has this page in other languages
 .claude/         rules, skills, review agents, hooks, settings, eval results
+.github/         the check workflow, issue and pull request forms, contributing and security pages
 ```
 
 ## License
