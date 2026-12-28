@@ -5,7 +5,7 @@
 [![check](https://github.com/JaceProgramming/sparq/actions/workflows/check.yml/badge.svg)](https://github.com/JaceProgramming/sparq/actions/workflows/check.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
 [![Node 24+](https://img.shields.io/badge/node-24%2B-339933?logo=nodedotjs&logoColor=white)](../../package.json)
-[![No API key needed to try it](https://img.shields.io/badge/try%20it-no%20API%20key-0b7285.svg)](#クイックスタート無料キーなし)
+[![Live demo](https://img.shields.io/badge/live%20demo-trysparq.pages.dev-0b7285.svg)](https://trysparq.pages.dev)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-8250df.svg)](../../.github/CONTRIBUTING.md)
 
 英語で議論する練習のための、ソクラテス式のスパーリング相手です。ある論題について自分の立場を
@@ -13,9 +13,12 @@
 答えを代わりに言いません。質問をかわすと、同じ質問が戻ってきます。これらの規則はプロンプトでの
 お願いではなく、コードが強制し、評価が測定します。
 
-![ディベートのラウンド：試験官の質問が一つ、入力中の学習者の答え、記録された主張](img/round.png)
+**[ライブデモを開く](https://trysparq.pages.dev)**：インストールもキーも不要で、ブラウザーですぐ動きます。
+
+![ライブデモでの六ターンのディベート：試験官が "better" の意味を尋ね、根拠と具体的な事例を求め、学習者が行き詰まると質問を狭め、ラウンドがレポートで終わる](img/demo.gif)
 
 API キーがなくても試せます。既定の試験官はブラウザーの中で動く代役で、モデルを呼びません。
+ライブデモにあるのは、この代役だけです。
 本物のモデルを試験官にするには、各自の Gemini API キーを使って、自分のコンピューターで実行します。
 
 ## 何が違うのか
@@ -43,7 +46,8 @@ Sparq は、それができないように作ってあります。
 
 <p align="center"><img src="img/round-mobile.png" width="300" alt="スマートフォンで見たラウンド画面"></p>
 
-画像はすべて `npm run web:dev` の代役の試験官の画面で、中の文はすべて画像のために作ったものです。
+画像はすべて `npm run web:dev` の代役の試験官の画面で、いちばん上の動く画像はライブデモの同じ代役です。
+中の文はすべて画像のために作ったものです。
 
 - **五つのモード。** Conversation、Debate、聴衆からの質問がある Speech、Simulation（ロールプレイ）、
   六つの課題からなる Level Test。

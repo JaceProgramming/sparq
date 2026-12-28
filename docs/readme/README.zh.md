@@ -5,16 +5,19 @@
 [![check](https://github.com/JaceProgramming/sparq/actions/workflows/check.yml/badge.svg)](https://github.com/JaceProgramming/sparq/actions/workflows/check.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
 [![Node 24+](https://img.shields.io/badge/node-24%2B-339933?logo=nodedotjs&logoColor=white)](../../package.json)
-[![No API key needed to try it](https://img.shields.io/badge/try%20it-no%20API%20key-0b7285.svg)](#快速开始免费无需密钥)
+[![Live demo](https://img.shields.io/badge/live%20demo-trysparq.pages.dev-0b7285.svg)](https://trysparq.pages.dev)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-8250df.svg)](../../.github/CONTRIBUTING.md)
 
 一个用来练习英语论证的苏格拉底式陪练。你就一个论题用英语为自己的立场辩护，考官每次只问一个
 问题，沿着你的立场一路追问。考官不夸奖，不替你回答，你回避的问题会再问一遍。这些规则不是写在
 提示词里的请求，而是由代码强制执行、由评测来衡量。
 
-![辩论回合：考官的一个问题、正在输入的学习者回答，以及记录下来的主张](img/round.png)
+**[打开在线演示](https://trysparq.pages.dev)**：无需安装，无需密钥，在浏览器里直接运行。
 
-没有 API 密钥也可以试用。默认的考官是在浏览器里运行的替身，不调用任何模型。要让真实模型担任
+![在线演示中的六轮辩论：考官追问 "better" 的意思，要求给出依据和一个具体的例子，在学习者卡住时把问题缩小，最后以报告结束](img/demo.gif)
+
+没有 API 密钥也可以试用。默认的考官是在浏览器里运行的替身，不调用任何模型。在线演示里只有
+这个替身。要让真实模型担任
 考官，请使用你自己的 Gemini API 密钥，在自己的电脑上运行。
 
 ## 有什么不同
@@ -41,7 +44,8 @@
 
 <p align="center"><img src="img/round-mobile.png" width="300" alt="手机上的回合界面"></p>
 
-所有图片都是 `npm run web:dev` 下替身考官的界面，图中的句子都是为截图而写的。
+所有图片都是 `npm run web:dev` 下替身考官的界面，最上面的动图是在线演示里的同一个替身。图中的句子
+都是为截图而写的。
 
 - **五种模式。** Conversation、Debate、带听众提问的 Speech、Simulation（角色扮演），以及由六个
   任务组成的 Level Test。

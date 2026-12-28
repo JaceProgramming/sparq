@@ -20,6 +20,7 @@ Sparq의 내부 가이드다. 여기 적힌 것이 기준이고, 코드와 다�
 | [COPY_GUIDE.md](COPY_GUIDE.md) | 화면은 어떻게 말하는가 |
 | [SECURITY_PRIVACY.md](SECURITY_PRIVACY.md) | 키, 비용, 사람의 기록을 어떻게 다루는가 |
 | [HARNESS_ENGINEERING.md](HARNESS_ENGINEERING.md) | 에이전트가 일하는 방식을 무엇이 잡아 주는가 |
+| [LAUNCH.md](LAUNCH.md) | 저장소를 어떻게 알리고, 공개 데모와 그림을 어떻게 다시 올리는가 |
 
 `docs/readme/`에는 내부 가이드가 아니라 저장소 첫 화면인 `README.md`의 한국어, 일본어, 중국어판과 거기에 싣는
 화면 그림이 있다.

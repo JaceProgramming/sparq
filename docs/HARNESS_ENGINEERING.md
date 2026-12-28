@@ -341,7 +341,7 @@ code.claude.com/docs의 hooks, permissions, permission-modes, settings, skills, 
 | 새 무료 명령 | `package.json`(node로 도는 검사면 오프라인 가드와 함께), `.claude/settings.json`의 `allow`, `AGENTS.md`의 명령 |
 | 저장소 맨 위의 새 디렉터리나 파일 | `.claude/hooks/stop-check.mjs`의 `WATCHED`, 또는 `scripts/verify-harness.ts`의 `NOT_WATCHED` |
 | 새 문서 | `docs/README.md`의 지도에 한 줄. 필요하면 `AGENTS.md`의 작업별 참조 |
-| `README.md`의 명령, 그림, 내용 | 같은 변경에서 `docs/readme/`의 번역본 셋. 그림은 `npm run web:dev`의 화면을 `scripts/shoot.mjs`로 찍어 `docs/readme/img/`에 둔다 |
+| `README.md`의 명령, 그림, 내용 | 같은 변경에서 `docs/readme/`의 번역본 셋. 그림은 `npm run web:dev`의 화면을 `scripts/shoot.mjs`로 찍어 `docs/readme/img/`에 둔다. 맨 위의 움직이는 그림을 다시 만드는 방법은 [LAUNCH.md](LAUNCH.md) 3절 |
 | 훅의 판단 | `.claude/hooks/decide.mjs`, `scripts/verify-hooks.ts`의 표, 이 문서 4절과 6절 |
 
 지키는 것:
