@@ -527,7 +527,7 @@
 
 - 상태: 시행 중 (2026-12-28, 소유자: "라이브 데모 만들어서 cloudflare 내 계정 공개 … 일단 내 개인 도메인 같은 거 만들어야겠다", "보안 문제 없어야 해". Pages를 고르고 주소의 이름을 정한 것은 에이전트다)
 - 결정: `npm run build:cloudflare`의 결과물을 소유자의 Cloudflare 계정에 있는 Pages 프로젝트 `trysparq`에 올리고, 그 주소 `https://trysparq.pages.dev`를 `README.md`와 번역본, 저장소의 홈페이지 칸에 건다. 올리는 내용은 D-036과 같다. 대역 시험관의 정적 화면뿐이고 모델 경로, 키, 개발 화면, 저장된 라운드가 없다. `README.md` 맨 위의 움직이는 그림(`docs/readme/img/demo.gif`)은 이 데모에서 찍는다. 올리는 방법과 올린 뒤 확인할 것은 [LAUNCH.md](LAUNCH.md) 2절.
-- 이유: D-036의 Worker는 `workers.dev` 주소로 열리는데, 그 주소에는 Cloudflare 계정의 이름이 들어가고 소유자의 계정 이름은 이메일 주소의 앞부분이다. 그 주소를 공개 저장소에 걸면 GitHub 계정과 이메일 주소가 이어진다. Pages의 주소에는 프로젝트 이름만 들어간다. 계정의 `workers.dev` 이름을 바꾸는 안은 같은 계정의 다른 Worker 주소가 함께 바뀌어 택하지 않았다. `web/wrangler.json`에 계정 식별자를 적지 않는 것도 같은 이유다. D-011의 호스팅(Cloudflare Workers)은 그대로이고, Pages는 주소 때문에 둔 것이다.
+- 이유: D-036의 Worker는 `workers.dev` 주소로 열리는데, 그 주소에는 Cloudflare 계정의 이름이 들어간다. 그 주소를 공개 저장소에 걸면 GitHub 계정과 소유자의 다른 계정이 이어진다. Pages의 주소에는 프로젝트 이름만 들어간다. 계정의 `workers.dev` 이름을 바꾸는 안은 같은 계정의 다른 Worker 주소가 함께 바뀌어 택하지 않았다. `web/wrangler.json`에 계정 식별자를 적지 않는 것도 같은 이유다. D-011의 호스팅(Cloudflare Workers)은 그대로이고, Pages는 주소 때문에 둔 것이다.
 - 2026-12-28에 확인한 것: 여섯 화면이 200, 모델 경로와 개발 화면과 `sessions`가 404, `scripts/build-cloudflare.mjs`가 적는 보안 헤더가 응답에 있음, 올린 파일에 소스맵과 키 모양의 문자열과 개인 식별 문자열이 없음, 대역으로 여섯 턴의 라운드가 리포트까지 감.
 - 남은 것: D-036의 Worker는 그대로 열려 있고 어디에도 걸지 않았다. 닫을지는 소유자가 정한다.
 - 다시 볼 때: 소유자가 개인 도메인을 마련할 때. 그 도메인을 D-036의 Worker에 붙이고 주소를 바꾼 뒤 Pages 프로젝트를 지운다. 실제 모델을 원격으로 제공하게 될 때(D-036의 마지막 항목).
