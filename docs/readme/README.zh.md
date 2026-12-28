@@ -2,6 +2,12 @@
 
 [English](../../README.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · **简体中文**
 
+[![check](https://github.com/JaceProgramming/sparq/actions/workflows/check.yml/badge.svg)](https://github.com/JaceProgramming/sparq/actions/workflows/check.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
+[![Node 24+](https://img.shields.io/badge/node-24%2B-339933?logo=nodedotjs&logoColor=white)](../../package.json)
+[![No API key needed to try it](https://img.shields.io/badge/try%20it-no%20API%20key-0b7285.svg)](#快速开始免费无需密钥)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-8250df.svg)](../../.github/CONTRIBUTING.md)
+
 一个用来练习英语论证的苏格拉底式陪练。你就一个论题用英语为自己的立场辩护，考官每次只问一个
 问题，沿着你的立场一路追问。考官不夸奖，不替你回答，你回避的问题会再问一遍。这些规则不是写在
 提示词里的请求，而是由代码强制执行、由评测来衡量。
@@ -10,6 +16,18 @@
 
 没有 API 密钥也可以试用。默认的考官是在浏览器里运行的替身，不调用任何模型。要让真实模型担任
 考官，请使用你自己的 Gemini API 密钥，在自己的电脑上运行。
+
+## 有什么不同
+
+让聊天模型来当家教，它往往会鼓励你、附和你、替你把答案补完。Sparq 的做法是让它做不到这些。
+
+| 充当家教的聊天模型 | Sparq |
+|---|---|
+| 每次回答后都说 "Great point!" | 不夸奖。表示认可、赞同或感谢的句子会被代码里的检查拦下。 |
+| 你一犹豫，它就替你把答案说完 | 不替你回答。你卡住时，它把问题缩小：先是二选一，然后给出句子的开头。 |
+| 你回避问题，它就往下走 | 你回避的问题会再问一遍。 |
+| 下一步问什么由模型决定 | 由代码里的状态机选出下一步。模型只负责把它写成一句话。 |
+| 规则写在提示词里，模型不一定遵守 | 规则是带单元测试的代码，并由有脚本的评测来衡量是否守住。 |
 
 ## 界面
 
@@ -100,7 +118,8 @@ npm run spar -- "Remote work makes teams less creative." --turns 10 --debug
   都是免费的，并且不联网。
 
 完整说明在 `docs/SECURITY_PRIVACY.md`（韩语）。如需报告安全问题，请使用仓库的 Security 选项卡
-（"Report a vulnerability"），不要开公开的 issue。
+（"Report a vulnerability"），不要开公开的 issue。哪些情况属于安全问题，见
+[SECURITY.md](../../.github/SECURITY.md)（英语）。
 
 ## 一轮是怎样进行的
 
@@ -188,6 +207,10 @@ npm run deploy:cloudflare  # 构建，然后用 wrangler 部署到你已登录�
 结束时运行 `npm run check`。这些钩子能拦住什么、拦不住什么，见 `docs/HARNESS_ENGINEERING.md`。
 
 欢迎提交 issue 和 pull request。改变行为的改动，请在同一个 pull request 里附上测试和指南。
+环境准备和规则见 [CONTRIBUTING.md](../../.github/CONTRIBUTING.md)（英语），问题和想法请发到
+[Discussions](https://github.com/JaceProgramming/sparq/discussions)。
+
+如果 Sparq 对你有用，请点一个 star，这能帮助其他学习者找到它。
 
 ## 目录结构
 
@@ -203,6 +226,7 @@ scripts/         对指南和钩子的检查；静态构建；截图工具
 design-system/   tokens.css 和预览页面
 docs/            内部指南（韩语）；docs/readme/ 里有本页的其他语言版本
 .claude/         规则、技能、审阅智能体、钩子、设置、评测结果
+.github/         检查工作流、issue 和 pull request 表单、贡献与安全说明
 ```
 
 ## 许可证

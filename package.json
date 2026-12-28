@@ -5,6 +5,24 @@
   "type": "module",
   "description": "Socratic sparring partner: a deterministic harness around an LLM for spoken-English argument drills",
   "license": "MIT",
+  "keywords": [
+    "english-speaking-practice",
+    "socratic-method",
+    "debate",
+    "language-learning",
+    "esl",
+    "llm",
+    "guardrails",
+    "state-machine",
+    "llm-evaluation",
+    "gemini",
+    "voice",
+    "nextjs"
+  ],
+  "homepage": "https://github.com/JaceProgramming/sparq#readme",
+  "bugs": {
+    "url": "https://github.com/JaceProgramming/sparq/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/JaceProgramming/sparq.git"
