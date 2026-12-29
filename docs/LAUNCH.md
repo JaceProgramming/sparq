@@ -44,16 +44,18 @@ npx wrangler pages deploy .sparq-build/web/out --project-name trysparq --branch 
 
 ## 3. 맨 위의 움직이는 그림을 다시 만들기
 
-`docs/readme/img/demo.gif`는 공개 데모에서 대역 시험관과 여섯 턴의 토론 라운드를 도는 모습이다. 그 안의
-답은 그림을 위해 지어낸 것이다. 사람의 실제 라운드를 그림에 쓰지 않는다.
+공개 데모의 대역 시험관과 세 턴 대화를 한 뒤 첫 답을 고쳐 비교한다. 그림에 쓰는 답은 지어낸 것이며
+사람의 실제 기록은 쓰지 않는다. 촬영 순서와 입력 문장은 [demo.steps.json](readme/img/demo.steps.json)에 있다.
 
-```sh
-node scripts/shoot.mjs docs/readme/img/demo.steps.json --out /tmp/sparq-demo --base https://trysparq.pages.dev
-```
-
-찍힌 장면 36장을 ffmpeg로 너비 800의 GIF로 묶는다. 답을 치는 장면은 0.28초, 새 질문이 나온 장면은 2.4초,
-마지막 리포트는 4초 보여 준다. 화면이 바뀌어 단계가 맞지 않으면 `docs/readme/img/demo.steps.json`을 고친다.
-그 파일의 단계는 `scripts/shoot.mjs` 첫머리에 설명되어 있다.
+1. Codex SideTab에서 공개 데모를 열고 개인 기록이 없는 홈을 찍는다. 홈의 추천 주제는 날짜에 따라 바뀐다.
+2. Conversation에서 “Robots should handle routine customer service.”를 선택한다. 목표는 Precision,
+   난도는 Standard, 길이는 Quick · 3으로 두고 Report only를 체크한다.
+3. 입력할 때마다 전체 페이지를 캡처한다. 리포트에서 첫 답과 두 번째 답의 인용을 확인하고 초안을
+   고친 뒤 Compare in this tab을 누른다. 마지막으로 두 답변이 나란히 보이는 부분을 담는다.
+4. 이번 판은 가로 1280픽셀 원본에서 왼쪽 192픽셀을 덜어 낸 뒤 944×728 영역을 썼다. 마지막 장면은
+   세로 시작점을 734픽셀까지 옮겼다. 포인터와 클릭 표시를 더하고 ffmpeg로 96색 반복 GIF를 만들었다.
+   답변 입력 간격은 0.17초, 초안 수정 간격은 0.22초, 마지막 비교는 4.55초다. 전체 64프레임, 24.5초다.
+5. `docs/readme/img/demo.gif`를 교체하고 네 언어 README의 대체 텍스트를 함께 확인한다.
 
 ## 4. 별을 받으려면: 이어서 할 것
 

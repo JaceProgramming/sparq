@@ -16,7 +16,7 @@ are not requests in a prompt.
 
 **[Try the live demo](https://trysparq.pages.dev)**: it runs in your browser with nothing to install and no key.
 
-![A six-turn debate round on the live demo: the examiner asks what "better" means, asks for evidence and one specific case, narrows the question when the learner is stuck, and the round ends in a report](docs/readme/img/demo.gif)
+![Sparq’s three-turn demo shows how to use a detail from another answer to replace “a lot of time” with “from 10 minutes to 30 seconds” and compare both versions.](docs/readme/img/demo.gif)
 
 You can try it without an API key. The default examiner, and the only one on
 the live demo, is a stand-in that runs in the browser and calls no model. To have a real model as the examiner, you
