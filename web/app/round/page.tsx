@@ -8,7 +8,8 @@ import { Row } from "../../components/parts.tsx";
 import { DEV_TOOLS } from "../../lib/build.ts";
 import { thisServersExaminer } from "../../lib/examiner.ts";
 import { opensReview, type InputMode, type RoundEvent } from "../../lib/round-machine.ts";
-import { addRound, clearLeft } from "../../lib/rounds.ts";
+import { scenarios } from "../../lib/goals.ts";
+import { addRound, clearLeft, saveClip, type Clip } from "../../lib/rounds.ts";
 import { DevPanel } from "./dev-panel.tsx";
 import { isClarification } from "../../../src/harness/engine.ts";
 import { RecordingPanel } from "../../components/practice-rehearsal.tsx";
@@ -51,6 +52,13 @@ export default function RoundPage() {
   } = useRound(driver);
   const [answer, setAnswer] = useState("");
   const saved = useRef(false);
+  const clips = useRef(new Map<number, Clip>());
+  const currentClip = useRef<Clip | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const onKeep = useCallback((clip: Clip | null | "busy") => {
+    setPreparing(clip === "busy");
+    currentClip.current = clip === "busy" ? null : clip;
+  }, []);
   // The id the round was kept under when the page was being closed. If the page comes back, the round goes on
   // and is kept again in the same place.
   const keptAs = useRef<string | null>(null);
@@ -73,9 +81,20 @@ export default function RoundPage() {
     const finished = record();
     if (!finished) return;
     saved.current = true;
-    router.replace(
-      `/report?id=${addRound(finished, { temporary: temporary.current, unsent: unsent() ?? endedWith.current, unseen: unseen(), voiceTimings: voiceTimings(), replace: keptAs.current })}`,
-    );
+    const id = addRound(finished, {
+      temporary: temporary.current,
+      unsent: unsent() ?? endedWith.current,
+      unseen: unseen(),
+      voiceTimings: voiceTimings(),
+      replace: keptAs.current,
+    });
+    if (!temporary.current) {
+      let failed = false;
+      for (const [turn, clip] of clips.current) if (finished.log[turn]?.userText && !saveClip(id, "turn-" + turn, clip)) failed = true;
+      if (failed) window.alert("Some recordings could not be kept. Check browser storage.");
+    }
+    clips.current.clear();
+    router.replace("/report?id=" + id);
   }, [view.phase, record, unsent, unseen, voiceTimings, router]);
 
   // The learner went to another screen while the round was going on. A round cannot be picked up again
@@ -138,7 +157,8 @@ export default function RoundPage() {
   const send = (event: RoundEvent) => {
     const before = view.phase;
     const words = answer.trim() || voiceWords.current.draft().trim();
-    if (event.type === "tap_end" && words && !voiceWords.current.pending() && !window.confirm("End round and discard the unsent draft?")) return;
+    if (event.type === "tap_end" && words && !voiceWords.current.pending() && !window.confirm("End round and discard the unsent draft?"))
+      return;
     if (
       event.type === "tap_stuck" &&
       (words || before === "learner_speaking") &&
@@ -157,6 +177,15 @@ export default function RoundPage() {
       const words = voiceWords.current.draft();
       if (words !== "") setAnswer(words);
     }
+    if (
+      facts &&
+      (before === "listening" || before === "learner_speaking") &&
+      event.type === "tap_done" &&
+      event.text.trim() &&
+      currentClip.current
+    )
+      clips.current.set(facts.turn, currentClip.current);
+    if (event.type === "tap_stuck") clips.current.delete(facts?.turn ?? 0);
     dispatch(event);
     // An accepted skip discards only this draft. Repeating or pausing never empties the field.
     if (
@@ -172,6 +201,7 @@ export default function RoundPage() {
   const [rehearsing, setRehearsing] = useState(false);
   const rehearsal = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    currentClip.current = null;
     const panel = rehearsal.current?.querySelector("details");
     const sync = () => setRehearsing(panel?.open ?? false);
     sync();
@@ -244,6 +274,7 @@ export default function RoundPage() {
 
   // Tell the learner when a diagnostic has become practice, while the triggering action is still in view.
   const diagnostic = mode === "Level Test";
+  const scene = mode === "Simulation" ? scenarios.find((s) => s.motion === facts.motion) : null;
   const practiceReason =
     diagnostic && EXAMINER === "live"
       ? switchedInput
@@ -279,9 +310,14 @@ export default function RoundPage() {
             <p className="taken">
               Task {facts.turn} ·{" "}
               {
-                ["Describe a change", "Tell the outcome", "State a position", "Test your reasoning", "Give a short talk", "Answer the audience"][
-                  facts.turn - 1
-                ]
+                [
+                  "Describe a change",
+                  "Tell the outcome",
+                  "State a position",
+                  "Test your reasoning",
+                  "Give a short talk",
+                  "Answer the audience",
+                ][facts.turn - 1]
               }
             </p>
           ) : null}
@@ -290,6 +326,12 @@ export default function RoundPage() {
               {mode === "Speech" ? "Audience" : "Counterpart"} · {options.training.audience}
             </p>
           ) : null}
+          {scene ? (
+            <p className="taken">
+              {scene.adviser} · {scene.objective}
+            </p>
+          ) : null}
+          {mode === "Speech" && facts.turn > 1 ? <p className="taken">Audience question {facts.turn - 1} of 2</p> : null}
           {options?.training.focus ? <p className="taken">{options.training.focus}</p> : null}
           {timed ? <p className="taken">Speak until you finish. The timer is a guide.</p> : null}
           {diagnostic && EXAMINER === "live" ? (
@@ -308,6 +350,20 @@ export default function RoundPage() {
           dispatch={send}
           voice={voice}
           dictation={dictation}
+          preparing={preparing}
+          recording={
+            view.input === "text" && listening && (mode !== "Level Test" || EXAMINER === "stand-in") ? (
+              <div inert={dictation?.busy} ref={rehearsal}>
+                <RecordingPanel
+                  key={view.lineNo}
+                  title="Record and listen"
+                  onKeep={options?.temporary ? undefined : onKeep}
+                  note="Record locally, then type your answer. Close to discard. Only selected clips are kept when you finish the round."
+                  limitMs={timed ? options!.training.minutes * 60000 : 60000}
+                />
+              </div>
+            ) : null
+          }
           examiner={EXAMINER}
           processing={processing}
         />
@@ -319,16 +375,6 @@ export default function RoundPage() {
                 <p className="taken">{log.at(-2)?.final}</p>
                 <p className="record">{log.at(-1)?.userText}</p>
               </details>
-            ) : null}
-            {view.input === "text" && listening && (mode !== "Level Test" || EXAMINER === "stand-in") ? (
-              <div inert={dictation?.busy} ref={rehearsal}>
-                <RecordingPanel
-                  key={view.lineNo}
-                  title="Practise aloud locally"
-                  note="Play back your recording here. Type your answer or use offline keyboard dictation if available. Closing this panel or submitting discards audio."
-                  limitMs={timed ? options!.training.minutes * 60000 : 60000}
-                />
-              </div>
             ) : null}
           </Row>
         ) : null}

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import { useInBrowser, useRounds } from "../../components/hooks.ts";
+import { StudyProgress, RoundMeasures } from "../../components/study-progress.tsx";
 import { LineChart } from "../../components/line-chart.tsx";
 import { LocalTime, Row } from "../../components/parts.tsx";
 import { DEV_TOOLS } from "../../lib/build.ts";
@@ -63,26 +64,9 @@ function Progress() {
             <p className="taken">Includes saved practice with at least one reply. Skipped, excluded and uncertain replies are left out.</p>
             {week.reviewable ? (
               <p className="noted pt-2">
-                You practised a second answer in {week.reviewed} of {week.reviewable} completed {week.reviewable === 1 ? "round" : "rounds"}.
+                You practised a second answer in {week.reviewed} of {week.reviewable} completed {week.reviewable === 1 ? "round" : "rounds"}
+                .
               </p>
-            ) : null}
-            {week.checks.length ? (
-              <section className="pt-4">
-                <h2 className="part">Your phrasebook</h2>
-                <p className="taken">Wording to revisit, grouped by expression. Check the original before changing it.</p>
-                {week.checks.slice(0, 8).map((check, i) => (
-                  <details className="picker border-b border-rule" key={check.phrase} open={i === 0}>
-                    <summary>
-                      {check.phrase} · {check.rounds} {check.rounds === 1 ? "round" : "rounds"}
-                    </summary>
-                    <p className="noted">{check.reason}</p>
-                    <p className="taken">Possible wording · {check.revision}</p>
-                    <Link className="study-link" href={"/report?id=" + encodeURIComponent(check.id) + "#turn-" + check.turn}>
-                      Review turn {check.turn}
-                    </Link>
-                  </details>
-                ))}
-              </section>
             ) : null}
             {week.wait ? (
               <details className="picker pt-3">
@@ -96,6 +80,7 @@ function Progress() {
           </>
         )}
       </Row>
+      {!samples && kept.length ? <StudyProgress list={kept} server={demo ? "demo" : "live"} /> : null}
       <Row ruled>
         <h2 className="part">Live comparisons</h2>
         <p className="taken">
@@ -110,6 +95,18 @@ function Progress() {
               ))}
             </select>
           </label>
+        ) : null}
+        {!samples && rounds.length ? (
+          <details className="picker">
+            <summary>Delivery and reasoning · Last five</summary>
+            <p className="taken">Speech time includes pauses. Rates are estimates. Markers reflect the examiner’s reading.</p>
+            {rounds
+              .slice(-5)
+              .reverse()
+              .map((item) => (
+                <RoundMeasures key={item.id} item={item} />
+              ))}
+          </details>
         ) : null}
         {rounds.length > 0 && !samples && rounds[0]?.record.ledger.training?.mode === "Level Test" ? (
           <div className="pt-4">
@@ -126,8 +123,8 @@ function Progress() {
         ) : null}
         {rounds.length && !samples ? (
           <p className="taken">
-            {rounds.filter((r) => r.again).length} second answers saved · {rounds.filter((r) => r.record.ledger.training?.focus).length} rounds
-            with a carried goal
+            {rounds.filter((r) => r.again).length} second answers saved · {rounds.filter((r) => r.record.ledger.training?.focus).length}{" "}
+            rounds with a carried goal
           </p>
         ) : null}
         {samples ? <p className="lede">Sample rounds. Development only; every line in them is invented.</p> : null}

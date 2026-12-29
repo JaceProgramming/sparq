@@ -143,7 +143,7 @@ export default function SettingsPage() {
           />
         </div>
         <p className="taken pt-2">
-          Import a Sparq JSON export up to 5 MB. Duplicates and expired rounds are skipped. Choose a retention period to import.
+          Saved audio stays in this browser and is deleted with its round. Backups include text only. Import a Sparq JSON export up to 5 MB. Duplicates and expired rounds are skipped. Choose a retention period to import.
         </p>
         <p role="status" className="noted">
           {status}

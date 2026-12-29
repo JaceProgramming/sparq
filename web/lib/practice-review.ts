@@ -8,6 +8,7 @@ export interface PracticeReview {
   headline: string;
   diagnosis: string;
   evidence: { turn: number; quote: string } | null;
+  detail?: { turn: number; quote: string };
   exercises: string[];
   vocabulary: { text: string; meaning: string; example: string }[];
   sentences: { pattern: string; example: string }[];

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Training } from "../../../src/harness/types.ts";
+import { goals, scenarios, difficultyNotes, turnNames, lengthNote } from "../../lib/goals.ts";
 import { Row } from "../../components/parts.tsx";
 import { useRounds } from "../../components/hooks.ts";
 import { RecordingPanel } from "../../components/practice-rehearsal.tsx";
@@ -59,6 +60,7 @@ export function Setup({
   const [ready, setReady] = useState(false);
   const server = examiner === "live" ? "live" : "demo";
   function selectTopic(topic: string) {
+    if (scenarios.some((s) => s.motion === own && s.role === audience)) setAudience("");
     setCustom(false);
     setChosen(topic);
     setError("");
@@ -107,6 +109,11 @@ export function Setup({
         setOwn(plan.motion);
       }
     } else if (params.has("repeat")) setError("This setup is unavailable here. Choose a new round.");
+    const goal = goals.find((g) => g.name === params.get("goal"));
+    if (goal) {
+      setFocus(goal.cue);
+      if (item) setChosen(item.motion);
+    }
     if (params.has("browse") && library.current) library.current.open = true;
     try {
       const items: unknown = JSON.parse(localStorage.getItem(FAVOURITES) ?? "[]");
@@ -150,7 +157,8 @@ export function Setup({
     : custom
       ? own.trim().normalize("NFKC")
       : (selected?.motion ?? "");
-  const role = audience.trim() || (!custom && selected?.role) || "a colleague";
+  const scene = mode === "Simulation" ? scenarios.find((s) => s.motion === motion) : undefined;
+  const role = audience.trim() || scene?.role || (!custom && selected?.role) || "a colleague";
   const length = diagnostic ? 6 : speech ? 3 : (turns ?? defaultTurns);
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -206,7 +214,23 @@ export function Setup({
           </select>
         </div>
         <p className="taken">{notes[mode]}</p>
-        {focus && !diagnostic ? <p className="noted">Carry forward · {focus}</p> : null}
+        {!diagnostic ? (
+          <details className="picker">
+            <summary>{focus ? "Focus · " + focus : "Choose a practice goal"}</summary>
+            <label className="label">
+              Practice goal
+              <select className="field field--plain" value={focus} onChange={(e) => setFocus(e.target.value)}>
+                <option value="">Use the round feedback</option>
+                {focus && !goals.some((g) => g.cue === focus) ? <option value={focus}>{focus}</option> : null}
+                {goals.map((g) => (
+                  <option value={g.cue} key={g.name}>
+                    {g.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </details>
+        ) : null}
       </Row>
       {diagnostic ? (
         <Row ruled>
@@ -220,6 +244,27 @@ export function Setup({
         </Row>
       ) : (
         <Row ruled>
+          {mode === "Simulation" ? (
+            <label className="label block pb-3">
+              Work scenario
+              <select
+                className="field field--plain"
+                value={scene?.name ?? ""}
+                onChange={(e) => {
+                  const s = scenarios.find((scene) => scene.name === e.target.value);
+                  setCustom(!!s);
+                  setOwn(s?.motion ?? "");
+                  setAudience("");
+                  setError("");
+                }}
+              >
+                <option value="">Use the topic library</option>
+                {scenarios.map((s) => (
+                  <option key={s.name}>{s.name}</option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <div className="topic-spot">
             <div className="study-split">
               <span className="label">{custom ? "Your topic" : (selected?.area ?? "Topic")}</span>
@@ -247,6 +292,12 @@ export function Setup({
               {motion || (custom ? "Write a statement below." : "No topics match. Clear a filter or enter a topic.")}
             </p>
           </div>
+          {mode === "Simulation" ? (
+            <div className="scene-brief">
+              <p className="label">Your role · {scene?.adviser ?? "Adviser"}</p>
+              <p className="noted">{scene?.objective ?? "Identify one constraint and agree on the next step."}</p>
+            </div>
+          ) : null}
           <details ref={library} className="picker">
             <summary>Change topic · {topics.length} topics</summary>
             <label className="choice">
@@ -399,17 +450,29 @@ export function Setup({
               >
                 {(speech ? [1, 3, 5] : TURN_CHOICES).map((n) => (
                   <option key={n} value={n}>
-                    {speech ? n + " min + Q&A" : n}
+                    {speech ? n + " min + Q&A" : turnNames[n] + " · " + n}
                   </option>
                 ))}
               </select>
             </label>
           </div>
         ) : null}
+        {!diagnostic ? (
+          <p className="taken pt-2" aria-live="polite">
+            {difficultyNotes[difficulty]} {lengthNote(mode, length)}
+          </p>
+        ) : null}
         {voiceInput ? (
           <div className="options">
             <label className="choice">
-              <input type="radio" name="input" value="text" aria-description={TEXT_INPUT} checked={input === "text"} onChange={() => setInput("text")} />
+              <input
+                type="radio"
+                name="input"
+                value="text"
+                aria-description={TEXT_INPUT}
+                checked={input === "text"}
+                onChange={() => setInput("text")}
+              />
               Text
             </label>
             <label className="choice">
@@ -445,7 +508,9 @@ export function Setup({
           Report only · skip history
         </label>
         {!canStore ? <p role="alert">Storage is unavailable. Keep this tab open.</p> : null}
-        <p className="taken">{examiner === "live" ? examinerNote(examiner) : "Demo · Word rules and local practice. No model is called."}</p>
+        <p className="taken">
+          {examiner === "live" ? examinerNote(examiner) : "Demo · Word rules and local practice. No model is called."}
+        </p>
         {error ? (
           <p className="noted" role="alert">
             {error}

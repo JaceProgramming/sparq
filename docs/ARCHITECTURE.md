@@ -251,3 +251,8 @@ src/store/     Store 구현. 화면의 저장은 `web/lib/rounds.ts`에 있다(D
 - `web/lib/round-machine.ts`가 명시적 되묻기와 무응답, 기기 중단과 요청한 도움을 구분한다. 발표와 질의응답 및 수준 점검은 위의 침묵 타이머에서 제외한다. `web/lib/local-dictation.ts`는 무료 화면의 선택적 텍스트 입력 보조이며, 학습자가 확인 후 제출한 글만 세션에 전달한다.
 - `npm run build:cloudflare`는 `scripts/build-cloudflare.mjs`를 통해 별도 빌드 디렉터리를 만든다. Next.js 정적 내보내기에서 서버 경로, 개발 화면과 예시 기록을 제외하고, 각 문서에 대역이 지정됐는지 확인한다. 기존 로컬 앱의 개발 설정은 바꾸지 않는다.
 - `web/wrangler.json`은 정적 파일만 가리킨다. 대상 계정을 명시한 뒤 `npm run deploy:cloudflare`로 빌드와 배포를 수행한다. 배포 후 여섯 페이지를 직접 열고 API와 개발 주소가 404인지 확인한다.
+
+## 브라우저 복습 (D-040)
+
+- `web/lib/goals.ts`는 연습 목표와 역할 연습용 고정 상황, `web/lib/practice-cycle.ts`는 복습일, 표현 목록과 같은 조건 대조를 계산한다. 모두 브라우저 기록에서 읽으며 별도 모델 호출이 없다.
+- `web/lib/rounds.ts`의 라운드에 선택 필드로 복습 답과 기기 전용 녹음을 둔다. `web/components/local-clip.tsx`가 선택한 녹음만 변환하고 재생에 쓰는 임시 주소를 해제한다. 소리의 보관과 삭제는 [보안과 개인정보](SECURITY_PRIVACY.md)를 따른다.

@@ -20,7 +20,32 @@ export interface Again {
   at: string;
 }
 
+export interface Recall extends Again {
+  turn: number;
+  stage: 1 | 3 | 7 | 30;
+  topic?: string;
+}
+export interface Clip {
+  url: string;
+  seconds: number | null;
+  gaps: number | null;
+}
+
+function validClip(value: unknown): value is Clip {
+  const clip = value as Clip | null;
+  return (
+    !!clip &&
+    typeof clip.url === "string" &&
+    clip.url.length <= 600000 &&
+    /^data:audio\/(webm|ogg|mp4|wav);base64,[A-Za-z0-9+/]+={0,2}$/.test(clip.url) &&
+    (clip.seconds === null || measured(clip.seconds) !== null) &&
+    (clip.gaps === null || (Number.isSafeInteger(clip.gaps) && clip.gaps >= 0))
+  );
+}
+
 export interface StoredRound {
+  recalls?: Recall[];
+  clips?: Record<string, Clip>;
   id: string;
   record: SessionRecord;
   /**
@@ -161,11 +186,37 @@ function isStoredRound(value: unknown): value is StoredRound {
     typeof v.id === "string" &&
     /^[a-zA-Z0-9_-]+$/.test(v.id) &&
     isSessionRecord(v.record) &&
+    (v.recalls === undefined ||
+      (Array.isArray(v.recalls) &&
+        v.recalls.length <= 4 &&
+        v.recalls.every(
+          (a: Recall, i: number) =>
+            a &&
+            a.stage === [1, 3, 7, 30][i] &&
+            Number.isSafeInteger(a.turn) &&
+            a.turn > 0 &&
+            a.turn < (v.record as SessionRecord).log.length &&
+            a.turn === (v.recalls as Recall[])[0]?.turn &&
+            typeof a.at === "string" &&
+            Number.isFinite(Date.parse(a.at)) &&
+            typeof a.text === "string" &&
+            !!a.text.trim() &&
+            a.text.length <= 3000 &&
+            (a.topic === undefined || (typeof a.topic === "string" && a.topic.length <= 160)),
+        ))) &&
+    (v.clips === undefined ||
+      (!!v.clips &&
+        typeof v.clips === "object" &&
+        !Array.isArray(v.clips) &&
+        Object.entries(v.clips).every(([k, c]) => /^(turn-[1-9]\d*|again|recall-(1|3|7|30))$/.test(k) && validClip(c)))) &&
     (v.unsent === null || typeof v.unsent === "string") &&
     typeof v.unseen === "boolean" &&
-    (again === null || (typeof again === "object" && typeof again.text === "string" && typeof again.at === "string" &&
-      (again.turn === undefined || (typeof again.turn === "number" && Number.isSafeInteger(again.turn) &&
-        again.turn > 0 && again.turn < v.record.log.length))))
+    (again === null ||
+      (typeof again === "object" &&
+        typeof again.text === "string" &&
+        typeof again.at === "string" &&
+        (again.turn === undefined ||
+          (typeof again.turn === "number" && Number.isSafeInteger(again.turn) && again.turn > 0 && again.turn < v.record.log.length))))
   );
 }
 
@@ -271,7 +322,22 @@ function write(next: readonly StoredRound[], clear = false, restore = false): vo
       : disk.flatMap((r) => {
           if (!base.has(r.id)) return [r];
           const local = updates.get(r.id);
-          return local ? [local === base.get(r.id) ? r : local] : [];
+          if (!local) return [];
+          const original = base.get(r.id)!;
+          if (local === original) return [r];
+          // Keep unrelated edits from the other tab, especially audio deletions.
+          const clips = { ...r.clips };
+          for (const key of Object.keys(original.clips ?? {})) if (!local.clips?.[key]) delete clips[key];
+          for (const [key, clip] of Object.entries(local.clips ?? {})) if (clip !== original.clips?.[key]) clips[key] = clip;
+          return [
+            {
+              ...local,
+              ...(local.record === original.record ? { record: r.record } : {}),
+              again: r.again ?? local.again,
+              ...(r.recalls && r.recalls.length >= (local.recalls?.length ?? 0) ? { recalls: r.recalls } : {}),
+              ...(Object.keys(clips).length || local.clips ? { clips } : {}),
+            },
+          ];
         });
     for (const r of next) if (!base.has(r.id) && !merged.some((other) => other.id === r.id)) merged.push(r);
     lastId = Math.max(lastId, storedCount(raw));
@@ -321,11 +387,14 @@ export function addRound(
   const id = old?.id ?? `round-${crypto.randomUUID()}`;
   const previous = old?.record.log;
   const keptRecord = previous?.some((t) => t.excluded)
-    ? { ...record, log: record.log.map((t) => previous[t.turn]?.excluded ? { ...t, excluded: true } : t) }
+    ? { ...record, log: record.log.map((t) => (previous[t.turn]?.excluded ? { ...t, excluded: true } : t)) }
     : record;
   const round: StoredRound = {
-    id, record: keptRecord, unsent: more.unsent?.trim() ? more.unsent : null,
-    unseen: more.unseen === true, again: old?.again ?? null,
+    id,
+    record: keptRecord,
+    unsent: more.unsent?.trim() ? more.unsent : null,
+    unseen: more.unseen === true,
+    again: old?.again ?? null,
   };
   const timings = readVoiceTimings(more.voiceTimings);
   if (timings) round.voiceTimings = timings;
@@ -348,12 +417,71 @@ export function addRound(
 }
 
 /** Keep the learner's second answer with its round. The first one kept stays: it is done once. */
-export function setAgain(id: string, again: Again): void {
+export function setAgain(id: string, again: Again): boolean {
   const now = loaded();
   const item = now.find((round) => round.id === id);
-  if (!item || item.again !== null || !again.text.trim()) return;
-  if (again.turn !== undefined && (!Number.isSafeInteger(again.turn) || again.turn < 1 || !item.record.log[again.turn])) return;
+  if (!item || item.again !== null || !again.text.trim()) return false;
+  if (again.turn !== undefined && (!Number.isSafeInteger(again.turn) || again.turn < 1 || !item.record.log[again.turn])) return false;
   write(now.map((round) => (round.id === id ? { ...round, again } : round)));
+  changed();
+  // A simultaneous save keeps the other tab’s object. Its audio must stay paired with that answer.
+  return loaded().some((r) => r.id === id && r.again === again);
+}
+
+export function saveRecall(id: string, answer: Recall): boolean {
+  const list = loaded();
+  const item = list.find((r) => r.id === id);
+  if (!item || item.record.ended !== "closed" || retention() === "private") return false;
+  const turn = item.record.log[answer.turn];
+  if (
+    !turn?.userText ||
+    turn.excluded ||
+    turn.signals?.transcriptUncertain ||
+    turn.silent ||
+    turn.kind === "stuck" ||
+    turn.kind === "clarifying"
+  )
+    return false;
+  const next = { ...item, recalls: [...(item.recalls ?? []), answer] };
+  if (!isStoredRound(next)) return false;
+  write(list.map((r) => (r === item ? next : r)));
+  changed();
+  return loaded().some((r) => r.id === id && r.recalls?.includes(answer));
+}
+
+/** A refused audio write must never put a saved text answer at risk. */
+export function saveClip(id: string, key: string, clip: Clip): boolean {
+  const list = loaded();
+  const item = list.find((r) => r.id === id);
+  if (!item || unsaved || retention() === "private" || !validClip(clip)) return false;
+  if (
+    key === "again"
+      ? !item.again
+      : key.startsWith("recall-")
+        ? !item.recalls?.some((a) => key === "recall-" + a.stage)
+        : !/^turn-[1-9]\d*$/.test(key) || !item.record.log[Number(key.slice(5))]?.userText
+  )
+    return false;
+  const next = { ...item, clips: { ...item.clips, [key]: clip } };
+  write(list.map((r) => (r === item ? next : r)));
+  if (unsaved) {
+    rounds = list;
+    unsaved = false;
+    return false;
+  }
+  changed();
+  return loaded().some((r) => r.id === id && r.clips?.[key]?.url === clip.url);
+}
+
+export function deleteClip(id: string, key: string) {
+  write(
+    loaded().map((r) => {
+      if (r.id !== id || !r.clips?.[key]) return r;
+      const clips = { ...r.clips };
+      delete clips[key];
+      return { ...r, clips };
+    }),
+  );
   changed();
 }
 
@@ -426,7 +554,7 @@ export function roundsUnsaved(): boolean {
 
 /** Every round as one text, for the learner to keep as a file. */
 export function exportRounds(list: readonly StoredRound[], exportedAt: string): string {
-  return JSON.stringify({ shape: SHAPE, exportedAt, rounds: list }, null, 2);
+  return JSON.stringify({ shape: SHAPE, exportedAt, rounds: list.map(({ clips, ...item }) => item) }, null, 2);
 }
 
 export const IMPORT_MAX_BYTES = 5 * 1024 * 1024;
@@ -441,16 +569,20 @@ export function importRounds(raw: string): number {
   } catch {
     throw new Error("Choose a Sparq JSON export.");
   }
-  if (data?.shape !== SHAPE || !Array.isArray(data.rounds) || typeof data.exportedAt !== "string" ||
+  if (
+    data?.shape !== SHAPE ||
+    !Array.isArray(data.rounds) ||
+    typeof data.exportedAt !== "string" ||
     !Number.isFinite(Date.parse(data.exportedAt)) ||
-    !data.rounds.every((r: unknown) => isStoredRound(r) && restorable(r.record)))
+    !data.rounds.every((r: unknown) => isStoredRound(r) && restorable(r.record))
+  )
     throw new Error("This export contains an unreadable round or uses a different format.");
   if (retention() === "private") throw new Error("Choose a storage period before importing rounds.");
   if (hasDamagedRounds()) throw new Error("Some saved rounds are unreadable. Export them before importing more.");
   const current = loaded();
   if (unsaved || !theShelf()) throw new Error("This tab cannot save more rounds. Export your data first.");
   const known = new Set(current.map((row) => row.id));
-  const additions = unexpired(parseRounds(raw)).filter((row) => {
+  const additions = unexpired(parseRounds(raw).map(({ clips, ...item }) => item)).filter((row) => {
     if (known.has(row.id)) return false;
     known.add(row.id);
     return true;

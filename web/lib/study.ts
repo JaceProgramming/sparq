@@ -1,3 +1,4 @@
+import { goals, scenarios } from "./goals.ts";
 import type { Training } from "../../src/harness/types.ts";
 import { speechStats } from "../../src/harness/stats.ts";
 import { carryGoal, coach, comparable, group, modeOf, source } from "./coach.ts";
@@ -69,7 +70,10 @@ export function suggestedDifficulty(list: readonly StoredRound[]): Training["dif
     )
   )
     return level === "Guided" ? "Standard" : "Challenge";
-  if (level !== "Guided" && evidence.every((rows) => rows.filter((t) => t.observation?.addresses_question === "no").length > rows.length / 2))
+  if (
+    level !== "Guided" &&
+    evidence.every((rows) => rows.filter((t) => t.observation?.addresses_question === "no").length > rows.length / 2)
+  )
     return level === "Challenge" ? "Standard" : "Guided";
   return null;
 }
@@ -142,12 +146,13 @@ export function findRounds(
   const text = query.trim().toLowerCase();
   return list
     .filter(
-      ({ record: r, again }) =>
+      ({ record: r, again, recalls }) =>
         (!mode || modeOf(r) === mode) &&
         (!text ||
           r.motion.toLowerCase().includes(text) ||
           r.log.some((t) => t.userText?.toLowerCase().includes(text)) ||
-          again?.text.toLowerCase().includes(text)) &&
+          again?.text.toLowerCase().includes(text) ||
+          recalls?.some((a) => a.text.toLowerCase().includes(text) || a.topic?.toLowerCase().includes(text))) &&
         (filter === "all" ||
           (filter === "stopped" && r.ended === "stopped") ||
           (filter === "comparable" && comparable(r)) ||
@@ -206,7 +211,9 @@ export function studyWeek(list: readonly StoredRound[], now: number) {
   }
   waits.sort((a, b) => a - b);
   const n = waits.length;
-  const wait = n ? { n, median: (waits[Math.floor((n - 1) / 2)]! + waits[Math.floor(n / 2)]!) / 2, p95: waits[Math.ceil(0.95 * n) - 1]! } : null;
+  const wait = n
+    ? { n, median: (waits[Math.floor((n - 1) / 2)]! + waits[Math.floor(n / 2)]!) / 2, p95: waits[Math.ceil(0.95 * n) - 1]! }
+    : null;
   return {
     rounds,
     words,
@@ -216,5 +223,44 @@ export function studyWeek(list: readonly StoredRound[], now: number) {
     reviewed,
     wait,
     checks: [...checks.values()].reverse().sort((a, b) => b.rounds - a.rounds),
+  };
+}
+
+/** A user-initiated weekly rotation. An explicit choice always takes priority. */
+export function dailyPlan(list: readonly StoredRound[], now: number, server: Source): Plan {
+  const { plan } = nextPractice(list, now, server);
+  const day = now ? new Date(now).getDay() : 0;
+  const mode = (["Conversation", "Conversation", "Debate", "Simulation", "Speech", "Debate", "Conversation"] as const)[day]!;
+  const recent = list.filter((r) => source(r.record) === server);
+  if (day === 0) {
+    const earlier = recent.find(
+      (r) =>
+        r.record.ended === "closed" &&
+        Date.parse(r.record.endedAt) <= now - 7 * 86400000 &&
+        modeOf(r.record) !== "Level Test" &&
+        r.record.input === plan.input &&
+        repeatPlan(r, server, server === "live"),
+    );
+    if (earlier) return repeatPlan(earlier, server, server === "live")!;
+  }
+  const scene =
+    mode === "Simulation" ? scenarios[recent.filter((r) => modeOf(r.record) === "Simulation").length % scenarios.length]! : null;
+  const goal = goals[[0, 4, 3, 4, 5, 3, 1][day]!]!;
+  return {
+    ...plan,
+    turns: mode === "Speech" ? 3 : 6,
+    motion: scene?.motion ?? plan.motion,
+    training: {
+      mode,
+      source: server,
+      minutes: mode === "Speech" ? 1 : 0,
+      difficulty: plan.training.difficulty,
+      focus: goal.cue,
+      ...(scene
+        ? { audience: scene.role }
+        : mode === "Speech"
+          ? { audience: topics.find((t) => t.motion === plan.motion)?.role ?? "a colleague" }
+          : {}),
+    },
   };
 }

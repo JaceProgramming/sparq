@@ -15,7 +15,7 @@ import { SAMPLES } from "../../lib/samples.ts";
 function RoundList({ rounds }: { rounds: readonly StoredRound[] }) {
   return (
     <ul>
-      {rounds.map(({ id, record, again }) => {
+      {rounds.map(({ id, record, again, recalls }) => {
         const round = summarize(record);
         return (
           <li key={id}>
@@ -23,6 +23,7 @@ function RoundList({ rounds }: { rounds: readonly StoredRound[] }) {
               <span className="label">
                 {modeOf(record)} · {source(record) === "demo" ? "Demo" : record.input}
                 {record.ended === "stopped" ? " · Ended early" : again ? " · Second answer saved" : ""}
+                {recalls?.length ? " · "+recalls.length+" follow-up attempts":null}
               </span>
               <span className="noted block font-medium">{round.motion}</span>
               <span className="taken block">

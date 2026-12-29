@@ -56,6 +56,7 @@ written for the picture.
 - **120 topics** in twelve areas, or a statement of your own.
 - **A report after each round.** It picks one point to practise, shows the turn
   it came from, and lets you write or record a second answer and compare the two.
+- Choose a goal, try a work scenario and revisit answers after 1, 3, 7 and 30 days while the round is kept. Progress groups recurring phrases and compares opening answers. Local recordings are optional, stay with the round and are omitted from exports.
 - **History and Progress** stay in your browser. Nothing is uploaded. Settings
   can export a file and import it on another device.
 - **Voice rounds** with a real model: your speech goes to live transcription and

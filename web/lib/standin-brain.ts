@@ -1,3 +1,4 @@
+import { scenarios } from "./goals.ts";
 import { check, fallbackLine } from "../../src/harness/guards.ts";
 import { type Observation, neutralObservation } from "../../src/harness/observation.ts";
 import { type Brain, type CallMeta, type ObserveInput, type WriteInput, ZERO_USAGE } from "../../src/harness/types.ts";
@@ -151,6 +152,14 @@ function trainingLine({ move, ledger, userText }: WriteInput): string | null {
   if (move.kind !== "follow_up" || !ledger.dialogue || !userText) return null;
   const mode = ledger.training?.mode;
   const turn = ledger.counters.turn;
+  if (mode === "Simulation" && userText.includes("?") && !/\d/.test(userText)) {
+    const scene = scenarios.find(s=>s.motion===ledger.topic && s.role===ledger.training?.audience);
+    if (scene) {
+      const topic = /\b(?:budget|costs?|price|spend|afford)\b/i.test(userText) ? "budget"
+        : /\b(?:deadline|when|time|schedule|arrive|due)\b/i.test(userText) ? "deadline" : null;
+      if (topic && !ledger.dialogue.details.some(d=>d.topic===topic)) return scene[topic]+" "+move.prompt;
+    }
+  }
   if (mode === "Simulation" && turn === 1 && userText.includes("?")) {
     if (/\b(?:budget|cost|price|spend|afford)\b/i.test(userText)) return "What costs would you check before suggesting a budget?";
     if (/\b(?:deadline|when|time|schedule)\b/i.test(userText)) return "Which part of your recommendation depends on the deadline?";

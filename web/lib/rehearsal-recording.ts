@@ -1,4 +1,4 @@
-/** Rehearsal audio is held only for playback in the tab that recorded it. */
+/** The recorder returns an in-memory clip. Only the explicit keep control can attach it to a saved answer. */
 export const REHEARSAL_RECORDING_MS = 60_000;
 const FINISH_RECORDING_MS = 5_000;
 

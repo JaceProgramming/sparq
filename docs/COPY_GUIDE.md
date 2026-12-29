@@ -194,7 +194,7 @@
 | 실패한 턴 다시 보내기 | Send again |
 | 텍스트로 전환 | Switch to text |
 | 기기 내 받아쓰기 | Dictate on device, Cancel, Stop dictation |
-| 소리 내어 연습하기 | Practise aloud locally |
+| 소리 내어 연습하기 | Record and listen |
 | 마이크 다시 요청, 연결 다시 시도 | Try again |
 | 리포트 열기 | Open report. 텍스트의 정상 종료 시 자동으로 연다 |
 | 연습한 답 비교 | Save and compare, Compare in this tab |
@@ -340,3 +340,15 @@ reducer의 규칙에서 오는 숫자는 3절의 약점 표 아래에 적은 대
 | 상세 검토 | Review nine speaking skills, Wording checks, Exclude from assessment | 원문을 남기고 평가에서만 뺄 수 있음을 알린다 |
 | 기기 내 받아쓰기 | Waiting for microphone permission. / Listening on this device. Stop to edit your answer. / Finishing dictation. / Check the words before you send. | 기기 내 처리를 확인한 뒤에만 해당 버튼을 제공한다 |
 | 기기 내 받아쓰기 중단 | No words heard. Type or try again. / Dictation stopped. You can keep typing. / Draft limit reached. Shorten your answer to continue. | 현재 초안은 남긴다. 자동 제출하지 않는다 |
+
+## 9. 개인 연습 (D-040)
+
+| 위치 | 영어 문구 | 뜻 |
+|---|---|---|
+| 홈 | Daily practice, Practice steps, Start today’s routine | 시간은 About 15 min으로 안내한다 |
+| 목표 | Choose a practice goal, Clarity, Precision, Fluency, Reasoning, Interaction, Persuasion | 난도와 별개다 |
+| 역할 | Work scenario, Your role, Your counterpart | School consultation, Contract renewal, Delayed launch, Refund request |
+| 리포트 | Could this detail help?, Before · Turn 1, After · Second answer, Only in your first answer | 차이를 나타내고 평가하지 않는다 |
+| 복습 | Answer from memory, Save and reveal, Apply it in 2 minutes, Back to practice | 원문은 제출 뒤에 보인다 |
+| 녹음 | Record and listen, Keep audio when I submit this turn, Keep audio with my saved answer, Delete saved audio | 브라우저 보관과 내보내기 제외를 구분한다 |
+| 진행 | Your phrasebook, Find a phrase, Read the exchange, Then and now, Repeat a topic | 대역 기록은 Demo self-review로 표시한다 |

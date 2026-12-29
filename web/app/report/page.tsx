@@ -6,13 +6,14 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useInBrowser, useRounds } from "../../components/hooks.ts";
 import { ConfirmDelete } from "../../components/keep.tsx";
 import { Notice, Row } from "../../components/parts.tsx";
+import { ReviewHistory, Transfer } from "../../components/study-progress.tsx";
 import { ReportView } from "../../components/report-view.tsx";
 import { TurnLogTable } from "../../components/turn-log.tsx";
 import { DEV_TOOLS } from "../../lib/build.ts";
 import { KEPT_HERE } from "../../lib/copy.ts";
 import { reportProgress } from "../../lib/progress-model.ts";
 import { buildReport } from "../../lib/report-model.ts";
-import { type Again, removeRound, setAgain, temporaryRound, discardTemporary, setExcluded } from "../../lib/rounds.ts";
+import { type Again, saveClip, removeRound, setAgain, temporaryRound, discardTemporary, setExcluded } from "../../lib/rounds.ts";
 import { armStart, followOn } from "../../lib/study.ts";
 import { thisServersExaminer } from "../../lib/examiner.ts";
 import { SAMPLES } from "../../lib/samples.ts";
@@ -44,7 +45,10 @@ function Report() {
   const unseen = found?.unseen;
   const voiceTimings = found?.voiceTimings;
   // Built from the round's record, not from the whole entry: keeping the second answer does not rebuild the report.
-  const report = useMemo(() => (record ? buildReport(record, { unsent, unseen, voiceTimings }) : null), [record, unsent, unseen, voiceTimings]);
+  const report = useMemo(
+    () => (record ? buildReport(record, { unsent, unseen, voiceTimings }) : null),
+    [record, unsent, unseen, voiceTimings],
+  );
   const router = useRouter();
   const sample = found !== undefined && !rounds.includes(found);
   const next = useMemo(
@@ -111,6 +115,7 @@ function Report() {
                 refresh((n) => n + 1);
               }
         }
+        followUps={!sample ? <ReviewHistory item={found} /> : null}
         nextPractice={
           next ? (
             <div>
@@ -118,6 +123,7 @@ function Report() {
                 Next · {next.training.mode} · {next.training.mode === "Speech" ? "1 minute + Q&A" : "3 turns"}
               </p>
               <p className="noted pb-3">{next.motion}</p>
+              {found.again ? <Transfer goal={next.training.focus ?? report.review.headline} topic={next.motion} /> : null}
               <button
                 type="button"
                 disabled={opening}
@@ -136,10 +142,16 @@ function Report() {
         report={report}
         history={history}
         again={found.again ?? (tried?.id === found.id ? tried.answer : null)}
-        onAgain={(text, turn) => {
+        onAgain={(text, turn, clip) => {
           const answer = { text, turn, at: new Date().toISOString() };
           if (sample) setTried({ id: found.id, answer });
-          else setAgain(found.id, answer);
+          else {
+            if (!setAgain(found.id, answer)) {
+              window.alert("The round changed in another tab. This attempt was not saved.");
+              return;
+            }
+            if (clip && !saveClip(found.id, "again", clip)) window.alert("Audio could not be kept. Check browser storage.");
+          }
         }}
         remove={
           sample ? undefined : (

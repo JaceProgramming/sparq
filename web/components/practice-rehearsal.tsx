@@ -10,6 +10,8 @@ import {
   type RehearsalRecording,
   type RehearsalRecordingUpdate,
 } from "../lib/rehearsal-recording.ts";
+import { KeepClip } from "./local-clip.tsx";
+import type { Clip } from "../lib/rounds.ts";
 import { useInBrowser } from "./hooks.ts";
 import { Mark, Row } from "./parts.tsx";
 import "../app/rehearsal.css";
@@ -19,7 +21,7 @@ async function openMicrophone(): Promise<RehearsalInput> {
   const releaseTracks = () => stream.getTracks().forEach((track) => track.stop());
   try {
     if (document.hidden) throw new Error("The rehearsal is not visible.");
-    const recorder = new MediaRecorder(stream);
+    const recorder = new MediaRecorder(stream, { audioBitsPerSecond: 24000 });
     const stop = () => {
       if (recorder.state !== "inactive") recorder.stop();
     };
@@ -62,21 +64,31 @@ const RECORDER_MESSAGE: Record<RecorderStatus, string> = {
   failed: "Recording could not be made. Try again or practice aloud.",
 };
 
-export function RecordingPanel({ title, note, limitMs }: { title: string; note: string; limitMs?: number }) {
+// Only one panel may request or hold the microphone, including while permission is pending.
+let cancelActive: (() => void) | null = null;
+type ClipOptions = { onKeep?: (clip: Clip | null | "busy") => void; keepLabel?: string };
+
+export function RecordingPanel({ title, note, limitMs, onKeep }: ClipOptions & { title: string; note: string; limitMs?: number }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
-    <details className="picker" onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <details
+      className="picker"
+      onToggle={(event) => {
+        setOpen(event.currentTarget.open);
+        if (!event.currentTarget.open) onKeep?.(null);
+      }}
+    >
       <summary>{title}</summary>
       <p className="taken" id={id}>
         {note}
       </p>
-      {open ? <RehearsalAudio privacyId={id} limitMs={limitMs} /> : null}
+      {open ? <RehearsalAudio privacyId={id} limitMs={limitMs} onKeep={onKeep} keepLabel="Keep audio when I submit this turn" /> : null}
     </details>
   );
 }
 
-export function RehearsalAudio({ privacyId, limitMs }: { privacyId: string; limitMs?: number }) {
+export function RehearsalAudio({ privacyId, limitMs, onKeep, keepLabel }: ClipOptions & { privacyId: string; limitMs?: number }) {
   const inBrowser = useInBrowser();
   const supported =
     inBrowser &&
@@ -84,6 +96,7 @@ export function RehearsalAudio({ privacyId, limitMs }: { privacyId: string; limi
     typeof navigator.mediaDevices?.getUserMedia === "function" &&
     typeof URL.createObjectURL === "function";
   const [status, setStatus] = useState<RecorderStatus>("idle");
+  const [audio, setAudio] = useState<Blob | null>(null);
   const [clipUrl, setClipUrl] = useState<string | null>(null);
   const ownedUrl = useRef<string | null>(null);
   const recording = useRef<RehearsalRecording | null>(null);
@@ -101,6 +114,12 @@ export function RehearsalAudio({ privacyId, limitMs }: { privacyId: string; limi
     ownedUrl.current = null;
   }, []);
 
+  const cancel = useCallback(() => {
+    recording.current?.dispose();
+    recording.current = null;
+    setStatus(ownedUrl.current ? "recorded" : "idle");
+    if (cancelActive === cancel) cancelActive = null;
+  }, []);
   useEffect(() => {
     const onVisibility = () => {
       if (document.hidden) {
@@ -109,9 +128,9 @@ export function RehearsalAudio({ privacyId, limitMs }: { privacyId: string; limi
       }
     };
     const leave = () => {
-      recording.current?.dispose();
-      recording.current = null;
+      cancel();
       releaseClip();
+      setAudio(null);
       setStatus("idle");
       setClipUrl(null);
     };
@@ -120,11 +139,10 @@ export function RehearsalAudio({ privacyId, limitMs }: { privacyId: string; limi
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", leave);
-      recording.current?.dispose();
-      recording.current = null;
+      cancel();
       releaseClip();
     };
-  }, [releaseClip]);
+  }, [releaseClip, cancel]);
 
   const busy = status === "requesting" || status === "recording" || status === "finishing";
   const action = () => {
@@ -134,22 +152,27 @@ export function RehearsalAudio({ privacyId, limitMs }: { privacyId: string; limi
       return;
     }
     if (status === "requesting") {
-      recording.current?.dispose();
-      recording.current = null;
-      setStatus(clipUrl ? "recorded" : "idle");
+      cancel();
       return;
     }
     if (!supported || recording.current) return;
     player.current?.pause();
+    onKeep?.(null);
+    cancelActive?.();
+    cancelActive = cancel;
     recording.current = beginRehearsalRecording(
       openMicrophone,
       (update) => {
-        if (update.kind === "recorded" || update.kind === "permission-denied" || update.kind === "failed") recording.current = null;
+        if (update.kind === "recorded" || update.kind === "permission-denied" || update.kind === "failed") {
+          recording.current = null;
+          if (cancelActive === cancel) cancelActive = null;
+        }
         if (update.kind === "recorded") {
           try {
             const url = URL.createObjectURL(update.audio);
             releaseClip();
             ownedUrl.current = url;
+            setAudio(update.audio);
             setClipUrl(url);
           } catch {
             setStatus("failed");
@@ -189,6 +212,8 @@ export function RehearsalAudio({ privacyId, limitMs }: { privacyId: string; limi
             type="button"
             onClick={() => {
               releaseClip();
+              onKeep?.(null);
+              setAudio(null);
               setClipUrl(null);
               setStatus("idle");
               control.current?.focus();
@@ -201,6 +226,9 @@ export function RehearsalAudio({ privacyId, limitMs }: { privacyId: string; limi
           {message}
         </p>
       </div>
+      {onKeep && clipUrl && !busy && audio ? (
+        <KeepClip key={clipUrl} audio={audio} label={keepLabel ?? "Keep audio with my saved answer"} onKeep={onKeep} />
+      ) : null}
       {clipUrl && !busy ? (
         <audio
           className="block w-full max-w-measure"
@@ -239,6 +267,7 @@ function SelfChecks({ items, hidden = false }: { items: readonly string[]; hidde
 export function PracticeRehearsal({
   prompt,
   original,
+  detail,
   checks,
   pattern,
   example,
@@ -249,14 +278,17 @@ export function PracticeRehearsal({
 }: {
   prompt: string;
   original: string | null;
+  detail?: PracticeReview["detail"];
+
   checks: readonly string[];
   pattern: string | null;
   example: PracticeReview["rehearsal"]["example"];
   comparison: Comparison | null;
-  onCompare?: (text: string, turn: number) => void;
+  onCompare?: (text: string, turn: number, clip: Clip | null) => void;
   localOnly: boolean;
   ref?: Ref<PracticeRehearsalHandle>;
 }) {
+  const [clip, onKeep] = useState<Clip | null | "busy">(null);
   const seed = example?.revision ?? "";
   const [draft, setDraft] = useState(seed);
   const [edited, setEdited] = useState(false);
@@ -333,12 +365,19 @@ export function PracticeRehearsal({
   const issue = comparisonIssue(draft);
   const replace = pending && pending.turn !== turn;
   const compare = () => {
-    if (!issue && !pending && turn !== undefined) onCompare?.(draft.trim(), turn);
+    if (clip !== "busy" && !issue && !pending && draft.trim() !== excerpt?.trim() && turn !== undefined)
+      onCompare?.(draft.trim(), turn, clip);
   };
   const starter = revision || shownExample ? null : pattern;
   const needsDetail = !canCompare && (revision?.needsDetail ?? shownExample?.needsDetail) && /\[[^\]]+\]/.test(draft);
   const sourceId = useId();
-  const describedBy = [excerpt ? sourceId : null, starter || needsDetail ? hintId : null, pending ? pendingId : null, canCompare ? comparisonId : null, privacyId]
+  const describedBy = [
+    excerpt ? sourceId : null,
+    starter || needsDetail ? hintId : null,
+    pending ? pendingId : null,
+    canCompare ? comparisonId : null,
+    privacyId,
+  ]
     .filter(Boolean)
     .join(" ");
   const revisionChecks = revision
@@ -356,6 +395,12 @@ export function PracticeRehearsal({
             <blockquote id={sourceId} className="review-quote">
               <span className="rehearsal-caption block">From turn {turn}</span>
               <q>{excerpt}</q>
+            </blockquote>
+          ) : null}
+          {detail && !revision ? (
+            <blockquote className="review-quote">
+              <span className="rehearsal-caption block">Turn {detail.turn} · Could this detail help?</span>
+              <q>{detail.quote}</q>
             </blockquote>
           ) : null}
           <h2 className="rehearsal-question" id={headingId}>
@@ -396,7 +441,9 @@ export function PracticeRehearsal({
             {pending ? (
               <div className="transcript-feedback">
                 <p className="noted" id={pendingId} role="status">
-                  {replace ? `Replace your draft with the revision from turn ${pending.turn}?` : "Add this transcript revision to your draft?"}
+                  {replace
+                    ? `Replace your draft with the revision from turn ${pending.turn}?`
+                    : "Add this transcript revision to your draft?"}
                 </p>
                 <p className="record pt-2">{pending.suggestion}</p>
                 <div className="flex flex-wrap items-center gap-3 pt-3">
@@ -425,14 +472,17 @@ export function PracticeRehearsal({
             {canCompare ? (
               <>
                 <p className="rehearsal-caption" id={comparisonId} role="status">
-                  {issue ?? (localOnly
-                    ? `Compare up to 3 sentences with turn ${turn}. Leaving clears the comparison.`
-                    : `Save one answer in up to 3 sentences. Compare it with turn ${turn}.`)}
+                  {issue ??
+                    (draft.trim() === excerpt?.trim()
+                      ? "Change the original wording to compare your answers."
+                      : localOnly
+                        ? `Compare up to 3 sentences with turn ${turn}. Leaving clears the comparison.`
+                        : `Save one answer in up to 3 sentences. Compare it with turn ${turn}.`)}
                 </p>
                 <button
                   type="button"
                   className="btn btn--primary justify-self-start"
-                  disabled={!!issue || !!pending}
+                  disabled={clip === "busy" || !!issue || !!pending || draft.trim() === excerpt?.trim()}
                   onClick={compare}
                   aria-describedby={comparisonId}
                   aria-keyshortcuts="Control+Enter Meta+Enter"
@@ -441,9 +491,9 @@ export function PracticeRehearsal({
                 </button>
               </>
             ) : null}
-            <RehearsalAudio privacyId={privacyId} />
+            <RehearsalAudio key={turn} privacyId={privacyId} onKeep={canCompare && !localOnly ? onKeep : undefined} />
             <p className="rehearsal-caption" id={privacyId}>
-              Unsaved edits and audio disappear when you leave.
+              Unsaved drafts and unsaved audio disappear when you leave.
             </p>
           </div>
           <div className="rehearsal-options">

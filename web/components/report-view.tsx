@@ -6,7 +6,7 @@ import type { ProgressPoint } from "../lib/progress-model.ts";
 import type { OpenItem, ReportModel } from "../lib/report-model.ts";
 import type { SessionRecord } from "../../src/harness/record.ts";
 import { coach, goalReview, modeOf, source, comparisonReason, withheld, selfReview } from "../lib/coach.ts";
-import type { Again } from "../lib/rounds.ts";
+import type { Again, Clip } from "../lib/rounds.ts";
 import { comparisonFor } from "../lib/report-model.ts";
 import { AgainSection } from "./again.tsx";
 import { LocalTime, Mark, Row, Said } from "./parts.tsx";
@@ -53,6 +53,7 @@ export function ReportView({
   again = null,
   onAgain,
   nextPractice,
+  followUps,
   remove,
 }: {
   record: SessionRecord;
@@ -63,9 +64,10 @@ export function ReportView({
   history?: readonly ProgressPoint[];
   /** The learner's second answer, once they have given it. */
   again?: Again | null;
-  onAgain: (text: string, turn: number) => void;
+  onAgain: (text: string, turn: number, clip: Clip | null) => void;
   /** The control that deletes this round, where there is one. */
   nextPractice?: ReactNode;
+  followUps?: ReactNode;
   remove?: ReactNode;
 }) {
   const { counts } = report;
@@ -89,7 +91,8 @@ export function ReportView({
     <article className="round-report">
       <Row>
         <p className="label">
-          {mode} · {demo ? "Demo · practice only" : source(record) === "legacy" ? "Older record" : record.input === "voice" ? "Voice" : "Text"}
+          {mode} ·{" "}
+          {demo ? "Demo · practice only" : source(record) === "legacy" ? "Older record" : record.input === "voice" ? "Voice" : "Text"}
         </p>
         {privateView ? (
           <p role="status" className="taken">
@@ -106,7 +109,11 @@ export function ReportView({
         </div>
         {id ? (
           <p className="taken" role="status">
-            {demo ? "Demo rounds count as practice only." : reason ? "Outside live comparisons · " + reason : "Included in live comparisons"}
+            {demo
+              ? "Demo rounds count as practice only."
+              : reason
+                ? "Outside live comparisons · " + reason
+                : "Included in live comparisons"}
           </p>
         ) : null}
         {report.omitted ? (
@@ -120,7 +127,7 @@ export function ReportView({
             {!profile.level && (!id || !reason) ? <p className="taken">{profile.nextStep}</p> : null}
           </>
         ) : null}
-        {record.ledger.training?.focus ? (
+        {record.ledger.training?.focus && record.ledger.training.focus !== report.review.headline ? (
           <p className="taken pt-2">
             Previous goal · {record.ledger.training.focus} · {goalReview(record)}
           </p>
@@ -137,10 +144,11 @@ export function ReportView({
         pattern={report.review.rehearsal.pattern}
         example={report.review.rehearsal.example}
         comparison={report.comparison}
+        detail={report.review.detail}
         onCompare={again ? undefined : onAgain}
         localOnly={!id}
       />
-      <AgainSection pair={pair} again={again?.text ?? null} excluded={!!pair && withheld(record.log[pair.turn]!)} localOnly={!id} />
+      <AgainSection id={id} pair={pair} again={again?.text ?? null} excluded={!!pair && withheld(record.log[pair.turn]!)} localOnly={!id} />
       <div className="report-actions">
         <Row ruled>
           {nextPractice ?? (
@@ -158,6 +166,7 @@ export function ReportView({
           </Row>
         </section>
       ) : null}
+      {followUps}
       <ReportDetail id="profile" title={mode === "Level Test" ? "Review your six answers" : "Speaking profile and wording checks"}>
         <Row ruled>
           <h2 className="part">Speaking profile</h2>
@@ -191,8 +200,8 @@ export function ReportView({
                   <summary>How this level is calculated</summary>
                   <p>
                     Six observed live answers and at least 80 words, without replay, help or mode changes. At least five direct replies, two
-                    linking phrases and one concrete example give level 3. Three direct replies give level 2. Fewer give level 1. These practice
-                    thresholds have not been calibrated.
+                    linking phrases and one concrete example give level 3. Three direct replies give level 2. Fewer give level 1. These
+                    practice thresholds have not been calibrated.
                   </p>
                 </details>
               ) : null}
@@ -223,7 +232,7 @@ export function ReportView({
         </Row>
       </ReportDetail>
       {mode === "Debate" && !demo ? <RoundAssessment assessment={report.assessment} voice={report.input === "voice"} /> : null}
-      <ReportPracticeReference review={report.review} />
+      {report.review.sentences.length || report.review.vocabulary.length ? <ReportPracticeReference review={report.review} /> : null}
       <details className="review-detail review-reference" id="charts">
         <summary>Answer charts{history?.length ? " and study trends" : ""}</summary>
         <ReportCharts report={report} history={history} />
@@ -253,7 +262,11 @@ export function ReportView({
                   <p className="taken">Uncertain transcript. This turn is outside the assessment and counts.</p>
                 ) : exclude && record.log[index + 1]?.userText && !turn.learner.silent ? (
                   <label className="choice">
-                    <input type="checkbox" checked={!!record.log[index + 1]?.excluded} onChange={(e) => exclude(index + 1, e.target.checked)} />
+                    <input
+                      type="checkbox"
+                      checked={!!record.log[index + 1]?.excluded}
+                      onChange={(e) => exclude(index + 1, e.target.checked)}
+                    />
                     Exclude from assessment
                   </label>
                 ) : null}
@@ -295,7 +308,9 @@ export function ReportView({
       {mode === "Debate" ? (
         <ReportDetail id="notes" title="Examiner notes">
           <Row>
-            <p className="lede">What the examiner noted during the round. A note is a reading of your words. It may not match what you meant.</p>
+            <p className="lede">
+              What the examiner noted during the round. A note is a reading of your words. It may not match what you meant.
+            </p>
 
             <h3 className="label pt-6">Your claim</h3>
             {report.claim.kind === "stated" ? (

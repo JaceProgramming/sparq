@@ -124,6 +124,8 @@ export function LiveView({
   dispatch,
   voice,
   dictation,
+  recording,
+  preparing,
   processing,
   examiner,
   played = true,
@@ -134,6 +136,8 @@ export function LiveView({
   onAnswer: (text: string) => void;
   dispatch: (event: RoundEvent) => void;
   voice?: VoiceFacts;
+  recording?: ReactNode;
+  preparing?: boolean;
   dictation?: { busy: boolean; label: string; status: string; toggle: () => void } | null;
   processing?: VoiceProcessingStage | null;
   /** Which examiner the round has, said under the controls. Null where a state is drawn to be looked at. */
@@ -241,7 +245,7 @@ export function LiveView({
 
   // In a voice round with a transport, Done goes through it: it waits for the last words before the turn is sent.
   const dictating = dictation?.busy === true;
-  const canSubmit = learnersTurn && !dictating && (!typed || answer.trim().length > 0);
+  const canSubmit = learnersTurn && !preparing && !dictating && (!typed || answer.trim().length > 0);
   const done = () => {
     if (!canSubmit) return;
     if (!text && voice?.onDone) voice.onDone();
@@ -520,6 +524,7 @@ export function LiveView({
                   {dictation?.status || (text || micOn ? "Enter to send · Shift + Enter for a new line" : "Switch the microphone on to type.")}
                 </p>
               ) : null}
+              {recording}
               {pausedBySilence ? null : paused ? resume : replyActions}
             </>
           ) : (

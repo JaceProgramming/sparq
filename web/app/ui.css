@@ -787,3 +787,64 @@ select.field {
   .page:has(.round-report) { --margin-col: var(--space-6); }
   .page:has(.round-report) .gutter { padding-right: var(--space-1); }
 }
+
+/* The margin stays visible through rehearsal, comparison and later recall. */
+.practice-stack, .daily-plan, .answer-comparison, .clip-player {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-2);
+  align-content: start;
+  overflow-wrap: anywhere;
+}
+.practice-stack {
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+}
+.practice-stack > *, .rehearsal-workspace > *, .rehearsal-audio > * { min-width: 0; }
+.practice-stack .field, .clip-player audio, .rehearsal-audio audio { max-width: 100%; }
+.daily-plan, .scene-brief {
+  border-inline-start: var(--border-strong) solid var(--color-rule-strong);
+  padding-inline-start: var(--space-4);
+}
+.scene-brief { margin-block: var(--space-3); }
+.answer-comparison {
+  padding: var(--space-4);
+  background: var(--color-desk);
+  border-inline-start: var(--border-strong) solid var(--color-voice);
+}
+.answer-comparison .record { font-size: var(--text-base); }
+.study-home .question { max-width: 26ch; }
+.study-home .lede { max-width: var(--measure); }
+.study-home .study-week { padding-block: var(--space-2); }
+.study-home .study-quote { overflow-wrap: anywhere; }
+.study-home .daily-plan .noted { font-weight: var(--weight-medium); }
+.training .picker summary { overflow-wrap: anywhere; }
+.training .study-pair > *, .training .study-pair select { min-width: 0; }
+.training .field--plain { text-overflow: ellipsis; }
+.active-round .round-tools .end-round { padding-inline: var(--space-3); }
+@media (max-width: 599px) {
+  .practice-stack .btn, .practice-stack .field, .study-home .btn--primary { width: 100%; }
+  .study-home .body { padding-block: var(--space-4); }
+  .active-round .reply-actions {
+    background: var(--color-paper);
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+  }
+  .active-round :focus-visible { scroll-margin-block: var(--space-16); }
+  .answer-comparison { padding: var(--space-3); }
+}
+@media print {
+  .clip-player { display: none; }
+}
+.routine-steps li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-4);
+  padding-block: var(--space-2);
+  border-block-start: var(--border-hair) solid var(--color-rule);
+}
+.routine-steps span { font-family: var(--font-mono); font-size: var(--text-sm); }
+#again h2 { scroll-margin-top: var(--space-6); }
+.active-round .round-tools .end-round { border-inline-start-color: var(--color-rule); }

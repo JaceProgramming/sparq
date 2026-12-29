@@ -1,5 +1,6 @@
 import type { SessionRecord } from "../../src/harness/record.ts";
 import type { PracticeReview } from "./practice-review.ts";
+import { goals } from "./goals.ts";
 import { speechMarks } from "../../src/harness/stats.ts";
 
 export const modes = ["Conversation", "Debate", "Speech", "Simulation", "Level Test"] as const;
@@ -43,7 +44,9 @@ export function comparable(r: SessionRecord) {
   return comparisonReason(r) === null;
 }
 export function group(r: SessionRecord) {
-  return [modeOf(r), r.input, r.ledger.training?.difficulty ?? "Standard", r.settings.maxTurns, r.ledger.training?.minutes ?? 0].join(" · ");
+  return [modeOf(r), r.input, r.ledger.training?.difficulty ?? "Standard", r.settings.maxTurns, r.ledger.training?.minutes ?? 0].join(
+    " · ",
+  );
 }
 
 export const selfReview = [
@@ -98,6 +101,8 @@ const optionalPhrases = /^(?:in order to|very good|a lot of)$/i;
 export function goalReview(r: SessionRecord) {
   const goal = r.ledger.training?.focus;
   if (!goal) return null;
+  const personal = goals.find((g) => g.cue === goal);
+  if (personal) return personal.check;
   const check = rules.find(([, , reason]) => reason === goal);
   const rows = coach(r).rows;
   if (!rows.length) return "No included answers to compare.";
@@ -128,7 +133,9 @@ export function goalReview(r: SessionRecord) {
 }
 
 export function coach(r: SessionRecord) {
-  const rows = r.log.filter((t) => t.turn && !t.silent && !withheld(t) && t.kind !== "clarifying" && t.kind !== "stuck" && t.userText?.trim());
+  const rows = r.log.filter(
+    (t) => t.turn && !t.silent && !withheld(t) && t.kind !== "clarifying" && t.kind !== "stuck" && t.userText?.trim(),
+  );
   const edits = rows.flatMap((t) => {
     const suggestion = t.suggestion;
     const checks = wording(t.userText!).map((e) => ({ ...e, turn: t.turn }));
@@ -148,7 +155,8 @@ export function coach(r: SessionRecord) {
   const supported = directly.filter((t) => t.observation?.support === "concrete");
   const timed = rows.filter((t) => t.signals?.input === "voice" && (t.signals.speechMs ?? 0) > 1000);
   const duration = timed.reduce((n, t) => n + t.signals.speechMs!, 0);
-  const wpm = duration >= 10000 ? Math.round((timed.reduce((n, t) => n + t.userText!.trim().split(/\s+/).length, 0) * 60000) / duration) : null;
+  const wpm =
+    duration >= 10000 ? Math.round((timed.reduce((n, t) => n + t.userText!.trim().split(/\s+/).length, 0) * 60000) / duration) : null;
   const talk = rows.find((t) => t.turn === (modeOf(r) === "Level Test" ? 5 : 1))?.userText;
   const sentences = talk?.split(/(?<=[.!?])\s+/) ?? [];
   const enough = modeOf(r) === "Level Test" && comparable(r) && observed.length === 6 && words.length >= 80;
@@ -226,6 +234,39 @@ export function coach(r: SessionRecord) {
 export function assignment(r: SessionRecord, base: PracticeReview): PracticeReview {
   const mode = modeOf(r);
   const { edits, rows } = coach(r);
+  const selected = goals.find((g) => g.cue === r.ledger.training?.focus);
+  const vague = rows.find((t) => speechMarks(t.userText!).some((m) => m.kind === "vague"));
+  const target = selected?.name === "Precision" ? (vague ?? rows[0]) : selected ? rows[0] : vague;
+  const detail =
+    target &&
+    rows
+      .filter((t) => t.turn !== target.turn)
+      .flatMap((t) => t.userText!.split(/(?<=[.!?])\s+/).map((s) => ({ turn: t.turn, quote: s.trim() })))
+      .find((s) => s.quote.length <= 240 && /\d|\bfor (example|instance)\b/i.test(s.quote));
+  // A number is a reading cue. Never assert that two answers support each other.
+  const goal = selected ?? (mode === "Conversation" && detail && !edits.some((e) => !optionalPhrases.test(e.phrase)) ? goals[1] : null);
+  if (goal && target && mode !== "Level Test") {
+    const turn = target.turn;
+    const quote = target.userText!.slice(0, 300);
+    const evidence = { turn, quote };
+    const example = detail && (goal.name === "Precision" || goal.name === "Reasoning") ? detail : undefined;
+    return {
+      ...base,
+      headline: goal.cue,
+      evidence,
+      detail: example,
+      diagnosis: "",
+      exercises: [goal.task, goal.check],
+      vocabulary: [],
+      sentences: [],
+      rehearsal: {
+        prompt: goal.task,
+        pattern: null,
+        checks: [goal.check, "Did I keep my intended meaning?"],
+        example: { turn, original: quote, revision: quote, needsDetail: false },
+      },
+    };
+  }
   // Keep optional wording changes behind recurring patterns and the purpose of the task.
   const substantive = edits.filter((e) => !optionalPhrases.test(e.phrase));
   const repeated = substantive.find((e) => substantive.some((other) => other.turn !== e.turn && other.reason === e.reason));
@@ -261,7 +302,7 @@ export function assignment(r: SessionRecord, base: PracticeReview): PracticeRevi
       ? "My main point is [message]. For example, [case]. Please [action]."
       : mode === "Simulation"
         ? "Given [constraint], I suggest [option]. Would [next step] work?"
-        : "You mentioned [detail]. What happened next?";
+        : "What was your experience with [detail]?";
   const prompt = edit
     ? "How would you say this again in your own words?"
     : debate
@@ -280,23 +321,29 @@ export function assignment(r: SessionRecord, base: PracticeReview): PracticeRevi
     diagnosis: edit?.reason ?? (row ? "" : "No assessable answer yet. Try the question below."),
     evidence,
     exercises,
-    vocabulary: [
-      talk
-        ? { text: "takeaway", meaning: "The point to remember.", example: "The main takeaway is that timing matters." }
-        : { text: "priority", meaning: "What needs attention first.", example: "Which of these is your priority?" },
-    ],
-    sentences: [
-      {
-        pattern,
-        example: talk
-          ? "The deadline has moved. Please confirm your availability today."
-          : mode === "Simulation"
-            ? "Given the deadline, I suggest a short trial. Could we start tomorrow?"
-            : debate
-              ? "I favour a trial because demand is uncertain. Only two teams signed up."
-              : "You mentioned the commute. Which part takes the longest?",
-      },
-    ],
+    vocabulary:
+      mode === "Conversation"
+        ? []
+        : [
+            talk
+              ? { text: "takeaway", meaning: "The point to remember.", example: "The main takeaway is that timing matters." }
+              : { text: "priority", meaning: "What needs attention first.", example: "Which of these is your priority?" },
+          ],
+    sentences:
+      mode === "Conversation"
+        ? []
+        : [
+            {
+              pattern,
+              example: talk
+                ? "The deadline has moved. Please confirm your availability today."
+                : mode === "Simulation"
+                  ? "Given the deadline, I suggest a short trial. Could we start tomorrow?"
+                  : debate
+                    ? "I favour a trial because demand is uncertain. Only two teams signed up."
+                    : "Which detail would you ask about next?",
+            },
+          ],
     rehearsal: {
       prompt,
       pattern,
